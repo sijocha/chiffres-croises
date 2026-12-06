@@ -18,12 +18,12 @@
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
   const THEMES = {
-    auto: ['Automatique', 'Suit le réglage clair / sombre du téléphone'],
-    papier: ['Papier', 'Papier, encre et orange technique'],
-    encre: ['Encre', 'La version sombre'],
-    beton: ['Béton', 'Gris ciment et vert'],
-    chantier: ['Chantier', 'Jaune signalisation et noir'],
-    plan: ['Plan bleu', 'Calque d’architecte']
+    auto: ['Automatique', 'Craie le jour, Nuit le soir'],
+    papier: ['Craie', 'Clair et net'],
+    encre: ['Nuit', 'Sombre et feutré'],
+    beton: ['Brume', 'Gris doux, accent vert'],
+    chantier: ['Soleil', 'Jaune franc, contraste fort'],
+    plan: ['Abysse', 'Bleu profond, accent ambre']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
@@ -50,23 +50,116 @@
     for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;
   }
-  function show(id) { $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
-  let toastT;
-  function toast(msg, ms) {
-    const t = $('#toast'); t.textContent = msg; t.hidden = false;
-    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || 2600);
+  // ---------- Écrans + historique : le geste retour reste dans l'appli ----------
+  let curScreen = 'home';
+  function showScreen(id) { curScreen = id; $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (id === 'game' && G.st && G.st.players) { sizeBoard(); render(); } }
+  const hasVT = typeof document.startViewTransition === 'function';
+  if (hasVT) document.documentElement.classList.add('vt');
+  function transition(update, dir) {
+    if (!hasVT || dir === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { update(); return; }
+    try { document.startViewTransition({ update, types: [dir] }); }
+    catch (e) { try { document.startViewTransition(update); } catch (e2) { update(); } }
   }
+  const depth = () => (history.state && history.state.depth) || 0;
+  // avance vers un écran (nouvelle entrée d'historique, ou remplacement)
+  function go(id, opts) {
+    opts = opts || {};
+    const st = { screen: id, depth: depth() + (opts.replace ? 0 : 1) };
+    const url = opts.url || location.pathname + location.search;
+    if (opts.replace) history.replaceState(st, '', url); else history.pushState(st, '', url);
+    if (curScreen === id) return;
+    transition(() => showScreen(id), opts.replace ? 'none' : 'forward');
+  }
+  // retour à l'accueil, en remontant l'historique pour que le geste retour reste cohérent
+  function goHome() {
+    const d = depth();
+    if (d > 0) history.go(-d);
+    else { leaveCleanup(); transition(() => showScreen('home'), 'backward'); refreshHome(); }
+  }
+  function goBack() { if (depth() > 0) history.back(); else goHome(); }
+  function leaveCleanup() {
+    clearTimeout(G.botTimer);
+    if (G.kind === 'online') Net.stop();
+    document.title = 'Chiffres Croisés';
+  }
+  window.addEventListener('popstate', (e) => {
+    const target = (e.state && e.state.screen) || 'home';
+    let to = target;
+    if ((to === 'game' && !(G.st && G.st.players && G.st.status !== 'lobby')) || (to === 'lobby' && !(G.kind === 'online' && G.code))) to = 'home';
+    if (to === 'setup' && !S.kind) to = 'home';
+    if ((curScreen === 'game' || curScreen === 'lobby') && to !== 'game' && to !== 'lobby') leaveCleanup();
+    if (to === 'home') { try { history.replaceState({ screen: 'home', depth: depth() }, '', location.pathname); } catch (er) {} refreshHome(); }
+    if (dlg.open) dlg.close();
+    transition(() => showScreen(to), 'backward');
+  });
+
+  let toastT;
+  const toastEl = $('#toast');
+  function toast(msg, ms) {
+    toastEl.textContent = msg;
+    try { if (toastEl.matches(':popover-open')) toastEl.hidePopover(); toastEl.showPopover(); } catch (e) { toastEl.hidden = false; }
+    clearTimeout(toastT); toastT = setTimeout(() => { try { toastEl.hidePopover(); } catch (e) { toastEl.hidden = true; } }, ms || 2600);
+  }
+  // Fenêtre native <dialog> : Échap, geste retour Android et tap hors fenêtre la ferment
+  const dlg = $('#ovModal');
+  let closeT;
   function modal(title, body, buttons) {
     $('#modalTitle').textContent = title;
-    const b = $('#modalBody'); b.innerHTML = ''; b.append(body);
+    const b = $('#modalBody'); b.innerHTML = ''; b.append(body); b.scrollTop = 0;
     const f = $('#modalFoot'); f.innerHTML = '';
     (buttons || []).forEach(x => f.append(h('button', { class: 'btn ' + (x.cls || ''), onclick: () => { if (x.keep !== true) closeModal(); x.fn && x.fn(); } }, x.label)));
-    $('#ovModal').hidden = false;
+    clearTimeout(closeT); dlg.classList.remove('closing');
+    if (!dlg.open) dlg.showModal();
   }
-  function closeModal() { $('#ovModal').hidden = true; }
+  function closeModal() {
+    if (!dlg.open) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dlg.close(); return; }
+    dlg.classList.add('closing');
+    clearTimeout(closeT);
+    closeT = setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200);
+  }
   $('#modalClose').onclick = closeModal;
-  $('#ovModal').addEventListener('click', (e) => { if (e.target.id === 'ovModal') closeModal(); });
-  function avatar(p, cls) { return h('div', { class: 'avatar ' + (cls || ''), style: 'background:' + p.color }, (p.name || '?').trim().charAt(0).toUpperCase() || '?'); }
+  // repli pour les navigateurs sans closedby="any" : tap sur le fond
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(); });
+
+  // Symboles des joueurs (SVG, rendu identique partout)
+  const SYM_PATHS = {
+    rond: '<circle cx="12" cy="12" r="9"/>',
+    triangle: '<path d="M12 3 22 20H2z"/>',
+    carre: '<rect x="4" y="4" width="16" height="16"/>',
+    losange: '<path d="M12 2 22 12 12 22 2 12z"/>',
+    etoile: '<path d="m12 2 2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/>',
+    croix: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>',
+    hexagone: '<path d="M12 2 21 7v10l-9 5-9-5V7z"/>',
+    coeur: '<path d="M12 21 3.5 12.6A5 5 0 0 1 12 6a5 5 0 0 1 8.5 6.6z"/>'
+  };
+  function symSvg(name, fill) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    if (fill) svg.setAttribute('fill', fill);
+    svg.innerHTML = SYM_PATHS[name] || SYM_PATHS.rond;
+    return svg;
+  }
+  function avatar(p, cls, onclick) {
+    const el = h(onclick ? 'button' : 'div', { class: 'avatar ' + (cls || ''), style: 'background:' + (p.color || '#777'), 'aria-label': onclick ? 'Choisir couleur et symbole' : null, onclick }, symSvg(p.symbol, '#fff'));
+    return el;
+  }
+  // Sélecteur couleur + symbole ; taken = couleurs/symboles déjà pris par d'autres
+  function pickIdentity(p, taken, onDone) {
+    const cur = { color: p.color, symbol: p.symbol };
+    const prev = h('div', { class: 'pick-preview' });
+    const colors = h('div', { class: 'swatches' }), syms = h('div', { class: 'swatches' });
+    const draw = () => {
+      prev.innerHTML = ''; prev.append(avatar(cur), p.name || 'Joueur');
+      colors.innerHTML = ''; syms.innerHTML = '';
+      CC.PLAYER_COLORS.forEach(c => colors.append(h('button', { class: c === cur.color ? 'on' : '', style: 'background:' + c, disabled: taken.colors.includes(c) && c !== p.color, 'aria-label': 'Couleur', onclick: () => { cur.color = c; draw(); } })));
+      CC.SYMBOLS.forEach(sy => { const b = h('button', { class: sy === cur.symbol ? 'on' : '', disabled: taken.symbols.includes(sy) && sy !== p.symbol, 'aria-label': sy, onclick: () => { cur.symbol = sy; draw(); } }, symSvg(sy, cur.color)); syms.append(b); });
+    };
+    draw();
+    modal('Couleur et symbole', h('div', null, prev, h('span', { class: 'lbl' }, 'Couleur'), colors, h('span', { class: 'lbl' }, 'Symbole'), syms), [
+      { label: 'Annuler' }, { label: 'Valider', cls: 'primary', fn: () => onDone(cur) }]);
+  }
 
   // ---------- Sons ----------
   let actx = null;
@@ -121,7 +214,7 @@
     $('#btnSound').textContent = prefs.sound ? 'Son : oui' : 'Son : non';
   }
   $$('[data-go]').forEach(b => b.onclick = () => openSetup(b.dataset.go));
-  $$('[data-back]').forEach(b => b.onclick = () => { show('home'); refreshHome(); });
+  $$('[data-back]').forEach(b => b.onclick = goBack);
   $('#btnRules').onclick = showRules;
   $('#btnThemes').onclick = showThemes;
   $('#btnSound').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); refreshHome(); if (prefs.sound) sfx.place(); };
@@ -137,18 +230,41 @@
     $('#fPlayers').hidden = kind === 'online';
     $('#fMyName').hidden = kind !== 'online';
     $('#myName').value = prefs.name || '';
-    if (kind === 'solo') S.players = [{ name: prefs.name || 'Vous', bot: null }, { name: 'Ordinateur', bot: 'moyen' }];
-    if (kind === 'local') S.players = [{ name: prefs.name || 'Joueur 1' }, { name: 'Joueur 2' }];
+    const me = { color: prefs.color || CC.PLAYER_COLORS[0], symbol: prefs.symbol || CC.SYMBOLS[0] };
+    if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), { name: 'Ordinateur', bot: 'moyen' }];
+    if (kind === 'local') S.players = [Object.assign({ name: prefs.name || 'Joueur 1' }, me), { name: 'Joueur 2' }];
+    S.me = me;
+    fillIdentities();
     renderSetup();
-    show('setup');
+    go('setup');
   }
   const BOT_NAMES = ['Armand', 'Patrice', 'Bertrand', 'Arielle'];
+  // donne à chaque joueur une couleur et un symbole libres
+  function fillIdentities() {
+    const uc = [], us = [];
+    for (const p of S.players) {
+      if (!p.color || uc.includes(p.color)) p.color = CC.PLAYER_COLORS.find(c => !uc.includes(c));
+      if (!p.symbol || us.includes(p.symbol)) p.symbol = CC.SYMBOLS.find(x => !us.includes(x));
+      uc.push(p.color); us.push(p.symbol);
+    }
+  }
+  function takenBy(list, self) { const o = list.filter(q => q !== self); return { colors: o.map(q => q.color), symbols: o.map(q => q.symbol) }; }
   function renderSetup() {
     const s = S.settings;
+    // pseudo + identité pour le jeu en ligne
+    const fm = $('#fMyName');
+    let idb = fm.querySelector('.avatar');
+    if (idb) idb.remove();
+    fm.querySelector('label').after(Object.assign(avatar(S.me, '', () => pickIdentity(S.me, { colors: [], symbols: [] }, (c) => { Object.assign(S.me, c); prefs.color = c.color; prefs.symbol = c.symbol; savePrefs(); renderSetup(); })), {}));
+    fm.classList.add('prow-field');
     // joueurs
     const pl = $('#playersList'); pl.innerHTML = '';
     S.players.forEach((p, i) => {
-      const row = h('div', { class: 'prow' }, h('span', { class: 'dot', style: 'background:' + CC.PLAYER_COLORS[i] }));
+      const row = h('div', { class: 'prow' }, avatar(p, '', () => pickIdentity(p, takenBy(S.players, p), (c) => {
+        Object.assign(p, c);
+        if (i === 0 && !p.bot) { prefs.color = c.color; prefs.symbol = c.symbol; savePrefs(); }
+        renderSetup();
+      })));
       if (p.bot) {
         row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; } }));
         const sel = h('select', { onchange: (e) => { p.bot = e.target.value; } },
@@ -165,11 +281,12 @@
     $('#btnAddPlayer').onclick = () => {
       if (S.kind === 'solo') S.players.push({ name: BOT_NAMES[S.players.length - 1] || 'Ordi', bot: 'moyen' });
       else S.players.push({ name: 'Joueur ' + (S.players.length + 1) });
+      fillIdentities();
       renderSetup();
     };
     // modes
     const mc = $('#modeChips'); mc.innerHTML = '';
-    for (const k in CC.MODES) mc.append(h('button', { class: 'chip' + (s.mode === k ? ' on' : ''), onclick: () => { s.mode = k; renderSetup(); } }, CC.MODES[k].name));
+    for (const k in CC.MODES) mc.append(h('button', { class: 'chip' + (s.mode === k ? ' on' : ''), 'aria-pressed': s.mode === k ? 'true' : 'false', onclick: () => { s.mode = k; renderSetup(); } }, CC.MODES[k].name));
     $('#modeDesc').textContent = CC.MODES[s.mode].desc;
     $('#fGoal').hidden = s.mode !== 'duel';
     const gc = $('#goalChips'); gc.innerHTML = '';
@@ -183,18 +300,24 @@
       bc.append(h('button', { class: 'bcard' + (s.board === k ? ' on' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
     }
     const rc = $('#rangeChips'); rc.innerHTML = '';
-    for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), onclick: () => { s.range = k; renderSetup(); } }, R.name + ' · ' + R.min + '–' + R.max)); }
+    for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, R.bands.map(b => b[0] + '–' + b[1]).join('\n')))); }
     $('#optSecret').checked = !!s.secret;
     $('#optRack7').checked = s.rack === 7;
     $('#optHints').checked = !!s.hints;
     $('#optExchange').checked = s.exchangeMax > 3;
     $('#optTimer').value = String(s.timer || 0);
+    $('#optNeutral').checked = !!s.neutral;
+    $('#optHardcore').checked = !!s.hardcore;
+    $('#optHints').disabled = !!s.hardcore;
+    if (s.hardcore) $('#optHints').checked = false;
   }
   $('#optSecret').onchange = (e) => { S.settings.secret = e.target.checked; };
   $('#optRack7').onchange = (e) => { S.settings.rack = e.target.checked ? 7 : 6; };
   $('#optHints').onchange = (e) => { S.settings.hints = e.target.checked; };
   $('#optExchange').onchange = (e) => { S.settings.exchangeMax = e.target.checked ? 7 : 3; };
   $('#optTimer').onchange = (e) => { S.settings.timer = +e.target.value; };
+  $('#optNeutral').onchange = (e) => { S.settings.neutral = e.target.checked; };
+  $('#optHardcore').onchange = (e) => { S.settings.hardcore = e.target.checked; if (e.target.checked) S.settings.hints = false; renderSetup(); };
 
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
   function drawPreview(cv, key) {
@@ -217,14 +340,14 @@
       prefs.name = name; savePrefs();
       $('#btnStart').disabled = true;
       try {
-        const lobby = { status: 'lobby', settings: s, host: PID, players: [{ id: PID, name, color: CC.PLAYER_COLORS[0] }], created: Date.now() };
+        const lobby = { status: 'lobby', settings: s, host: PID, players: [{ id: PID, name, color: S.me.color, symbol: S.me.symbol }], created: Date.now() };
         const r = await Net.create(lobby);
         enterOnline(r.code, lobby, r.version);
       } catch (e) { toast('Erreur : ' + e.message, 4000); }
       $('#btnStart').disabled = false;
       return;
     }
-    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Ordinateur' : 'Joueur ' + (i + 1)), bot: p.bot || null }));
+    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Ordinateur' : 'Joueur ' + (i + 1)), bot: p.bot || null, color: p.color, symbol: p.symbol }));
     if (S.kind === 'solo' && players[0].name !== 'Vous') { prefs.name = players[0].name; savePrefs(); }
     const st = CC.newGame(s, players);
     startLocal(S.kind, st);
@@ -285,14 +408,18 @@
   }
   function showHandoff() {
     const p = G.st.players[G.st.turn];
-    const a = $('#handoffAvatar'); a.textContent = p.name.charAt(0).toUpperCase(); a.style.background = p.color;
+    const a = $('#handoffAvatar'); a.innerHTML = ''; a.append(symSvg(p.symbol, '#fff')); a.style.background = p.color;
     $('#handoffName').textContent = 'À ' + p.name + ' de jouer';
     const lm = G.st.log[G.st.log.length - 1];
     $('#handoffMsg').textContent = (lm && G.st.turnNo > 0 ? lm.msg + ' — ' : '') + 'Votre chevalet est caché.';
-    $('#ovHandoff').hidden = false;
+    const d = $('#ovHandoff');
+    if (dlg.open) dlg.close();
+    if (!d.open) d.showModal();
   }
+  // le geste retour ne doit pas révéler le chevalet : on bloque la fermeture
+  $('#ovHandoff').addEventListener('cancel', (e) => e.preventDefault());
   $('#btnReady').onclick = () => {
-    $('#ovHandoff').hidden = true;
+    $('#ovHandoff').close();
     G.hidden = false; G.lastHuman = G.st.turn; G.order = [];
     if (G.st.settings.timer) G.st.turnStarted = Date.now();
     render(); sfx.turn();
@@ -304,15 +431,16 @@
     store.del('cc_save');
     Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     Net.watch(code, version, onRemote);
-    try { history.replaceState(null, '', location.pathname + '?join=' + code); } catch (e) {}
-    if (state.status === 'lobby') { renderLobby(); show('lobby'); }
-    else { enterGame(); nextOnline(true); }
+    const url = location.pathname + '?join=' + code;
+    const fromSetup = curScreen === 'setup';
+    if (state.status === 'lobby') { renderLobby(); go('lobby', { replace: fromSetup, url }); }
+    else { enterGame({ url }); nextOnline(true); }
   }
   function onRemote(state) {
     const prev = G.st;
     G.st = state;
-    if (state.status === 'lobby') { renderLobby(); if (!$('#lobby').classList.contains('active')) show('lobby'); return; }
-    if (!$('#game').classList.contains('active')) { G.ended = false; enterGame(); }
+    if (state.status === 'lobby') { renderLobby(); if (curScreen !== 'lobby') go('lobby', { replace: curScreen === 'game' }); return; }
+    if (curScreen !== 'game') { G.ended = false; enterGame(); }
     if (prev && prev.status === 'over' && state.status === 'playing') { G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; toast('Revanche lancée !'); }
     // garde les jetons en cours de pose s'ils sont toujours valides
     const vi = viewerIdx();
@@ -336,7 +464,12 @@
     $('#lobbyCode').textContent = G.code;
     $('#lobbyLink').textContent = inviteLink(G.code);
     const ul = $('#lobbyPlayers'); ul.innerHTML = '';
-    st.players.forEach((p, i) => ul.append(h('li', null, avatar(Object.assign({}, p, { color: CC.PLAYER_COLORS[i] })), p.name, p.id === st.host ? h('span', { class: 'lbl', style: 'margin-left:6px' }, 'hôte') : '', p.id === PID ? h('span', { class: 'you' }, 'vous') : null)));
+    st.players.forEach((p) => {
+      const mine = p.id === PID;
+      const av = avatar(p, '', mine ? () => pickIdentity(p, takenBy(st.players, p), (c) => mutateLobby(lb => { const me = lb.players.find(q => q.id === PID); if (me) Object.assign(me, c); prefs.color = c.color; prefs.symbol = c.symbol; savePrefs(); })) : null);
+      ul.append(h('li', null, av, p.name, p.id === st.host ? h('span', { class: 'lbl', style: 'margin-left:6px' }, 'hôte') : '', mine ? h('span', { class: 'you' }, 'vous') : null));
+    });
+    ul.append(h('li', { class: 'tip' }, 'Touchez votre pastille pour changer de couleur et de symbole.'));
     $('#lobbyCount').textContent = '(' + st.players.length + '/4)';
     const isHost = st.host === PID;
     $('#btnLaunch').hidden = !isHost;
@@ -346,8 +479,21 @@
       : 'En attente du lancement par l’hôte…';
     const s = st.settings;
     const ls = $('#lobbySettings'); ls.innerHTML = '';
-    ls.append(h('div', null, h('b', null, 'Règles : '), CC.MODES[s.mode].name + (s.mode === 'duel' ? ' (' + s.goal + ' pts)' : '') + ' · Plateau ' + CC.BOARDS[s.board].name + ' · Cibles ' + CC.RANGES[s.range].min + '–' + CC.RANGES[s.range].max));
-    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, 'Chevalet ' + s.rack, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hints ? 'Indices' : 'Sans indice'].filter(Boolean).join(' · ')));
+    ls.append(h('div', null, h('b', null, 'Règles : '), CC.MODES[s.mode].name + (s.mode === 'duel' ? ' (' + s.goal + ' pts)' : '') + ' · Plateau ' + CC.BOARDS[s.board].name + ' · Cibles ' + CC.RANGES[s.range].name.toLowerCase() + ' (' + CC.RANGES[s.range].bands.map(b => b[0] + '–' + b[1]).join(' · ') + ')'));
+    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, 'Chevalet ' + s.rack, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null].filter(Boolean).join(' · ')));
+  }
+  // modifie le salon en relisant la dernière version (plusieurs joueurs peuvent écrire en même temps)
+  async function mutateLobby(fn) {
+    try {
+      for (let k = 0; k < 5; k++) {
+        const g = await Net.get(G.code);
+        if (!g || g.state.status !== 'lobby') return;
+        fn(g.state);
+        const v = await Net.update(G.code, g.state, g.version);
+        if (v !== -1) { Net.version = v; G.st = g.state; renderLobby(); if (Net.channel) Net.channel.send({ type: 'broadcast', event: 'v', payload: { v } }); return; }
+      }
+      toast('Le salon est très demandé, réessayez.');
+    } catch (e) { toast('Connexion perdue : ' + e.message, 4000); }
   }
   $('#btnShare').onclick = async () => {
     const url = inviteLink(G.code);
@@ -363,13 +509,13 @@
   }
   $('#lobbyBack').onclick = () => {
     modal('Quitter le salon ?', h('p', null, 'Vous pourrez revenir avec le code ' + G.code + '.'), [
-      { label: 'Rester' }, { label: 'Quitter', cls: 'primary', fn: () => { Net.stop(); show('home'); refreshHome(); } }]);
+      { label: 'Rester' }, { label: 'Quitter', cls: 'primary', fn: goHome }]);
   };
   $('#btnLaunch').onclick = async () => {
     const lb = G.st;
     if (lb.players.length < 2) return;
     $('#btnLaunch').disabled = true;
-    const st = CC.newGame(lb.settings, lb.players.map(p => ({ id: p.id, name: p.name })));
+    const st = CC.newGame(lb.settings, lb.players.map(p => ({ id: p.id, name: p.name, color: p.color, symbol: p.symbol })));
     st.host = lb.host;
     const ok = await safePush(st);
     if (ok) { G.st = st; enterGame(); nextOnline(true); sfx.turn(); }
@@ -410,7 +556,10 @@
         }
         if (st.players.length >= 4) { toast('Le salon est complet (4 joueurs).', 3500); return; }
         if (!prefs.name) { joinDialog(code); return; }
-        st.players.push({ id: PID, name: prefs.name, color: CC.PLAYER_COLORS[st.players.length] });
+        const usedC = st.players.map(q => q.color), usedS = st.players.map(q => q.symbol);
+        const color = prefs.color && !usedC.includes(prefs.color) ? prefs.color : CC.PLAYER_COLORS.find(c => !usedC.includes(c));
+        const symbol = prefs.symbol && !usedS.includes(prefs.symbol) ? prefs.symbol : CC.SYMBOLS.find(x => !usedS.includes(x));
+        st.players.push({ id: PID, name: prefs.name, color, symbol });
         const v = await Net.update(code, st, g.version);
         if (v !== -1) { enterOnline(code, st, v); return; }
       }
@@ -419,37 +568,83 @@
   }
 
   // ---------- Écran de jeu ----------
-  function enterGame() {
-    show('game');
-    G.zoom = 1;
-    requestAnimationFrame(() => { sizeBoard(); render(); });
+  function enterGame(opts) {
+    opts = opts || {};
+    G.zoom = 1; $('#btnZoom').hidden = true;
+    if (curScreen !== 'game') go('game', { replace: curScreen === 'setup' || curScreen === 'lobby', url: opts.url });
+    else { sizeBoard(); render(); }
   }
 
   function sizeBoard() {
-    if (!G.st) return;
+    if (!G.st || curScreen !== 'game') return;
     const area = $('#boardArea'), n = G.st.size;
-    const w = area.clientWidth - 12, hgt = area.clientHeight - 6;
+    const w = area.clientWidth - 16, hgt = area.clientHeight - 8;
+    if (w <= 0 || hgt <= 0) return;
     const fit = Math.max(160, Math.min(w, hgt));
-    const cs = Math.floor((fit * G.zoom - 6 - (n - 1) * 2) / n);
+    const cs = Math.max(8, Math.floor((fit * G.zoom - 4 - (n - 1)) / n));
     const b = $('#board');
     b.style.setProperty('--cs', cs + 'px');
     b.style.gridTemplateColumns = 'repeat(' + n + ',' + cs + 'px)';
     b.style.gridAutoRows = cs + 'px';
   }
-  window.addEventListener('resize', () => { sizeBoard(); });
-  $('#btnZoom').onclick = () => {
+  // le plateau se recalcule dès que sa zone change de taille (rotation, clavier, barre d'adresse)
+  new ResizeObserver(() => sizeBoard()).observe($('#boardArea'));
+
+  // ---------- Zoom : pincer à deux doigts, double-tap, Ctrl+molette ----------
+  const ZMAX = 2.6;
+  function setZoom(z, cx, cy) {
+    const sc = $('#boardScroll'), r = sc.getBoundingClientRect();
+    z = Math.min(ZMAX, Math.max(1, z));
+    const old = G.zoom;
+    if (Math.abs(z - old) < 0.005) return;
+    if (cx === undefined) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    const px = cx - r.left + sc.scrollLeft, py = cy - r.top + sc.scrollTop;
+    G.zoom = z; sizeBoard();
+    const k = z / old;
+    sc.scrollLeft = px * k - (cx - r.left);
+    sc.scrollTop = py * k - (cy - r.top);
+    const pill = $('#btnZoom');
+    pill.hidden = z <= 1.02;
+    pill.textContent = '× ' + z.toFixed(1).replace('.', ',') + ' · plateau entier';
+  }
+  $('#btnZoom').onclick = () => setZoom(1);
+  (function () {
     const sc = $('#boardScroll');
-    const fx = (sc.scrollLeft + sc.clientWidth / 2) / (sc.scrollWidth || 1), fy = (sc.scrollTop + sc.clientHeight / 2) / (sc.scrollHeight || 1);
-    G.zoom = G.zoom === 1 ? 1.7 : 1;
-    sizeBoard();
-    requestAnimationFrame(() => {
-      let cx = fx, cy = fy;
-      if (G.zoom > 1 && G.pending.length) { const n = G.st.size; cx = (G.pending[0].i % n + .5) / n; cy = (Math.floor(G.pending[0].i / n) + .5) / n; }
-      else if (G.zoom > 1 && fx === 0.5) { cx = cy = 0.5; }
-      sc.scrollLeft = cx * sc.scrollWidth - sc.clientWidth / 2;
-      sc.scrollTop = cy * sc.scrollHeight - sc.clientHeight / 2;
+    const pts = new Map();
+    let pinch = null, lastTap = null;
+    sc.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), x0: e.clientX, y0: e.clientY });
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: G.zoom };
+        if (drag) { ghost.hidden = true; drag.el.classList.remove('dragging'); drag = null; }
+      }
     });
-  };
+    sc.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        setZoom(pinch.z * d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      }
+    });
+    const end = (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      pts.delete(e.pointerId);
+      if (pts.size < 2) { if (pinch) lastTap = null; pinch = null; }
+      // double-tap (sans jeton sélectionné) : zoom avant / retour au plateau entier
+      const still = Math.hypot(p.x - p.x0, p.y - p.y0) < 12 && Date.now() - p.t < 280;
+      if (!still || pts.size || G.selected !== null || e.target.closest('.tile.pending')) { lastTap = null; return; }
+      if (lastTap && Date.now() - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 36) {
+        setZoom(G.zoom > 1.05 ? 1 : 2, e.clientX, e.clientY); lastTap = null;
+      } else lastTap = { t: Date.now(), x: e.clientX, y: e.clientY };
+    };
+    sc.addEventListener('pointerup', end);
+    sc.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; });
+    sc.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(G.zoom * (e.deltaY < 0 ? 1.12 : 0.89), e.clientX, e.clientY); }, { passive: false });
+  })();
 
   function rackOf(i) { return i === null || i === undefined ? [] : G.st.players[i].rack; }
   function orderedRack() {
@@ -484,11 +679,13 @@
     const tg = $('#targets');
     const prevT = Array.from(tg.querySelectorAll('.tcard:not(.secret)')).map(e => +e.dataset.v);
     tg.innerHTML = '';
+    const bands = st.bands || [];
     st.targets.forEach((t, k) => {
-      const c = h('div', { class: 'tcard' + (prevT.length && prevT[k] !== t ? ' new' : ''), 'data-v': t }, String(t), h('small', null, 'cible'));
+      const band = bands[k] ? bands[k][0] + '–' + bands[k][1] : '';
+      const c = h('div', { class: 'tcard' + (prevT.length && prevT[k] !== t ? ' new' : ''), 'data-v': t, 'aria-label': 'Cible ' + t }, String(t), h('small', null, band), h('small', { class: 'b' }, band));
       tg.append(c);
     });
-    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) tg.append(h('div', { class: 'tcard secret' }, String(st.players[vi].secret), h('small', null, 'secrète')));
+    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) tg.append(h('div', { class: 'tcard secret', 'aria-label': 'Cible secrète ' + st.players[vi].secret }, String(st.players[vi].secret), h('small', null, '★')));
     renderBoard();
     renderRack();
     renderControls();
@@ -496,7 +693,8 @@
 
   function renderBoard() {
     const st = G.st, n = st.size, b = $('#board');
-    const ev = evalPending();
+    const ev = st.settings.hardcore ? null : evalPending();
+    b.classList.toggle('neutral', !!st.settings.neutral);
     const pend = {}; G.pending.forEach(p => { pend[p.i] = p; });
     const last = new Set(st.lastMove && st.lastMove.kind === 'play' ? st.lastMove.cells : []);
     const hint = new Set(G.hintCells || []);
@@ -512,7 +710,9 @@
       cell.innerHTML = '';
       const t = st.tiles[i];
       if (t) {
-        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') }, String(t.v), h('i', { class: 'own', style: 'background:' + (st.players[t.p] ? st.players[t.p].color : '#999') }));
+        const owner = st.players[t.p] || {};
+        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') }, String(t.v));
+        if (!st.settings.neutral) { tile.append(h('i', { class: 'own', style: 'background:' + (owner.color || '#999') })); const sy = symSvg(owner.symbol, owner.color || '#999'); sy.classList.add('sym'); tile.append(sy); }
         cell.append(tile);
       } else if (pend[i]) {
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
@@ -536,10 +736,12 @@
   }
 
   function renderControls() {
-    const st = G.st, ev = evalPending(), mine = myTurn();
+    const st = G.st, mine = myTurn(), hard = !!st.settings.hardcore;
+    const ev = hard ? null : evalPending();
     const info = $('#infoText'); info.innerHTML = '';
     const vi = viewerIdx();
     if (st.status === 'over') info.append(h('span', null, st.log[st.log.length - 1].msg));
+    else if (hard && G.pending.length) info.append(h('span', { class: 'muted' }, G.pending.length + ' jeton' + (G.pending.length > 1 ? 's' : '') + ' posé' + (G.pending.length > 1 ? 's' : '')));
     else if (ev) {
       if (ev.ok) info.append(h('span', { class: 'ok' }, '✓ ' + ev.runs.map(r => r.sum + (r.mult > 1 ? ' ×' + r.mult : '') + (r.secret ? ' ★' : '')).join(' + ') + (ev.flat ? ' + ' + ev.flat : '') + (ev.bingo ? ' + super-bonus' : '') + ' → ' + ev.score + ' pts'));
       else info.append(h('span', { class: ev.partial ? 'bad' : 'muted' }, ev.error));
@@ -551,7 +753,7 @@
       else info.append(h('span', { class: 'muted' }, lm ? lm.msg : ''));
     }
     const play = $('#btnPlay');
-    play.disabled = !(mine && ev && ev.ok) || G.busy;
+    play.disabled = !(mine && (hard ? G.pending.length : ev && ev.ok)) || G.busy;
     play.innerHTML = '';
     play.append('Jouer', ev && ev.ok ? h('small', null, '+' + ev.score + ' pts') : '');
     $('#btnRecall').hidden = !G.pending.length;
@@ -559,7 +761,7 @@
     $('#btnExchange').disabled = !mine || st.bag.length === 0 || G.busy;
     $('#btnPass').disabled = !mine || G.busy;
     const hintsLeft = 3 - (G.hintsUsed[vi] || 0);
-    $('#btnHint').hidden = !st.settings.hints;
+    $('#btnHint').hidden = !st.settings.hints || hard;
     $('#btnHint').disabled = !mine || hintsLeft <= 0 || G.busy;
     $('#btnHint small').textContent = 'Indice (' + Math.max(0, hintsLeft) + ')';
   }
@@ -653,7 +855,7 @@
   $('#btnPlay').onclick = () => {
     if (!myTurn()) return;
     const r = CC.play(G.st, G.st.turn, G.pending.map(p => ({ i: p.i, id: p.id })));
-    if (!r.ok) { sfx.error(); toast(r.error); return; }
+    if (!r.ok) { sfx.error(); toast(G.st.settings.hardcore ? 'Coup refusé.' : r.error); return; }
     G.pending = []; G.hintCells = null;
     commit(r.state);
   };
@@ -766,13 +968,7 @@
     } }, 'Abandonner'));
     modal('Menu', list);
   };
-  function leaveGame() {
-    clearTimeout(G.botTimer);
-    if (G.kind === 'online') Net.stop();
-    document.title = 'Chiffres Croisés';
-    try { history.replaceState(null, '', location.pathname); } catch (e) {}
-    show('home'); refreshHome();
-  }
+  function leaveGame() { goHome(); }
   function showLog() {
     const ul = h('ul', { class: 'log' });
     G.st.log.slice().reverse().forEach(l => ul.append(h('li', null, l.msg)));
@@ -807,7 +1003,7 @@
 <h3>But du jeu</h3>
 <p>Marquer le plus de points en posant des jetons dont la <b>somme</b> est égale à l’un des <b>nombres cibles</b>.</p>
 <h3>Mise en place</h3>
-<ul><li>On tire 3 cartes : ce sont les cibles (par ex. 23, 37 et 44).</li><li>Chaque joueur reçoit 6 jetons sur son chevalet (7 en option).</li></ul>
+<ul><li>On tire 3 cartes cibles, <b>une par dizaine</b> : en Normal une entre 20 et 29, une entre 30 et 39, une entre 40 et 50 (par ex. 23, 37 et 44). Facile : 10–19 · 20–29 · 30–39. Expert : 30–39 · 40–49 · 50–60.</li><li>Chaque joueur reçoit 6 jetons sur son chevalet (7 en option).</li></ul>
 <h3>À votre tour</h3>
 <ul>
 <li>Posez un ou plusieurs jetons <b>sur une même ligne ou colonne</b>, sans trou.</li>
@@ -822,21 +1018,25 @@
 <li>Chaque combinaison rapporte <b>la valeur de la cible + le nombre de jetons</b> qui la composent (règle de 1975).</li>
 <li><span class="legend" style="background:var(--r2)">×2</span> et <span class="legend" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case (si vous y posez un jeton).</li>
 <li><span class="legend" style="background:var(--p10)">+10</span> ajoute 10 points.</li>
-<li><b>Super-bonus</b> : +30 si vous posez tout votre chevalet en un coup.</li>
+<li><b>Super-bonus</b> : +10 si vous posez tout votre chevalet en un coup.</li>
 <li>Un coup qui forme plusieurs combinaisons les additionne toutes.</li>
 </ul>
 <h3>Fin de partie</h3>
 <p>Quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons restés sur son chevalet ; celui qui a fini récupère ces points.</p>
 <h3>Variantes modernes</h3>
 <ul>
-<li><b>Cibles tournantes</b> : une cible atteinte est remplacée aussitôt par une nouvelle carte.</li>
-<li><b>Course aux points</b> : le premier à 300, 500 ou 800 points gagne.</li>
+<li><b>Tournantes</b> : une cible atteinte est remplacée aussitôt par une nouvelle carte de la même dizaine.</li>
+<li><b>Course</b> : le premier à 300, 500 ou 800 points gagne.</li>
 <li><b>Cibles secrètes</b> : chacun a une cible cachée en plus, valable pour lui seul (+15 pts).</li>
 <li><b>Plateaux</b> : Classique 15×15, Original 17×17, Express 11×11, Diamant, Croix, Archipel.</li>
 <li><b>Chrono</b>, <b>indices</b> et <b>échange libre</b> en option.</li>
+<li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
+<li><b>Hardcore</b> : aucune aide au-dessus du chevalet. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
 </ul>
 <h3>Commandes</h3>
-<p>Touchez un jeton puis une case, ou faites-le glisser. Touchez un jeton posé pour le reprendre. ⤢ zoome sur le plateau.</p>
+<p>Touchez un jeton puis une case, ou faites-le glisser. Touchez un jeton posé pour le reprendre. Pincez le plateau à deux doigts ou touchez-le deux fois pour zoomer. Le geste retour du téléphone ferme les fenêtres et revient à l’écran précédent sans quitter l’appli.</p>
+<h3>Joueurs</h3>
+<p>Touchez la pastille d’un joueur pour lui choisir une couleur et un symbole.</p>
 <h3>En ligne</h3>
 <p>Créez une partie, envoyez le code ou le lien : jusqu’à 4 joueurs la rejoignent, chacun sur son téléphone, sans compte.</p>`;
     modal('Règles du jeu', R);
@@ -863,7 +1063,23 @@
     modal('Thèmes', g);
   }
 
+  // ---------- Installation sur l'écran d'accueil ----------
+  let deferredInstall = null;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (!standalone) $('#btnInstall').hidden = false; });
+  window.addEventListener('appinstalled', () => { $('#btnInstall').hidden = true; toast('Application installée'); });
+  if (!standalone && ('install' in navigator || isIOS)) $('#btnInstall').hidden = false;
+  $('#btnInstall').onclick = async () => {
+    try {
+      if ('install' in navigator) { await navigator.install(); return; }
+      if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#btnInstall').hidden = true; return; }
+    } catch (e) { /* refus ou annulation */ return; }
+    modal('Installer l’application', h('div', { class: 'rules' }, h('p', null, 'Sur iPhone ou iPad, dans Safari :'), h('ul', null, h('li', null, 'touchez le bouton Partager (le carré avec une flèche),'), h('li', null, 'choisissez « Sur l’écran d’accueil »,'), h('li', null, 'puis « Ajouter ».')), h('p', null, 'Le jeu s’ouvre ensuite en plein écran, comme une application.')));
+  };
+
   // ---------- Démarrage ----------
+  history.replaceState({ screen: 'home', depth: 0 }, '', location.pathname + location.search);
   refreshHome();
   const qp = new URLSearchParams(location.search);
   const jc = qp.get('join');

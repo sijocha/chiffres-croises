@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Chiffres Croisés</title>
 <meta name="description" content="Les Chiffres Croisés, le jeu de calcul croisé de 1975 revisité : jouez seul contre l'ordinateur, à plusieurs sur un même téléphone ou en ligne avec un code d'invitation.">
 <meta name="theme-color" content="#151515">
@@ -49,6 +49,7 @@
         <button class="link" id="btnRules">Règles</button>
         <button class="link" id="btnThemes">Thèmes</button>
         <button class="link" id="btnSound">Son : oui</button>
+        <button class="link" id="btnInstall" hidden>Installer</button>
       </div>
       <p class="credit">D’après « Les Chiffres Croisés », Armand Jammot, Jeux Robert Laffont, 1975.<br>Adaptation libre et non officielle.</p>
     </div>
@@ -73,7 +74,7 @@
       </div>
       <div class="field">
         <label>Mode de jeu</label>
-        <div class="chips" id="modeChips"></div>
+        <div class="chips three" id="modeChips"></div>
         <p class="hint" id="modeDesc"></p>
       </div>
       <div class="field" id="fGoal" hidden>
@@ -86,7 +87,8 @@
       </div>
       <div class="field">
         <label>Nombres cibles</label>
-        <div class="chips" id="rangeChips"></div>
+        <div class="chips three" id="rangeChips"></div>
+        <p class="hint">Chaque carte cible a sa dizaine : une carte par tranche.</p>
       </div>
       <div class="field">
         <label>Options</label>
@@ -95,6 +97,8 @@
           <label class="opt"><span><b>Chevalet de 7</b><small>Au lieu de 6 jetons comme en 1975</small></span><input type="checkbox" id="optRack7"></label>
           <label class="opt"><span><b>Indices</b><small>3 coups suggérés par joueur</small></span><input type="checkbox" id="optHints" checked></label>
           <label class="opt"><span><b>Échange libre</b><small>Échanger tout son chevalet (sinon 1 à 3)</small></span><input type="checkbox" id="optExchange"></label>
+          <label class="opt"><span><b>Pions neutres</b><small>Les jetons posés ne portent plus la couleur du joueur</small></span><input type="checkbox" id="optNeutral"></label>
+          <label class="opt"><span><b>Hardcore</b><small>Aucune aide : ni somme, ni score, ni raison du refus, ni indice</small></span><input type="checkbox" id="optHardcore"></label>
           <div class="opt"><span><b>Chrono par tour</b><small>Temps écoulé = tour passé</small></span><select id="optTimer"><option value="0">Sans</option><option value="45">45 s</option><option value="90">1 min 30</option><option value="180">3 min</option></select></div>
         </div>
       </div>
@@ -140,7 +144,7 @@
       <div class="board-scroll" id="boardScroll">
         <div class="board" id="board"></div>
       </div>
-      <button class="zoom" id="btnZoom" aria-label="Zoom">⤢</button>
+      <button class="zoom-pill" id="btnZoom" hidden aria-label="Revenir au plateau entier">×1</button>
     </div>
     <div class="info" id="info"><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span></div>
     <div class="rack-wrap"><div class="rack" id="rack"></div></div>
@@ -155,25 +159,24 @@
   </section>
 </div>
 
-<!-- ===== Fenêtres ===== -->
-<div class="overlay" id="ovHandoff" hidden>
+<!-- ===== Fenêtres (dialog natif : geste retour et Échap les ferment) ===== -->
+<dialog id="ovHandoff" class="handoff" closedby="none" aria-labelledby="handoffName">
   <div class="card center">
     <div class="avatar big" id="handoffAvatar"></div>
     <h2 id="handoffName"></h2>
     <p class="muted" id="handoffMsg">Passez le téléphone. Votre chevalet est caché.</p>
     <button class="btn big primary" id="btnReady">Je suis prêt</button>
   </div>
-</div>
+</dialog>
 
-<div class="overlay" id="ovModal" hidden>
-  <div class="card sheet">
-    <div class="sheet-head"><h2 id="modalTitle"></h2><button class="iconbtn" id="modalClose">✕</button></div>
-    <div class="sheet-body scroll" id="modalBody"></div>
-    <div class="sheet-foot" id="modalFoot"></div>
-  </div>
-</div>
+<dialog id="ovModal" class="sheet" closedby="any" aria-labelledby="modalTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="sheet-head"><h2 id="modalTitle"></h2><button class="iconbtn" id="modalClose" aria-label="Fermer">✕</button></div>
+  <div class="sheet-body scroll" id="modalBody"></div>
+  <div class="sheet-foot" id="modalFoot"></div>
+</dialog>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" popover="manual" role="status"></div>
 <div class="ghost-tile tile" id="ghost" hidden></div>
 
 <script src="vendor/supabase-2.119.0.js"></script>

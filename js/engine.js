@@ -21,25 +21,27 @@
   };
 
   const MODES = {
-    classique: { name: 'Classique', desc: '3 nombres cibles tirés au début, valables toute la partie (règle de 1975).' },
-    tournantes: { name: 'Cibles tournantes', desc: 'Chaque cible atteinte est aussitôt remplacée par une nouvelle carte.' },
-    duel: { name: 'Course aux points', desc: 'Premier à atteindre le score fixé gagne la partie.' }
+    classique: { name: 'Classique', desc: 'Les 3 cartes cibles tirées au début restent valables toute la partie (règle de 1975).' },
+    tournantes: { name: 'Tournantes', desc: 'Chaque cible atteinte est aussitôt remplacée par une nouvelle carte de la même dizaine.' },
+    duel: { name: 'Course', desc: 'Le premier qui atteint le score fixé gagne la partie.' }
   };
 
+  // Chaque carte cible a sa dizaine : une cible par tranche
   const RANGES = {
-    facile: { name: 'Facile', min: 10, max: 30 },
-    normal: { name: 'Normal (1975)', min: 15, max: 50 },
-    expert: { name: 'Expert', min: 30, max: 65 }
+    facile: { name: 'Facile', bands: [[10, 19], [20, 29], [30, 39]] },
+    normal: { name: 'Normal', bands: [[20, 29], [30, 39], [40, 50]] },
+    expert: { name: 'Expert', bands: [[30, 39], [40, 49], [50, 60]] }
   };
 
   const DEFAULT_SETTINGS = {
     board: 'classique', mode: 'classique', range: 'normal', rack: 6,
-    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500
+    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500, neutral: false, hardcore: false
   };
 
-  const BINGO_BONUS = 30;
+  const BINGO_BONUS = 10;
   const SECRET_BONUS = 15;
-  const PLAYER_COLORS = ['#ff4d00', '#12a150', '#3d5a80', '#c79a00'];
+  const PLAYER_COLORS = ['#ff4d00', '#12a150', '#2f6fd6', '#c79a00', '#7b4dd6', '#e0457b', '#0f9bab', '#4a4a4a'];
+  const SYMBOLS = ['rond', 'triangle', 'carre', 'losange', 'etoile', 'croix', 'hexagone', 'coeur'];
 
   // ---------- Utilitaires ----------
   function shuffle(a, rnd) {
@@ -111,11 +113,18 @@
     return shuffle(bag);
   }
 
-  function buildDeck(rangeKey) {
+  function buildDecks(rangeKey) {
     const r = RANGES[rangeKey] || RANGES.normal;
-    const d = [];
-    for (let v = r.min; v <= r.max; v++) d.push(v);
-    return shuffle(d);
+    return r.bands.map(([a, b]) => { const d = []; for (let v = a; v <= b; v++) d.push(v); return shuffle(d); });
+  }
+  // tire une carte d'une dizaine en évitant certaines valeurs
+  function drawFrom(deck, avoid) {
+    for (let g = 0; g < deck.length; g++) {
+      const t = deck.shift();
+      if (!avoid.includes(t)) return t;
+      deck.push(t);
+    }
+    return deck.shift();
   }
 
   // ---------- Création d'une partie ----------
@@ -131,7 +140,8 @@
       center: b.center,
       tiles: new Array(b.size * b.size).fill(null),
       bag: buildBag(def.tiles),
-      deck: buildDeck(s.range),
+      decks: buildDecks(s.range),
+      bands: (RANGES[s.range] || RANGES.normal).bands,
       targets: [],
       players: [],
       turn: 0,
@@ -142,22 +152,23 @@
       log: [],
       turnStarted: Date.now()
     };
-    // 3 cibles distinctes
-    while (st.targets.length < 3) {
-      const t = st.deck.shift();
-      if (!st.targets.includes(t)) st.targets.push(t); else st.deck.push(t);
-    }
+    if (s.hardcore) s.hints = false;
+    // une cible par dizaine
+    st.targets = st.decks.map(d => d.shift());
+    const usedC = [], usedS = [];
     (players || []).forEach((p, i) => {
+      let color = p.color && !usedC.includes(p.color) ? p.color : PLAYER_COLORS.find(c => !usedC.includes(c));
+      let symbol = p.symbol && SYMBOLS.includes(p.symbol) ? p.symbol : SYMBOLS.find(x => !usedS.includes(x));
+      usedC.push(color); usedS.push(symbol);
       const pl = {
         id: p.id || uid(8), name: p.name || ('Joueur ' + (i + 1)),
-        bot: p.bot || null, color: PLAYER_COLORS[i % 4], score: 0, rack: []
+        bot: p.bot || null, color, symbol, score: 0, rack: []
       };
       if (s.secret) {
-        // carte secrète distincte des cibles publiques
-        let t = st.deck.shift();
-        let guard = 0;
-        while (st.targets.includes(t) && guard++ < 50) { st.deck.push(t); t = st.deck.shift(); }
-        pl.secret = t;
+        // carte secrète : une dizaine au hasard, valeur différente des cibles publiques
+        const k = Math.floor(Math.random() * st.decks.length);
+        pl.secret = drawFrom(st.decks[k], st.targets.concat(st.players.map(q => q.secret)));
+        st.decks[k].push(pl.secret);
       }
       st.players.push(pl);
     });
@@ -330,9 +341,9 @@
     if (st.settings.mode === 'tournantes') {
       for (const h of hit) {
         const k = st.targets.indexOf(h);
-        let nt = st.deck.shift(), g = 0;
-        while ((st.targets.includes(nt) || st.players.some(pp => pp.secret === nt)) && g++ < 60) { st.deck.push(nt); nt = st.deck.shift(); }
-        st.deck.push(h);
+        const deck = st.decks[k];
+        const nt = drawFrom(deck, st.targets.concat(st.players.map(pp => pp.secret)));
+        deck.push(h);
         st.targets[k] = nt;
         replaced.push([h, nt]);
       }
@@ -551,7 +562,7 @@
     return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id })) };
   }
 
-  const api = { BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, BINGO_BONUS, SECRET_BONUS,
+  const api = { BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
     buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;

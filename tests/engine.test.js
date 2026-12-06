@@ -30,3 +30,14 @@ let st = CC.newGame({}, [{ name: 'A' }, { name: 'B' }]);
 const p = st.players[st.turn];
 assert.ok(!CC.evaluate(st, st.turn, [{ i: 0, v: p.rack[0].v }]).ok, 'premier coup hors centre refusé');
 console.log('OK —', games, 'parties simulées');
+// une cible par dizaine, y compris après remplacement
+for (const range of Object.keys(CC.RANGES)) {
+  let s = CC.newGame({ range, mode: 'tournantes' }, [{ name: 'A', bot: 'expert' }, { name: 'B', bot: 'expert' }]);
+  for (let k = 0; k < 12 && s.status === 'playing'; k++) {
+    s.targets.forEach((t, j) => { const [a, b] = CC.RANGES[range].bands[j]; assert.ok(t >= a && t <= b, 'cible ' + t + ' hors dizaine'); });
+    const m = CC.botMove(s, s.turn);
+    s = (m.type === 'play' ? CC.play(s, s.turn, m.placements) : CC.pass(s, s.turn)).state;
+  }
+}
+assert.strictEqual(CC.BINGO_BONUS, 10);
+console.log('OK — dizaines et super-bonus');

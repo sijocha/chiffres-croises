@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#151515"/>
+  <g fill="none" stroke="#efeee8" stroke-opacity=".35" stroke-width="6">
+    <rect x="96" y="176" width="110" height="110"/><rect x="206" y="176" width="110" height="110"/>
+    <rect x="316" y="286" width="110" height="110"/><rect x="316" y="66" width="110" height="110"/>
+  </g>
+  <rect x="316" y="176" width="110" height="110" fill="#ff4d00"/>
+  <g font-family="IBM Plex Mono, Menlo, monospace" font-weight="600" text-anchor="middle" fill="#efeee8">
+    <text x="151" y="250" font-size="64">12</text><text x="261" y="250" font-size="64">3</text>
+    <text x="371" y="250" font-size="64" fill="#fff">14</text>
+    <text x="371" y="140" font-size="64">8</text><text x="371" y="360" font-size="64">7</text>
+  </g>
+</svg>

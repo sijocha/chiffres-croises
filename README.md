@@ -1,0 +1,16 @@
+# Chiffres Croisés
+
+Le jeu de société **Les Chiffres Croisés** (Armand Jammot, Jeux Robert Laffont, 1975) en webapp pour smartphone : le principe du Scrabble, avec des nombres. Adaptation libre et non officielle.
+
+## Jouer
+- **Contre l'ordinateur** : 1 à 3 robots (facile, moyen, expert).
+- **À plusieurs sur un téléphone** : 2 à 4 joueurs, chevalet caché entre deux tours.
+- **En ligne** : créez une partie, envoyez le code ou le lien `?join=CODE`, jusqu'à 4 joueurs, sans compte.
+
+## Règles (résumé)
+Trois nombres cibles sont tirés. À son tour, on pose des jetons (1 à 20) sur une ligne ou une colonne ; chaque alignement formé doit avoir pour somme une cible. Une combinaison rapporte la cible + le nombre de jetons, multipliée par les cases ×2 / ×3, avec +10 sur les cases vertes et +30 si l'on vide son chevalet.
+
+Variantes : cibles tournantes, course aux points, cibles secrètes, chrono, indices, échange libre. Plateaux : Classique 15×15, Original 17×17, Express 11×11, Diamant, Croix, Archipel. Thèmes : Automatique, Papier, Encre, Béton, Chantier, Plan bleu.
+
+## Technique
+HTML/CSS/JS sans compilation. `js/engine.js` (règles, score, IA) est testé par `node tests/engine.test.js`. Le jeu en ligne utilise Supabase (fonctions `cc_create`, `cc_get`, `cc_update` + diffusion temps réel). Polices Barlow Semi Condensed, IBM Plex Mono, Schibsted Grotesk (SIL OFL, voir `fonts/LICENSES`).

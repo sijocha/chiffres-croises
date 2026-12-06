@@ -1,0 +1,558 @@
+/* Chiffres Croisés — moteur de jeu (règles, plateaux, score, IA)
+   Utilisable dans le navigateur (window.CC) et dans Node (module.exports). */
+(function (root) {
+  'use strict';
+
+  // ---------- Plateaux ----------
+  const BOARDS = {
+    classique: { name: 'Classique', size: 15, shape: 'square', tiles: 80, desc: '15×15, l’équilibre idéal sur mobile' },
+    original:  { name: 'Original 1975', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons comme la boîte Laffont' },
+    express:   { name: 'Express', size: 11, shape: 'square', tiles: 50, desc: '11×11, une partie en 10 minutes' },
+    diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes' },
+    croix:     { name: 'Croix', size: 15, shape: 'cross', tiles: 70, desc: 'Quatre bras, un centre très disputé' },
+    archipel:  { name: 'Archipel', size: 15, shape: 'islands', tiles: 75, desc: 'Des récifs bloquent certaines cases' }
+  };
+
+  // Cases bonus (octant d'un plateau 15×15, centre = 7) — mises à l'échelle pour les autres tailles
+  const PREMIUM_15 = {
+    R3: [[7, 7], [7, 0]],
+    R2: [[6, 6], [3, 3], [5, 1]],
+    P10: [[5, 5], [6, 2], [4, 0], [2, 1]]
+  };
+
+  const MODES = {
+    classique: { name: 'Classique', desc: '3 nombres cibles tirés au début, valables toute la partie (règle de 1975).' },
+    tournantes: { name: 'Cibles tournantes', desc: 'Chaque cible atteinte est aussitôt remplacée par une nouvelle carte.' },
+    duel: { name: 'Course aux points', desc: 'Premier à atteindre le score fixé gagne la partie.' }
+  };
+
+  const RANGES = {
+    facile: { name: 'Facile', min: 10, max: 30 },
+    normal: { name: 'Normal (1975)', min: 15, max: 50 },
+    expert: { name: 'Expert', min: 30, max: 65 }
+  };
+
+  const DEFAULT_SETTINGS = {
+    board: 'classique', mode: 'classique', range: 'normal', rack: 6,
+    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500
+  };
+
+  const BINGO_BONUS = 30;
+  const SECRET_BONUS = 15;
+  const PLAYER_COLORS = ['#ff4d00', '#12a150', '#3d5a80', '#c79a00'];
+
+  // ---------- Utilitaires ----------
+  function shuffle(a, rnd) {
+    rnd = rnd || Math.random;
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function uid(n) {
+    const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < (n || 6); i++) s += c[Math.floor(Math.random() * c.length)];
+    return s;
+  }
+
+  // ---------- Construction du plateau ----------
+  function buildCells(boardKey) {
+    const def = BOARDS[boardKey] || BOARDS.classique;
+    const n = def.size, c = (n - 1) / 2;
+    const cells = new Array(n * n).fill('');
+    const scale = c / 7;
+    const map = {};
+    for (const type of Object.keys(PREMIUM_15)) {
+      for (const [a, b] of PREMIUM_15[type]) {
+        const A = Math.round(a * scale), B = Math.round(b * scale);
+        map[A + ',' + B] = type;
+      }
+    }
+    for (let r = 0; r < n; r++) {
+      for (let col = 0; col < n; col++) {
+        const dx = Math.abs(col - c), dy = Math.abs(r - c);
+        let a = Math.max(dx, dy), b = Math.min(dx, dy);
+        let blocked = false;
+        if (def.shape === 'diamond') blocked = dx + dy > c + Math.floor(c / 2) + 1;
+        if (def.shape === 'cross') blocked = dx > Math.floor(c / 2) && dy > Math.floor(c / 2);
+        if (def.shape === 'islands') {
+          // récifs symétriques
+          blocked = (a === 4 && b === 2) || (a === 6 && b === 4) || (a === 2 && b === 2 && false);
+        }
+        const i = r * n + col;
+        if (blocked) { cells[i] = 'X'; continue; }
+        if (dx === 0 && dy === 0) { cells[i] = 'S'; continue; }
+        cells[i] = map[a + ',' + b] || '';
+      }
+    }
+    // Pour la croix : bonus ×3 au bout des bras
+    if (def.shape === 'cross') {
+      const t = Math.floor(c / 2);
+      for (const [r, col] of [[0, c - t], [0, c + t], [n - 1, c - t], [n - 1, c + t], [c - t, 0], [c + t, 0], [c - t, n - 1], [c + t, n - 1]]) {
+        cells[r * n + col] = 'R3';
+      }
+    }
+    return { size: n, cells, center: Math.floor(c) * n + Math.floor(c) };
+  }
+
+  function buildBag(count) {
+    // Distribution 1975 adaptée : 1–10 en 5 exemplaires, 11–20 en 4 (= 90 jetons)
+    const weights = [];
+    for (let v = 1; v <= 20; v++) weights.push([v, v <= 10 ? 5 : 4]);
+    const bag = [];
+    let id = 1;
+    for (const [v, w] of weights) {
+      const k = Math.max(1, Math.round((w * count) / 90));
+      for (let i = 0; i < k; i++) bag.push({ id: id++, v });
+    }
+    return shuffle(bag);
+  }
+
+  function buildDeck(rangeKey) {
+    const r = RANGES[rangeKey] || RANGES.normal;
+    const d = [];
+    for (let v = r.min; v <= r.max; v++) d.push(v);
+    return shuffle(d);
+  }
+
+  // ---------- Création d'une partie ----------
+  function newGame(settings, players) {
+    const s = Object.assign({}, DEFAULT_SETTINGS, settings || {});
+    const b = buildCells(s.board);
+    const def = BOARDS[s.board] || BOARDS.classique;
+    const st = {
+      v: 1,
+      settings: s,
+      size: b.size,
+      cells: b.cells,
+      center: b.center,
+      tiles: new Array(b.size * b.size).fill(null),
+      bag: buildBag(def.tiles),
+      deck: buildDeck(s.range),
+      targets: [],
+      players: [],
+      turn: 0,
+      turnNo: 0,
+      passes: 0,
+      status: 'playing',
+      lastMove: null,
+      log: [],
+      turnStarted: Date.now()
+    };
+    // 3 cibles distinctes
+    while (st.targets.length < 3) {
+      const t = st.deck.shift();
+      if (!st.targets.includes(t)) st.targets.push(t); else st.deck.push(t);
+    }
+    (players || []).forEach((p, i) => {
+      const pl = {
+        id: p.id || uid(8), name: p.name || ('Joueur ' + (i + 1)),
+        bot: p.bot || null, color: PLAYER_COLORS[i % 4], score: 0, rack: []
+      };
+      if (s.secret) {
+        // carte secrète distincte des cibles publiques
+        let t = st.deck.shift();
+        let guard = 0;
+        while (st.targets.includes(t) && guard++ < 50) { st.deck.push(t); t = st.deck.shift(); }
+        pl.secret = t;
+      }
+      st.players.push(pl);
+    });
+    st.players.forEach(p => refill(st, p));
+    st.turn = Math.floor(Math.random() * st.players.length);
+    st.log.push({ t: 'start', msg: 'Partie lancée — cibles ' + st.targets.join(', ') });
+    return st;
+  }
+
+  function refill(st, p) {
+    while (p.rack.length < st.settings.rack && st.bag.length) p.rack.push(st.bag.shift());
+  }
+
+  // ---------- Lecture du plateau ----------
+  const at = (st, r, c) => (r < 0 || c < 0 || r >= st.size || c >= st.size) ? undefined : r * st.size + c;
+  function filled(st, r, c, extra) {
+    const i = at(st, r, c);
+    if (i === undefined) return null;
+    if (extra && extra[i] !== undefined) return extra[i];
+    return st.tiles[i] ? st.tiles[i].v : null;
+  }
+  function isBlocked(st, r, c) {
+    const i = at(st, r, c);
+    return i === undefined || st.cells[i] === 'X';
+  }
+  function boardEmpty(st) { return !st.tiles.some(Boolean); }
+
+  function targetsFor(st, pIdx) {
+    const t = st.targets.slice();
+    const p = st.players[pIdx];
+    if (st.settings.secret && p && p.secret) t.push(p.secret);
+    return t;
+  }
+
+  // Run maximal passant par (r,c) dans la direction (dr,dc), avec placements supplémentaires
+  function runAt(st, r, c, dr, dc, extra) {
+    let r0 = r, c0 = c;
+    while (filled(st, r0 - dr, c0 - dc, extra) !== null) { r0 -= dr; c0 -= dc; }
+    const cells = [];
+    let rr = r0, cc = c0, sum = 0;
+    while (filled(st, rr, cc, extra) !== null) {
+      const i = at(st, rr, cc);
+      cells.push(i);
+      sum += filled(st, rr, cc, extra);
+      rr += dr; cc += dc;
+    }
+    return { cells, sum };
+  }
+
+  // ---------- Validation et score ----------
+  // placements: [{i: index de case, v: valeur, id: id du jeton}]
+  function evaluate(st, pIdx, placements) {
+    const n = st.size;
+    if (!placements.length) return { ok: false, error: 'Posez au moins un jeton.' };
+    const extra = {};
+    for (const p of placements) {
+      if (p.i < 0 || p.i >= n * n) return { ok: false, error: 'Case hors du plateau.' };
+      if (st.cells[p.i] === 'X') return { ok: false, error: 'Case bloquée.' };
+      if (st.tiles[p.i]) return { ok: false, error: 'Case déjà occupée.' };
+      if (extra[p.i] !== undefined) return { ok: false, error: 'Deux jetons sur la même case.' };
+      extra[p.i] = p.v;
+    }
+    const rows = new Set(placements.map(p => Math.floor(p.i / n)));
+    const cols = new Set(placements.map(p => p.i % n));
+    if (rows.size > 1 && cols.size > 1) return { ok: false, error: 'Les jetons doivent être sur une même ligne ou colonne.' };
+    const horizontal = rows.size === 1 && placements.length > 1;
+    const vertical = cols.size === 1 && placements.length > 1;
+    // contiguïté
+    if (horizontal || vertical) {
+      const idx = placements.map(p => horizontal ? p.i % n : Math.floor(p.i / n));
+      const fixed = horizontal ? Math.floor(placements[0].i / n) : placements[0].i % n;
+      const lo = Math.min(...idx), hi = Math.max(...idx);
+      for (let k = lo; k <= hi; k++) {
+        const r = horizontal ? fixed : k, c = horizontal ? k : fixed;
+        if (filled(st, r, c, extra) === null) return { ok: false, error: 'Les jetons doivent former une ligne continue.' };
+      }
+    }
+    const empty = boardEmpty(st);
+    if (empty) {
+      if (extra[st.center] === undefined) return { ok: false, error: 'Le premier coup doit couvrir la case centrale ★.' };
+    } else {
+      let touches = false;
+      for (const p of placements) {
+        const r = Math.floor(p.i / n), c = p.i % n;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const j = at(st, r + dr, c + dc);
+          if (j !== undefined && st.tiles[j]) touches = true;
+        }
+      }
+      if (!touches) return { ok: false, error: 'Vos jetons doivent toucher des jetons déjà posés.' };
+    }
+    // runs formés
+    const runs = [];
+    const seen = new Set();
+    for (const p of placements) {
+      const r = Math.floor(p.i / n), c = p.i % n;
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const run = runAt(st, r, c, dr, dc, extra);
+        if (run.cells.length < 2) continue;
+        const key = (dr ? 'V' : 'H') + run.cells[0];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        run.dir = dr ? 'V' : 'H';
+        runs.push(run);
+      }
+    }
+    if (!runs.length) return { ok: false, error: 'Formez une combinaison d’au moins 2 jetons.' };
+    const tg = targetsFor(st, pIdx);
+    const bad = runs.filter(r => !tg.includes(r.sum));
+    const pl = st.players[pIdx];
+    // scoring
+    let score = 0;
+    const newSet = new Set(placements.map(p => p.i));
+    const detail = [];
+    for (const run of runs) {
+      run.ok = tg.includes(run.sum);
+      let mult = 1;
+      for (const i of run.cells) if (newSet.has(i)) {
+        if (st.cells[i] === 'R2') mult *= 2;
+        if (st.cells[i] === 'R3') mult *= 3;
+      }
+      run.mult = mult;
+      run.points = (run.sum + run.cells.length) * mult;
+      run.secret = !!(st.settings.secret && pl && pl.secret === run.sum);
+      if (run.secret) run.points += SECRET_BONUS;
+      score += run.points;
+      detail.push(run);
+    }
+    let flat = 0;
+    for (const p of placements) if (st.cells[p.i] === 'P10') flat += 10;
+    score += flat;
+    const bingo = placements.length >= st.settings.rack;
+    if (bingo) score += BINGO_BONUS;
+    if (bad.length) {
+      const b = bad[0];
+      return { ok: false, error: 'Somme ' + b.sum + ' : ce n’est pas une cible (' + tg.join(', ') + ').', runs: detail, score: 0, partial: true };
+    }
+    return { ok: true, runs: detail, score, flat, bingo };
+  }
+
+  // ---------- Actions ----------
+  function nextTurn(st) {
+    st.turn = (st.turn + 1) % st.players.length;
+    st.turnNo++;
+    st.turnStarted = Date.now();
+  }
+
+  function play(st0, pIdx, placements) {
+    const st = clone(st0);
+    if (st.status !== 'playing') return { ok: false, error: 'Partie terminée.' };
+    if (st.turn !== pIdx) return { ok: false, error: 'Ce n’est pas votre tour.' };
+    const p = st.players[pIdx];
+    // les jetons doivent venir du chevalet
+    const ids = placements.map(x => x.id);
+    for (const x of placements) {
+      const t = p.rack.find(r => r.id === x.id);
+      if (!t) return { ok: false, error: 'Jeton absent du chevalet.' };
+      x.v = t.v;
+    }
+    if (new Set(ids).size !== ids.length) return { ok: false, error: 'Jeton utilisé deux fois.' };
+    const ev = evaluate(st, pIdx, placements);
+    if (!ev.ok) return ev;
+    for (const x of placements) st.tiles[x.i] = { v: x.v, p: pIdx, t: st.turnNo };
+    p.rack = p.rack.filter(r => !ids.includes(r.id));
+    p.score += ev.score;
+    st.passes = 0;
+    // cibles tournantes
+    const hit = [...new Set(ev.runs.map(r => r.sum))].filter(s => st.targets.includes(s));
+    let replaced = [];
+    if (st.settings.mode === 'tournantes') {
+      for (const h of hit) {
+        const k = st.targets.indexOf(h);
+        let nt = st.deck.shift(), g = 0;
+        while ((st.targets.includes(nt) || st.players.some(pp => pp.secret === nt)) && g++ < 60) { st.deck.push(nt); nt = st.deck.shift(); }
+        st.deck.push(h);
+        st.targets[k] = nt;
+        replaced.push([h, nt]);
+      }
+    }
+    refill(st, p);
+    st.lastMove = { p: pIdx, kind: 'play', cells: placements.map(x => x.i), score: ev.score, bingo: ev.bingo, sums: ev.runs.map(r => r.sum), turnNo: st.turnNo };
+    let msg = p.name + ' marque ' + ev.score + ' pts (' + ev.runs.map(r => r.sum + (r.mult > 1 ? '×' + r.mult : '') + (r.secret ? '★' : '')).join(' + ') + ')';
+    if (ev.bingo) msg += ' — SUPER-BONUS !';
+    st.log.push({ t: 'play', p: pIdx, msg });
+    if (replaced.length) st.log.push({ t: 'info', msg: 'Nouvelles cibles : ' + replaced.map(r => r[0] + '→' + r[1]).join(', ') });
+    // fin de partie
+    if (st.settings.mode === 'duel' && p.score >= st.settings.goal) {
+      finish(st, null, p.name + ' atteint ' + st.settings.goal + ' points !');
+    } else if (!p.rack.length && !st.bag.length) {
+      finish(st, pIdx);
+    } else {
+      nextTurn(st);
+    }
+    return { ok: true, state: st, ev };
+  }
+
+  function exchange(st0, pIdx, ids) {
+    const st = clone(st0);
+    if (st.turn !== pIdx || st.status !== 'playing') return { ok: false, error: 'Ce n’est pas votre tour.' };
+    const p = st.players[pIdx];
+    if (!ids.length) return { ok: false, error: 'Choisissez des jetons à échanger.' };
+    if (ids.length > st.settings.exchangeMax) return { ok: false, error: 'Maximum ' + st.settings.exchangeMax + ' jetons.' };
+    if (st.bag.length < ids.length) return { ok: false, error: 'Pas assez de jetons dans la pioche.' };
+    const out = p.rack.filter(r => ids.includes(r.id));
+    p.rack = p.rack.filter(r => !ids.includes(r.id));
+    refill(st, p);
+    st.bag.push(...out);
+    shuffle(st.bag);
+    st.passes++;
+    st.lastMove = { p: pIdx, kind: 'exchange', n: out.length, turnNo: st.turnNo };
+    st.log.push({ t: 'exchange', p: pIdx, msg: p.name + ' échange ' + out.length + ' jeton' + (out.length > 1 ? 's' : '') });
+    afterPass(st);
+    return { ok: true, state: st };
+  }
+
+  function pass(st0, pIdx, reason) {
+    const st = clone(st0);
+    if (st.turn !== pIdx || st.status !== 'playing') return { ok: false, error: 'Ce n’est pas votre tour.' };
+    st.passes++;
+    st.lastMove = { p: pIdx, kind: 'pass', turnNo: st.turnNo };
+    st.log.push({ t: 'pass', p: pIdx, msg: st.players[pIdx].name + (reason === 'timeout' ? ' : temps écoulé' : ' passe son tour') });
+    afterPass(st);
+    return { ok: true, state: st };
+  }
+
+  function afterPass(st) {
+    if (st.passes >= st.players.length * 2) finish(st, null, 'Plus personne ne peut jouer.');
+    else nextTurn(st);
+  }
+
+  function finish(st, outIdx, reason) {
+    let pool = 0;
+    st.players.forEach((p, i) => {
+      const left = p.rack.reduce((a, t) => a + t.v, 0);
+      p.leftover = left;
+      if (i !== outIdx) { p.score -= left; pool += left; }
+    });
+    if (outIdx !== null && outIdx !== undefined) st.players[outIdx].score += pool;
+    st.status = 'over';
+    const best = Math.max(...st.players.map(p => p.score));
+    st.winners = st.players.map((p, i) => p.score === best ? i : -1).filter(i => i >= 0);
+    st.log.push({ t: 'end', msg: (reason ? reason + ' ' : '') + 'Fin de partie : ' + st.winners.map(i => st.players[i].name).join(' & ') + ' gagne' + (st.winners.length > 1 ? 'nt' : '') + ' !' });
+  }
+
+  function resign(st0, pIdx) {
+    const st = clone(st0);
+    st.players[pIdx].resigned = true;
+    st.log.push({ t: 'info', msg: st.players[pIdx].name + ' abandonne.' });
+    st.players[pIdx].score = -9999;
+    finish(st, null, '');
+    return { ok: true, state: st };
+  }
+
+  // ---------- IA ----------
+  function findMoves(st, pIdx, opts) {
+    opts = opts || {};
+    const maxMoves = opts.max || 4000;
+    const n = st.size;
+    const p = st.players[pIdx];
+    const rack = p.rack;
+    const tg = targetsFor(st, pIdx);
+    const tgSet = new Set(tg);
+    const moves = [];
+    const seen = new Set();
+    const empty = boardEmpty(st);
+    const R = rack.length;
+    // sous-ensembles par taille
+    const subsets = [];
+    for (let m = 1; m < (1 << R); m++) {
+      const idx = [];
+      let sum = 0;
+      for (let k = 0; k < R; k++) if (m & (1 << k)) { idx.push(k); sum += rack[k].v; }
+      (subsets[idx.length] = subsets[idx.length] || []).push({ idx, sum });
+    }
+    const t0 = Date.now();
+    const budget = opts.ms || 1200;
+
+    function tryCells(newCells, dir) {
+      const k = newCells.length;
+      const list = subsets[k];
+      if (!list) return;
+      // somme existante sur la ligne principale
+      const [dr, dc] = dir === 'H' ? [0, 1] : [1, 0];
+      const fake = {};
+      for (const i of newCells) fake[i] = 0;
+      const main = runAt(st, Math.floor(newCells[0] / n), newCells[0] % n, dr, dc, fake);
+      const mainFormed = main.cells.length >= 2;
+      // croix pour chaque case
+      const cross = newCells.map(i => {
+        const r = Math.floor(i / n), c = i % n;
+        const f = {}; f[i] = 0;
+        const cr = runAt(st, r, c, dc, dr, f);
+        return { len: cr.cells.length, sum: cr.sum };
+      });
+      if (!mainFormed && !cross.some(c => c.len >= 2)) return;
+      for (const sub of list) {
+        if (mainFormed && !tgSet.has(main.sum + sub.sum)) continue;
+        // affectation par backtracking
+        const used = new Array(k).fill(false);
+        const assign = new Array(k);
+        const rec = (j) => {
+          if (moves.length >= maxMoves || Date.now() - t0 > budget) return;
+          if (j === k) {
+            const pl = newCells.map((cell, q) => ({ i: cell, v: rack[sub.idx[assign[q]]].v, id: rack[sub.idx[assign[q]]].id }));
+            const key = pl.map(x => x.i + ':' + x.v).sort().join('|');
+            if (seen.has(key)) return;
+            seen.add(key);
+            const ev = evaluate(st, pIdx, pl);
+            if (ev.ok) moves.push({ placements: pl, score: ev.score, ev });
+            return;
+          }
+          const tried = new Set();
+          for (let q = 0; q < k; q++) {
+            if (used[q]) continue;
+            const v = rack[sub.idx[q]].v;
+            if (tried.has(v)) continue;
+            tried.add(v);
+            if (cross[j].len >= 2 && !tgSet.has(cross[j].sum + v)) continue;
+            used[q] = true; assign[j] = q;
+            rec(j + 1);
+            used[q] = false;
+          }
+        };
+        rec(0);
+      }
+    }
+
+    if (empty) {
+      const c = st.center, r0 = Math.floor(c / n), c0 = c % n;
+      for (let k = 2; k <= R; k++) {
+        for (let s = c0 - k + 1; s <= c0; s++) {
+          const cells = [];
+          let ok = true;
+          for (let q = 0; q < k; q++) {
+            const cc = s + q;
+            if (isBlocked(st, r0, cc)) { ok = false; break; }
+            cells.push(r0 * n + cc);
+          }
+          if (ok) tryCells(cells, 'H');
+        }
+      }
+    } else {
+      const adj = (i) => {
+        const r = Math.floor(i / n), c = i % n;
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => { const j = at(st, r + dr, c + dc); return j !== undefined && st.tiles[j]; });
+      };
+      for (const dir of ['H', 'V']) {
+        const [dr, dc] = dir === 'H' ? [0, 1] : [1, 0];
+        for (let line = 0; line < n; line++) {
+          for (let s = 0; s < n; s++) {
+            const r = dir === 'H' ? line : s, c = dir === 'H' ? s : line;
+            const i0 = at(st, r, c);
+            if (st.tiles[i0] || st.cells[i0] === 'X') continue;
+            const cells = [];
+            let rr = r, cc = c, touch = false;
+            while (cells.length < R) {
+              const i = at(st, rr, cc);
+              if (i === undefined || st.cells[i] === 'X') break;
+              if (!st.tiles[i]) {
+                cells.push(i);
+                if (adj(i)) touch = true;
+                if (touch && !(dir === 'V' && cells.length === 1)) tryCells(cells.slice(), dir);
+              }
+              rr += dr; cc += dc;
+            }
+            if (Date.now() - t0 > budget) break;
+          }
+        }
+      }
+    }
+    moves.sort((a, b) => b.score - a.score);
+    return moves;
+  }
+
+  function botMove(st, pIdx) {
+    const level = (st.players[pIdx].bot) || 'moyen';
+    const moves = findMoves(st, pIdx, { ms: level === 'expert' ? 1800 : 900 });
+    if (!moves.length) {
+      const p = st.players[pIdx];
+      if (st.bag.length >= 1) {
+        const k = Math.min(st.settings.exchangeMax, st.bag.length, p.rack.length);
+        const ids = p.rack.slice().sort((a, b) => b.v - a.v).slice(0, k).map(t => t.id);
+        return { type: 'exchange', ids };
+      }
+      return { type: 'pass' };
+    }
+    let m;
+    if (level === 'expert') m = moves[0];
+    else if (level === 'facile') m = moves[Math.floor(moves.length * (0.4 + Math.random() * 0.6))] || moves[moves.length - 1];
+    else m = moves[Math.floor(Math.min(moves.length - 1, moves.length * Math.random() * 0.35))];
+    return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id })) };
+  }
+
+  const api = { BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, BINGO_BONUS, SECRET_BONUS,
+    buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, uid, clone, shuffle };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CC = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -6,10 +6,10 @@
   "id": "/chiffres-croises/",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "portrait",
-  "background_color": "#b07a45",
-  "theme_color": "#b07a45",
+  "background_color": "#13243d",
+  "theme_color": "#13243d",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -31,6 +31,7 @@
     }
   ],
   "display_override": [
+    "fullscreen",
     "standalone"
   ],
   "categories": [

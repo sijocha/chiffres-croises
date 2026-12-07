@@ -96,6 +96,8 @@
 /* ---------- Base ---------- */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
+/* le fond de la page (et donc sous les barres du téléphone) prend la couleur de la table du thème */
+html{background:var(--table-b);min-height:100lvh}
 body{position:fixed;inset:0;overflow:hidden;color:var(--on-table);font:600 15px/1.35 var(--ui);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none;
   background:radial-gradient(130% 90% at 50% 35%,transparent 40%,rgba(0,0,0,.35) 100%),var(--table-tex),linear-gradient(170deg,var(--table-a),var(--table-b));
   background-size:auto,var(--table-size),auto;background-color:var(--table-b)}

@@ -30,8 +30,9 @@
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
-    const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim();
-    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c || '#b07a45';
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim() || '#b07a45';
+    $$('meta[name=theme-color]').forEach(m => { m.content = c; });
+    document.documentElement.style.backgroundColor = c;
     themeFavicon();
   }
   // icône d'onglet aux couleurs du thème choisi : couvercle de la boîte + pions
@@ -1167,6 +1168,7 @@
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
       ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
+      (document.fullscreenEnabled && !matchMedia('(display-mode: fullscreen)').matches) ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleFullscreen(); } }, document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran') : null,
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil'));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
@@ -1176,6 +1178,13 @@
     modal('Menu', list);
   };
   function leaveGame() { goHome(); }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); prefs.fullscreen = true; savePrefs(); }
+    } catch (e) { toast('Le plein écran n’est pas disponible ici.'); }
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && prefs.fullscreen) { prefs.fullscreen = false; savePrefs(); } });
   function showLog() {
     const ul = h('ul', { class: 'log' });
     G.st.log.slice().reverse().forEach(l => ul.append(h('li', null, l.msg)));

@@ -191,9 +191,33 @@
       }
     } catch (e) {}
   }
+  // « clac » d'un pion en plastique : bruit court filtré + petit choc grave
+  let noiseBuf = null;
+  function clack(vol, pitch) {
+    if (!prefs.sound) return;
+    vol = vol || 1; pitch = pitch || 1;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime;
+      if (!noiseBuf) {
+        noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.06), actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / d.length, 3);
+      }
+      const src = actx.createBufferSource(); src.buffer = noiseBuf;
+      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 * pitch; bp.Q.value = 2.5;
+      const g = actx.createGain(); g.gain.setValueAtTime(0.55 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t);
+      const o = actx.createOscillator(), og = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(190 * pitch, t); o.frequency.exponentialRampToValueAtTime(90 * pitch, t + 0.05);
+      og.gain.setValueAtTime(0.28 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      o.connect(og); og.connect(actx.destination); o.start(t); o.stop(t + 0.08);
+    } catch (e) {}
+  }
   const sfx = {
-    place() { beep([660], 0.07); if (navigator.vibrate) navigator.vibrate(8); },
-    back() { beep([420], 0.06); },
+    place() { clack(1, 0.95 + Math.random() * 0.12); if (navigator.vibrate) navigator.vibrate(8); },
+    back() { clack(0.6, 0.8); },
+    land() { clack(0.9, 0.9 + Math.random() * 0.2); if (navigator.vibrate) navigator.vibrate(6); },
     score() { beep([523, 659, 784, 1046], 0.12); },
     bingo() { beep([523, 659, 784, 1046, 1318, 1568], 0.11, 'square'); },
     error() { beep([200, 160], 0.12, 'sawtooth'); if (navigator.vibrate) navigator.vibrate([30, 40, 30]); },
@@ -219,11 +243,10 @@
   // ---------- Accueil ----------
   function refreshHome() {
     const save = store.get('cc_save', null);
-    const on = store.get('cc_online', null);
     const b = $('#btnResume');
     if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
-    else if (on && on.code) { b.hidden = false; b.textContent = 'Revenir à la partie ' + on.code; b.onclick = () => joinFlow(on.code, true); }
     else b.hidden = true;
+    renderMyGames();
     const sb = $('#btnSound');
     sb.classList.toggle('muted', !prefs.sound);
     sb.setAttribute('aria-pressed', prefs.sound ? 'true' : 'false');
@@ -235,6 +258,56 @@
   $('#btnThemes').onclick = showThemes;
   $('#btnSound').onclick = () => { prefs.sound = !prefs.sound; savePrefs(); refreshHome(); if (prefs.sound) sfx.place(); };
   $('#btnJoinOpen').onclick = () => joinDialog();
+
+  // ---------- Mes parties en ligne (plusieurs parties en même temps) ----------
+  function myGames() {
+    let list = store.get('cc_mygames', null);
+    if (!list) { const on = store.get('cc_online', null); list = on && on.code ? [on.code] : []; store.set('cc_mygames', list); store.del('cc_online'); }
+    return list;
+  }
+  function rememberGame(code) { store.set('cc_mygames', [code].concat(myGames().filter(c => c !== code)).slice(0, 20)); }
+  function forgetGame(code) { store.set('cc_mygames', myGames().filter(c => c !== code)); }
+  let myGamesBusy = false;
+  async function renderMyGames() {
+    const box = $('#myGames');
+    const codes = myGames();
+    if (!codes.length) { box.hidden = true; return; }
+    if (myGamesBusy) return;
+    myGamesBusy = true;
+    let rows;
+    try { rows = await Net.list(codes); } catch (e) { myGamesBusy = false; return; }
+    myGamesBusy = false;
+    const found = new Set(rows.map(r => r.code));
+    // parties disparues, ou terminées depuis plus de 3 jours : on les retire de la liste
+    const old = rows.filter(r => r.status === 'over' && Date.now() - new Date(r.updated_at).getTime() > 3 * 864e5).map(r => r.code);
+    const keep = codes.filter(c => found.has(c) && !old.includes(c));
+    if (keep.length !== codes.length) store.set('cc_mygames', keep);
+    const live = rows.filter(r => keep.includes(r.code));
+    if (!live.length) { box.hidden = true; return; }
+    const rank = (r) => { const me = r.players.findIndex(p => p.id === PID); return r.status === 'playing' && r.turn === me ? 0 : r.status === 'playing' ? 1 : r.status === 'lobby' ? 2 : 3; };
+    live.sort((a, b) => rank(a) - rank(b) || new Date(b.updated_at) - new Date(a.updated_at));
+    box.innerHTML = '';
+    box.append(h('span', { class: 'lbl' }, 'Mes parties en ligne'));
+    for (const r of live) {
+      const me = r.players.findIndex(p => p.id === PID);
+      const others = r.players.filter(p => p.id !== PID);
+      const mine = r.status === 'playing' && r.turn === me;
+      let status;
+      if (r.status === 'lobby') status = 'Salon · ' + r.players.length + ' joueur' + (r.players.length > 1 ? 's' : '');
+      else if (r.status === 'over') status = 'Terminée · ' + (r.winners || []).map(i => r.players[i] && r.players[i].name).filter(Boolean).join(' & ') + ' gagne';
+      else if (mine) status = 'À vous de jouer';
+      else status = 'Au tour de ' + ((r.players[r.turn] || {}).name || '…');
+      const scores = r.status === 'lobby' ? '' : r.players.map(p => p.score).join(' – ');
+      const row = h('div', { class: 'mg' + (mine ? ' mine' : '') + (r.status === 'over' ? ' over' : '') },
+        h('button', { class: 'mg-open', onclick: () => joinFlow(r.code, true) },
+          h('span', { class: 'mg-av' }, ...r.players.slice(0, 4).map(p => avatar(p))),
+          h('span', { class: 'mg-txt' }, h('b', null, others.length ? 'avec ' + others.map(p => p.name).join(', ') : 'Salon ' + r.code), h('small', null, status)),
+          h('span', { class: 'mg-sc' }, scores, h('small', null, r.code))),
+        h('button', { class: 'mg-x', 'aria-label': 'Retirer de la liste', onclick: () => { forgetGame(r.code); row.remove(); if (!myGames().length) box.hidden = true; } }, '✕'));
+      box.append(row);
+    }
+    box.hidden = false;
+  }
 
   // ---------- Configuration ----------
   const S = { kind: 'solo', settings: Object.assign({}, CC.DEFAULT_SETTINGS), players: [] };
@@ -382,7 +455,7 @@
   // ---------- Parties locales ----------
   function startLocal(kind, st) {
     Net.stop();
-    store.del('cc_online');
+    /* partie locale : les parties en ligne restent dans « Mes parties » */
     Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false });
     G.lastHuman = undefined;
     enterGame();
@@ -408,7 +481,7 @@
     if (G.kind !== 'online' && cur.bot) {
       G.hidden = false;
       render();
-      G.botTimer = setTimeout(botPlay, 650);
+      G.botTimer = setTimeout(botPlay, Math.max(650, (G.animUntil || 0) - Date.now() + 350));
       return;
     }
     if (G.kind === 'local' && humanCount() > 1 && (G.lastHuman !== st.turn || resuming)) {
@@ -421,10 +494,36 @@
     G.hidden = false;
     if (G.kind === 'local') G.lastHuman = st.turn;
     render();
+    maybeTutorial();
   }
-  function botPlay() {
-    const st = G.st, i = st.turn;
-    const m = CC.botMove(st, i);
+  // ---------- Calculs des bots dans un Web Worker (repli : calcul direct) ----------
+  let aiWorker = null, aiSeq = 0;
+  const aiWait = new Map();
+  function aiDirect(type, st, pIdx, opts) {
+    return type === 'bot' ? CC.botMove(st, pIdx) : CC.findMoves(st, pIdx, opts || {}).slice(0, 5).map(m => ({ placements: m.placements, score: m.score }));
+  }
+  function ai(type, st, pIdx, opts) {
+    return new Promise((resolve) => {
+      try {
+        if (!aiWorker) {
+          aiWorker = new Worker('js/worker.js');
+          aiWorker.onmessage = (e) => { const f = aiWait.get(e.data.id); if (!f) return; aiWait.delete(e.data.id); f(e.data.error ? null : e.data.res); };
+          aiWorker.onerror = () => { for (const f of aiWait.values()) f(null); aiWait.clear(); aiWorker = false; };
+        }
+        if (aiWorker === false) throw new Error('worker indisponible');
+        const id = ++aiSeq;
+        aiWait.set(id, (res) => resolve(res || aiDirect(type, st, pIdx, opts)));
+        aiWorker.postMessage({ id, type, st, pIdx, opts });
+      } catch (e) { resolve(aiDirect(type, st, pIdx, opts)); }
+    });
+  }
+  async function botPlay() {
+    const st = G.st, i = st.turn, t0 = Date.now();
+    const m = await ai('bot', st, i);
+    if (G.st !== st || curScreen !== 'game') return; // partie quittée ou changée pendant la réflexion
+    const wait = 500 - (Date.now() - t0);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    if (G.st !== st) return;
     let r;
     if (m.type === 'play') r = CC.play(st, i, m.placements);
     else if (m.type === 'exchange') r = CC.exchange(st, i, m.ids);
@@ -448,12 +547,12 @@
     $('#ovHandoff').close();
     G.hidden = false; G.lastHuman = G.st.turn; G.order = [];
     if (G.st.settings.timer) G.st.turnStarted = Date.now();
-    render(); sfx.turn();
+    render(); sfx.turn(); maybeTutorial();
   };
 
   // ---------- En ligne ----------
   function enterOnline(code, state, version) {
-    store.set('cc_online', { code });
+    rememberGame(code);
     store.del('cc_save');
     Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     Net.watch(code, version, onRemote);
@@ -481,18 +580,41 @@
   async function notify(title, body) {
     if (!prefs.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
     if (!document.hidden) return; // l'appli est à l'écran : le son et l'animation suffisent
+    if (prefs.push) return; // le serveur s'en charge déjà (notification push)
     const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'cc-' + (G.code || 'jeu'), renotify: true, data: { url: G.code ? inviteLink(G.code) : location.href } };
     try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(title, opts); }
     catch (e) { try { new Notification(title, opts); } catch (e2) {} }
   }
+  function b64uToBytes(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+  // abonnement aux notifications push : elles arrivent même quand le jeu est fermé
+  async function ensurePush(quiet) {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return false;
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(Net.vapidPublic) });
+      await Net.subscribePush(PID, sub.toJSON());
+      prefs.push = true; savePrefs();
+      return true;
+    } catch (e) { if (!quiet) toast('Notifications appli fermée indisponibles ici : vous serez prévenu tant que le jeu reste ouvert.', 5000); prefs.push = false; savePrefs(); return false; }
+  }
+  async function dropPush() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await Net.unsubscribePush(sub.endpoint); await sub.unsubscribe(); }
+    } catch (e) {}
+    prefs.push = false; savePrefs();
+  }
   async function toggleNotifs() {
-    if (prefs.notif) { prefs.notif = false; savePrefs(); toast('Notifications désactivées'); return; }
+    if (prefs.notif) { prefs.notif = false; savePrefs(); dropPush(); toast('Notifications désactivées'); return; }
     if (!('Notification' in window)) { toast('Ce navigateur ne gère pas les notifications. Sur iPhone, installez d’abord le jeu sur l’écran d’accueil.', 5000); return; }
     let perm = Notification.permission;
     if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) {} }
     if (perm !== 'granted') { toast('Notifications refusées : autorisez-les dans les réglages du téléphone pour ce site.', 5000); return; }
     prefs.notif = true; savePrefs();
-    toast('Notifications activées : vous serez prévenu quand un joueur a joué.', 3500);
+    const push = await ensurePush(false);
+    toast(push ? 'Notifications activées, même quand le jeu est fermé.' : 'Notifications activées tant que le jeu reste ouvert.', 3800);
   }
   function remoteNotice(prev, state) {
     if (!prev || !prev.players) return;
@@ -516,6 +638,7 @@
     animateLast();
     render();
     if (st.status === 'over') { if (!G.ended) setTimeout(showEnd, first ? 100 : 900); return; }
+    if (myTurn()) maybeTutorial();
     if (myTurn() && !first) { sfx.turn(); document.title = '▶ À vous ! — Chiffres Croisés'; }
     else document.title = 'Chiffres Croisés';
   }
@@ -652,7 +775,7 @@
     try {
       for (let attempt = 0; attempt < 5; attempt++) {
         const g = await Net.get(code);
-        if (!g) { toast('Partie ' + code + ' introuvable.', 3500); store.del('cc_online'); refreshHome(); return; }
+        if (!g) { toast('Partie ' + code + ' introuvable.', 3500); forgetGame(code); refreshHome(); return; }
         const st = g.state;
         const inside = st.players.some(p => p.id === PID);
         if (inside || st.status !== 'lobby') {
@@ -666,7 +789,7 @@
         const symbol = prefs.symbol && !usedS.includes(prefs.symbol) ? prefs.symbol : CC.SYMBOLS.find(x => !usedS.includes(x));
         st.players.push({ id: PID, name: prefs.name, color, symbol });
         const v = await Net.update(code, st, g.version);
-        if (v !== -1) { enterOnline(code, st, v); return; }
+        if (v !== -1) { Net.notifyServer(code, 'join'); enterOnline(code, st, v); return; }
       }
       toast('Le salon est très demandé, réessayez.');
     } catch (e) { if (!silent) toast('Erreur réseau : ' + e.message, 4000); else toast('Impossible de rejoindre : ' + e.message, 4000); }
@@ -861,7 +984,7 @@
       const t = st.tiles[i];
       if (t) {
         const owner = st.players[t.p] || {};
-        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') }, String(t.v));
+        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') + (G.hiddenCells && G.hiddenCells.has(i) ? ' hid' : '') }, String(t.v));
         if (!st.settings.neutral) { tile.append(h('i', { class: 'own', style: 'background:' + (owner.color || '#999') })); const sy = symSvg(owner.symbol, owner.color || '#999'); sy.classList.add('sym'); tile.append(sy); }
         cell.append(tile);
       } else if (pend[i]) {
@@ -912,6 +1035,7 @@
     $('#btnPass').disabled = !mine || G.busy;
     const hintsLeft = 3 - (G.hintsUsed[vi] || 0);
     $('#btnHint').hidden = !st.settings.hints || hard;
+    $('#btnReact').hidden = !(G.kind === 'online' && vi !== null);
     $('#btnHint').disabled = !mine || hintsLeft <= 0 || G.busy;
     $('#btnHint small').textContent = 'Indice (' + Math.max(0, hintsLeft) + ')';
   }
@@ -1091,11 +1215,15 @@
         commit(r.state);
       } }]);
   };
-  $('#btnHint').onclick = () => {
-    if (!myTurn()) return;
-    const vi = viewerIdx();
-    const moves = CC.findMoves(G.st, vi, { ms: 1500 });
-    if (!moves.length) { toast('Aucun coup possible : pensez à échanger des jetons.', 3500); return; }
+  let hintBusy = false;
+  $('#btnHint').onclick = async () => {
+    if (!myTurn() || hintBusy) return;
+    const vi = viewerIdx(), st = G.st;
+    hintBusy = true; $('#btnHint').disabled = true; $('#btnHint small').textContent = 'Réflexion…';
+    const moves = await ai('moves', st, vi, { ms: 1500 });
+    hintBusy = false;
+    if (G.st !== st) { renderControls(); return; }
+    if (!moves || !moves.length) { renderControls(); toast('Aucun coup possible : pensez à échanger des jetons.', 3500); return; }
     // propose un bon coup (pas forcément le meilleur absolu)
     const m = moves[Math.min(moves.length - 1, Math.floor(Math.random() * Math.min(3, moves.length)))];
     G.hintsUsed[vi] = (G.hintsUsed[vi] || 0) + 1;
@@ -1129,12 +1257,33 @@
     G.lastSeenMove = lm.turnNo;
     if (lm.kind !== 'play') { if (G.st.players[lm.p]) toast(G.st.log[G.st.log.length - 1].msg); return; }
     const p = G.st.players[lm.p];
-    const pop = h('div', { class: 'big-score', style: 'color:' + p.color }, '+' + lm.score, h('small', null, lm.bingo ? 'SUPER-BONUS !' : p.name));
-    document.body.append(pop); setTimeout(() => pop.remove(), 1300);
-    if (lm.bingo) sfx.bingo(); else sfx.score();
-    requestAnimationFrame(() => {
-      for (const i of lm.cells) { const c = $('#board').children[i]; const t = c && c.querySelector('.tile'); if (t) t.classList.add('flash'); }
-    });
+    // coup d'un bot ou d'un adversaire en ligne : ses pions arrivent un par un, avec un « clac »
+    const other = p.bot || (G.kind === 'online' && lm.p !== viewerIdx());
+    const STEP = 260;
+    const cells = lm.cells.slice();
+    const showScore = () => {
+      const pop = h('div', { class: 'big-score', style: 'color:' + p.color }, '+' + lm.score, h('small', null, lm.bingo ? 'SUPER-BONUS !' : p.name));
+      document.body.append(pop); setTimeout(() => pop.remove(), 1300);
+      if (lm.bingo) sfx.bingo(); else sfx.score();
+    };
+    if (other && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      G.hiddenCells = new Set(cells);
+      G.animUntil = Date.now() + 150 + cells.length * STEP + 1300;
+      cells.forEach((i, k) => setTimeout(() => {
+        if (!G.hiddenCells) return;
+        G.hiddenCells.delete(i);
+        const c = $('#board').children[i], t = c && c.querySelector('.tile');
+        if (t) { t.classList.remove('hid'); t.classList.add('dropin'); }
+        sfx.land();
+      }, 150 + k * STEP));
+      setTimeout(showScore, 150 + cells.length * STEP + 80);
+    } else {
+      G.hiddenCells = null;
+      showScore();
+      requestAnimationFrame(() => {
+        for (const i of cells) { const c = $('#board').children[i]; const t = c && c.querySelector('.tile'); if (t) t.classList.add('flash'); }
+      });
+    }
   }
 
   // ---------- Chrono ----------
@@ -1165,6 +1314,7 @@
     list.append(
       h('button', { class: 'btn', onclick: () => { closeModal(); showLog(); } }, 'Historique des coups'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
+      h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(() => startTutorial(), 250); } }, 'Revoir la visite guidée'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
       ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
@@ -1178,6 +1328,86 @@
     modal('Menu', list);
   };
   function leaveGame() { goHome(); }
+
+  // ---------- Réactions emoji en ligne ----------
+  const REACTIONS = ['👏', '😮', '😅', '🔥', '😂', '🤔', '😎', '🙈'];
+  let lastReact = 0;
+  function showReaction(pIdx, emoji) {
+    const chip = $('#scores').children[pIdx];
+    const r = chip ? chip.getBoundingClientRect() : { left: innerWidth / 2 - 20, bottom: 80, width: 40 };
+    const el = h('div', { class: 'react-float', style: 'left:' + (r.left + r.width / 2) + 'px;top:' + (r.bottom - 6) + 'px' }, emoji);
+    document.body.append(el);
+    setTimeout(() => el.remove(), 2300);
+    if (chip) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+  }
+  Net.onReact = (pl) => {
+    if (!G.st || !G.st.players || !REACTIONS.includes(pl.e)) return;
+    const i = G.st.players.findIndex(p => p.id === pl.pid);
+    if (i < 0 || pl.pid === PID) return;
+    showReaction(i, pl.e);
+    clack(0.4, 1.4);
+  };
+  $('#btnReact').onclick = (e) => {
+    e.stopPropagation();
+    let pop = $('.react-pop');
+    if (pop) { pop.remove(); return; }
+    pop = h('div', { class: 'react-pop', role: 'menu' }, ...REACTIONS.map(em => h('button', { role: 'menuitem', 'aria-label': 'Réaction ' + em, onclick: () => {
+      pop.remove();
+      if (Date.now() - lastReact < 1200) return;
+      lastReact = Date.now();
+      const vi = viewerIdx();
+      if (vi === null) return;
+      Net.react({ pid: PID, e: em });
+      showReaction(vi, em);
+    } }, em)));
+    $('#info').append(pop);
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!ev.target.closest('.react-pop')) { const p2 = $('.react-pop'); if (p2) p2.remove(); } document.removeEventListener('click', off); }), 0);
+  };
+
+  // ---------- Première partie guidée : bulles sur les éléments du jeu ----------
+  let coach = null;
+  function maybeTutorial() { if (!prefs.tutoDone && !coach && myTurn() && curScreen === 'game') setTimeout(() => { if (myTurn() && !coach) startTutorial(); }, 500); }
+  function startTutorial() {
+    if (coach || curScreen !== 'game') return;
+    const st = G.st;
+    const first = !st.tiles.some(Boolean);
+    const steps = [
+      { el: '#targets', title: 'Les cartes cibles', text: 'Chaque ligne ou colonne de jetons que vous formez doit faire exactement l’une de ces sommes. Une carte par dizaine.' },
+      { el: '.rack-wrap', title: 'Votre chevalet', text: 'Faites glisser un jeton sur le plateau, ou touchez-le puis touchez une case. Glissez-le le long du chevalet pour ranger vos jetons.' },
+      first
+        ? { el: '#board .cell.S', title: 'Le premier coup', text: 'Posez au moins 2 jetons côte à côte, en ligne ou en colonne, en couvrant l’étoile. Leur somme doit tomber sur une cible.' }
+        : { el: '#board', title: 'Croisez les lignes', text: 'Vos jetons doivent toucher ceux déjà posés. Chaque alignement que vous formez, dans les deux sens, doit tomber sur une cible.' },
+      { el: '#info', title: 'Le calcul en direct', text: 'Ici s’affichent la somme et les points de votre coup. Les cases ×2, ×3 et +10 font grimper le score.' },
+      { el: '#btnPlay', title: 'À vous de jouer', text: 'Quand le coup est valide, le bouton Jouer s’allume. Bloqué ? Échangez des jetons ou passez votre tour.' }
+    ];
+    let k = 0;
+    const root = h('div', { class: 'coach', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Visite guidée' });
+    const spot = h('div', { class: 'coach-spot' });
+    const bubble = h('div', { class: 'coach-bubble' });
+    root.append(spot, bubble);
+    document.body.append(root);
+    coach = root;
+    const end = () => { prefs.tutoDone = true; savePrefs(); root.remove(); coach = null; window.removeEventListener('resize', place); };
+    function place() {
+      const s = steps[k], el = $(s.el);
+      if (!el) { next(); return; }
+      const r = el.getBoundingClientRect(), pad = 8;
+      Object.assign(spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+      bubble.innerHTML = '';
+      bubble.append(h('div', { class: 'coach-step' }, (k + 1) + ' / ' + steps.length), h('h3', null, s.title), h('p', null, s.text),
+        h('div', { class: 'coach-btns' },
+          h('button', { class: 'btn small ghost-ink', onclick: end }, 'Passer'),
+          h('button', { class: 'btn small primary', onclick: next }, k === steps.length - 1 ? 'C’est parti !' : 'Suivant')));
+      // la bulle se place sous l'élément s'il est en haut de l'écran, au-dessus sinon
+      const below = r.top + r.height / 2 < innerHeight / 2;
+      bubble.style.top = below ? Math.min(innerHeight - 200, r.bottom + pad + 12) + 'px' : '';
+      bubble.style.bottom = below ? '' : Math.max(12, innerHeight - r.top + pad + 12) + 'px';
+      bubble.classList.remove('in'); void bubble.offsetWidth; bubble.classList.add('in');
+    }
+    function next() { k++; if (k >= steps.length) end(); else place(); }
+    window.addEventListener('resize', place);
+    place();
+  }
   async function toggleFullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -1282,9 +1512,11 @@
 <li>Faites glisser un jeton le long du chevalet pour le ranger : les autres s’écartent.</li>
 <li>Touchez un jeton que vous venez de poser pour le sélectionner, puis une autre case pour le déplacer. Retouchez-le pour le remettre sur le chevalet.</li>
 <li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer. Une loupe sous le plateau peut être affichée depuis le menu ☰.</li>
-<li>En ligne, activez les notifications dans le menu ☰ pour être prévenu quand un joueur a joué.</li>
+<li>En ligne, activez les notifications dans le menu ☰ : vous êtes prévenu quand un joueur a joué, même jeu fermé (sur iPhone, une fois le jeu installé sur l’écran d’accueil).</li>
+<li>Le bouton 😊 sous le plateau envoie une réaction aux autres joueurs.</li>
 <li>Le geste retour ferme les fenêtres et revient à l’écran précédent.</li>
 <li>Touchez la pastille d’un joueur pour choisir sa couleur et son symbole.</li>
+<li>Une visite guidée s’affiche à la première partie ; revoyez-la depuis le menu ☰.</li>
 </ul>
 </details>
 <details name="regles"><summary><span class="no">10</span>À plusieurs et en ligne</summary>
@@ -1292,6 +1524,7 @@
 <li><b>Contre des bots</b> : jusqu’à 3 bots, du niveau facile à fort.</li>
 <li><b>Sur un seul téléphone</b> : jusqu’à 4 joueurs, bots compris. Le chevalet est caché entre deux tours.</li>
 <li><b>En ligne</b> : créez une partie, puis faites flasher le QR code ou envoyez le lien. Jusqu’à 4 joueurs, chacun sur son téléphone, sans compte.</li>
+<li>Vous pouvez mener <b>plusieurs parties en ligne</b> à la fois : elles s’affichent sur l’accueil, celles où c’est votre tour en premier.</li>
 </ul>
 </details>
 <details name="regles"><summary><span class="no">i</span>À propos</summary>
@@ -1345,10 +1578,18 @@
   const qp = new URLSearchParams(location.search);
   const jc = qp.get('join');
   if (jc) {
-    const on = store.get('cc_online', null);
-    if (on && on.code === jc.toUpperCase()) joinFlow(jc, true);
+    if (myGames().includes(jc.toUpperCase())) joinFlow(jc, true);
     else if (prefs.name) joinFlow(jc);
     else joinDialog(jc.toUpperCase());
   }
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').then(() => { if (prefs.notif) ensurePush(true); }).catch(() => {});
+    // notification touchée alors que le jeu est ouvert : on va directement à la partie
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      const d = e.data || {};
+      if (d.type === 'open' && /^[A-Z0-9]{4,8}$/.test(d.code || '')) { if (!(G.kind === 'online' && G.code === d.code && curScreen !== 'home')) joinFlow(d.code, true); }
+    });
+  }
+  setInterval(() => { if (curScreen === 'home' && !document.hidden) renderMyGames(); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderMyGames(); });
 })();

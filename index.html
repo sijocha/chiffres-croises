@@ -39,6 +39,7 @@
       </div>
       <div class="menu">
         <button class="btn big primary" id="btnResume" hidden>Reprendre la partie</button>
+        <div class="mygames" id="myGames" hidden></div>
         <span class="lbl">Jouer</span>
         <button class="btn big" data-go="solo"><span class="ico">BOTS</span><span>Contre des bots</span></button>
         <button class="btn big" data-go="local"><span class="ico">2–4</span><span>À plusieurs sur ce téléphone</span></button>
@@ -152,7 +153,7 @@
       </div>
       <button class="zoom-pill" id="btnZoom" aria-label="Niveau de zoom" tabindex="-1">×1</button>
     </div>
-    <div class="info" id="info"><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span><button class="zoom-btn" id="btnZoomFix" hidden aria-label="Zoomer ou revenir au plateau entier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path class="zplus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg></button></div>
+    <div class="info" id="info"><button class="react-btn" id="btnReact" hidden aria-label="Envoyer une réaction">😊</button><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span><button class="zoom-btn" id="btnZoomFix" hidden aria-label="Zoomer ou revenir au plateau entier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path class="zplus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg></button></div>
     <div class="rack-wrap"><div class="rack" id="rack"></div></div>
     <nav class="actions">
       <button class="act" id="btnShuffle"><span>⤨</span><small>Mélanger</small></button>

@@ -12,3 +12,11 @@ revoke all on public.cc_games from anon, authenticated;
 -- cc_create(code, état)  : crée la partie (et purge celles inactives depuis 14 jours)
 -- cc_get(code)           : renvoie l'état et sa version
 -- cc_update(code, état, version) : écrit si la version correspond, sinon renvoie -1
+
+-- Notifications push et liste des parties (décembre 2026)
+-- cc_games.notified_version : dernière version notifiée (évite les doublons)
+-- cc_push_subs(endpoint, pid, sub) : abonnements push des appareils, sans accès direct
+-- cc_push_subscribe(pid, sub) / cc_push_unsubscribe(endpoint) : gestion des abonnements
+-- cc_list(codes[]) : résumé de 30 parties max pour l'accueil
+-- cc_vapid() : clés VAPID lues dans le coffre (vault), réservée au rôle service
+-- Fonction serveur : supabase/functions/cc-notify (envoi des notifications Web Push)

@@ -4,7 +4,9 @@
   const SUPABASE_URL = 'https://ixxteftuevkhoymzztez.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_rEZ5RrlD3W3jJ1I5X4UI8Q_oFXHmBLh';
 
+  const VAPID_PUBLIC = 'BDXydBr3yIzNShRCay_Q4Bvu39qkyzZFIleyPKj1OSJOjcXnUyzPJ8c9dqFckwmF6LuI8pXolRUK0_kPOSQ0QKo';
   const Net = {
+    vapidPublic: VAPID_PUBLIC,
     sb: null, channel: null, live: false, pollTimer: null, code: null, version: 0, onState: null,
 
     available() { return !!(window.supabase && window.supabase.createClient); },
@@ -51,6 +53,8 @@
       this.init();
       this.code = code; this.version = version; this.onState = onState;
       const ch = this.sb.channel('cc-' + code, { config: { broadcast: { self: false } } });
+      // réactions emoji : messages éphémères, non enregistrés
+      ch.on('broadcast', { event: 'react' }, (msg) => { if (this.onReact && msg && msg.payload) this.onReact(msg.payload); });
       ch.on('broadcast', { event: 'v' }, (msg) => {
         const v = msg && msg.payload && msg.payload.v;
         if (!v || v > this.version) this.refresh();
@@ -82,8 +86,39 @@
       if (v === -1) { await this.refresh(); return false; }
       this.version = v;
       if (this.channel) this.channel.send({ type: 'broadcast', event: 'v', payload: { v } });
+      this.notifyServer(this.code);
       return true;
     },
+
+    // Demande au serveur d'envoyer les notifications push (sans attendre la réponse)
+    notifyServer(code, kind) {
+      try {
+        fetch(SUPABASE_URL + '/functions/v1/cc-notify', {
+          method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+          body: JSON.stringify({ code, kind: kind || 'move' })
+        }).catch(() => {});
+      } catch (e) {}
+    },
+    async subscribePush(pid, sub) {
+      this.init();
+      const { error } = await this.sb.rpc('cc_push_subscribe', { p_pid: pid, p_sub: sub });
+      if (error) throw new Error(error.message);
+    },
+    async unsubscribePush(endpoint) {
+      this.init();
+      await this.sb.rpc('cc_push_unsubscribe', { p_endpoint: endpoint });
+    },
+    // résumé de plusieurs parties pour l'accueil
+    async list(codes) {
+      this.init();
+      if (!codes.length) return [];
+      const { data, error } = await this.sb.rpc('cc_list', { p_codes: codes });
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
+
+    react(payload) { if (this.channel) this.channel.send({ type: 'broadcast', event: 'react', payload }); return !!(this.channel && this.live); },
 
     stop() {
       if (this.pollTimer) clearTimeout(this.pollTimer);

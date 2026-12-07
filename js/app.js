@@ -29,7 +29,7 @@
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
-    const c = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim();
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c || '#151515';
   }
   applyTheme(prefs.theme);
@@ -323,7 +323,7 @@
   function drawPreview(cv, key) {
     const b = CC.buildCells(key), n = b.size, ctx = cv.getContext('2d');
     const W = cv.width, s = W / n;
-    ctx.fillStyle = cssVar('--board'); ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = cssVar('--frame'); ctx.fillRect(0, 0, W, W);
     const col = { '': cssVar('--cell'), R2: cssVar('--r2'), R3: cssVar('--r3'), P10: cssVar('--p10'), S: cssVar('--start'), X: cssVar('--blocked') };
     for (let i = 0; i < n * n; i++) {
       ctx.fillStyle = col[b.cells[i]] || col[''];
@@ -581,7 +581,7 @@
     const w = area.clientWidth - 16, hgt = area.clientHeight - 8;
     if (w <= 0 || hgt <= 0) return;
     const fit = Math.max(160, Math.min(w, hgt));
-    const cs = Math.max(8, Math.floor((fit * G.zoom - 4 - (n - 1)) / n));
+    const cs = Math.max(8, Math.floor((fit * G.zoom - 20 - 2 * (n - 1)) / n));
     const b = $('#board');
     b.style.setProperty('--cs', cs + 'px');
     b.style.gridTemplateColumns = 'repeat(' + n + ',' + cs + 'px)';
@@ -732,7 +732,7 @@
     if (G.kind === 'local' && G.st.players[G.st.turn].bot) { r.append(h('span', { class: 'empty' }, G.st.players[G.st.turn].name + ' réfléchit…')); return; }
     const tiles = orderedRack();
     if (!tiles.length && !G.pending.length) r.append(h('span', { class: 'empty' }, 'Chevalet vide'));
-    for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : ''), 'data-id': t.id }, String(t.v)));
+    for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id) }, String(t.v)));
   }
 
   function renderControls() {
@@ -777,23 +777,67 @@
     e.preventDefault();
     drag = { id: +tile.dataset.id, from: tile.closest('.rack') ? 'rack' : 'board', x: e.clientX, y: e.clientY, el: tile, moving: false, pid: e.pointerId };
   }
+  // ---- Chevalet : on fait glisser les pions, les autres s'écartent pour leur faire place ----
+  function rackTilesExcept(el) { return $$('#rack .tile').filter(t => t !== el); }
+  function inRackZone(x, y) {
+    const r = $('.rack-wrap').getBoundingClientRect();
+    return y > r.top - 46 && y < r.bottom + 40 && x > r.left - 24 && x < r.right + 24;
+  }
+  // animation « FLIP » : chaque pion glisse de son ancienne place à la nouvelle
+  function flipRack(mutate) {
+    const r = $('#rack');
+    const before = new Map($$('#rack .tile').map(e => [e.dataset.id, e.getBoundingClientRect()]));
+    mutate();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const e of r.querySelectorAll('.tile')) {
+      const b = before.get(e.dataset.id); if (!b) continue;
+      const a = e.getBoundingClientRect();
+      const dx = b.left - a.left, dy = b.top - a.top;
+      if (Math.abs(dx) > .5 || Math.abs(dy) > .5) e.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,0,0,1)' });
+    }
+  }
+  // place l'emplacement vide (le pion en cours de déplacement) à l'endroit visé
+  function moveSlot(slot, x) {
+    const r = $('#rack');
+    const others = rackTilesExcept(slot);
+    let i = 0;
+    for (const t of others) { const b = t.getBoundingClientRect(); if (x > b.left + b.width / 2) i++; }
+    const ref = others[i] || null;
+    if (slot.parentNode === r && slot.nextElementSibling === ref) return;
+    if (slot.parentNode === r && !ref && r.lastElementChild === slot) return;
+    flipRack(() => { const empty = r.querySelector('.empty'); if (empty) empty.remove(); r.insertBefore(slot, ref); });
+    if (navigator.vibrate) navigator.vibrate(4);
+  }
   function onMove(e) {
     if (!drag || e.pointerId !== drag.pid) return;
-    if (!drag.moving && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7) {
+    if (!drag.moving && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) {
       drag.moving = true;
       ghost.textContent = String(tileVal(drag.id));
       ghost.hidden = false;
       drag.el.classList.add('dragging');
-      G.selected = null;
+      if (G.selected !== null) { G.selected = null; $$('#rack .tile.sel').forEach(t => t.classList.remove('sel')); }
     }
     if (drag.moving) {
       e.preventDefault();
       ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
-      const el = document.elementFromPoint(e.clientX, e.clientY);
       $$('.cell.drop').forEach(c => c.classList.remove('drop'));
-      const cell = el && el.closest('.cell');
-      if (cell && freeCell(+cell.dataset.i)) cell.classList.add('drop');
+      if (inRackZone(e.clientX, e.clientY)) {
+        // pion venu du plateau : on lui crée une place vide dans le chevalet
+        if (drag.from === 'board' && !drag.slot) { drag.slot = h('div', { class: 'tile gap', 'data-id': 'slot' }); }
+        moveSlot(drag.from === 'rack' ? drag.el : drag.slot, e.clientX);
+      } else {
+        if (drag.slot && drag.slot.parentNode) { const sl = drag.slot; flipRack(() => sl.remove()); }
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const cell = el && el.closest('.cell');
+        if (cell && freeCell(+cell.dataset.i)) cell.classList.add('drop');
+      }
     }
+  }
+  // ordre du chevalet tel qu'il est affiché, l'emplacement vide valant pour le pion déplacé
+  function commitRackOrder(id) {
+    const shown = $$('#rack .tile').map(t => t.dataset.id === 'slot' ? id : +t.dataset.id);
+    const rest = G.order.filter(k => !shown.includes(k));
+    G.order = shown.concat(rest);
   }
   function onUp(e) {
     if (!drag || e.pointerId !== drag.pid) return;
@@ -802,18 +846,18 @@
     $$('.cell.drop').forEach(c => c.classList.remove('drop'));
     d.el.classList.remove('dragging');
     if (d.moving) {
+      if (inRackZone(e.clientX, e.clientY)) {
+        if (d.from === 'board') recall(d.id);
+        commitRackOrder(d.id);
+        sfx.back(); render(); return;
+      }
       const el = document.elementFromPoint(e.clientX, e.clientY);
       const cell = el && el.closest('.cell');
-      const rack = el && el.closest('.rack-wrap');
       if (cell) {
         const i = +cell.dataset.i;
         if (freeCell(i) || (d.from === 'board' && G.pending.some(p => p.i === i && p.id === d.id))) { placeAt(i, d.id); return; }
       }
-      if (rack || d.from === 'board') {
-        recall(d.id);
-        if (rack) reorder(d.id, e.clientX);
-        render(); return;
-      }
+      if (d.from === 'board') recall(d.id);
       render();
     } else {
       if (d.from === 'board') { recall(d.id); sfx.back(); render(); }
@@ -843,6 +887,8 @@
   document.addEventListener('pointermove', onMove, { passive: false });
   document.addEventListener('pointerup', onUp);
   document.addEventListener('pointercancel', (e) => { if (drag) { ghost.hidden = true; drag.el.classList.remove('dragging'); drag = null; render(); } });
+  // une légère inclinaison propre à chaque pion, stable quand on le déplace
+  function tiltOf(id) { return (((id * 37) % 7) - 3) * 0.55 + 'deg'; }
   $('#board').addEventListener('click', (e) => {
     const cell = e.target.closest('.cell'); if (!cell || G.selected === null || !canEdit()) return;
     const i = +cell.dataset.i;
@@ -850,7 +896,7 @@
   });
 
   // ---------- Actions ----------
-  $('#btnShuffle').onclick = () => { CC.shuffle(G.order); G.selected = null; renderRack(); sfx.back(); };
+  $('#btnShuffle').onclick = () => { flipRack(() => { CC.shuffle(G.order); G.selected = null; renderRack(); }); sfx.back(); };
   $('#btnRecall').onclick = () => { G.pending = []; G.hintCells = null; render(); sfx.back(); };
   $('#btnPlay').onclick = () => {
     if (!myTurn()) return;
@@ -1047,11 +1093,11 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const sw = h('div', { class: 'sw', style: 'background:' + v('--board') },
-        h('i', { style: 'background:' + v('--tile') + ';color:' + v('--tileText') }, '7'),
-        h('i', { style: 'background:' + v('--r2') + ';color:' + v('--premInk') }, '×2'),
-        h('i', { style: 'background:' + v('--cell') }),
-        h('i', { style: 'background:' + v('--start') + ';color:#fff' }, '★'));
+      const sw = h('div', { class: 'sw', style: 'background:linear-gradient(170deg,' + v('--table-a') + ',' + v('--table-b') + ')' },
+        h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, '7'),
+        h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
+        h('i', { style: 'background:' + v('--rack-a') }),
+        h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, '★'));
       g.append(h('button', { class: 'thcard' + (prefs.theme === k ? ' on' : ''), onclick: () => {
         prefs.theme = k; savePrefs(); applyTheme(k); closeModal();
         if ($('#setup').classList.contains('active')) renderSetup();

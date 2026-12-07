@@ -1,5 +1,5 @@
 /* Chiffres Croisés — service worker : réseau d'abord, cache en secours (jeu hors ligne en solo) */
-const CACHE = 'cc-v2';
+const CACHE = 'cc-v4';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/engine.js', 'js/net.js', 'js/app.js', 'fonts/fonts.css', 'vendor/supabase-2.119.0.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

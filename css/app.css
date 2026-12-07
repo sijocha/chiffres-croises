@@ -454,3 +454,23 @@ dialog,.rules,.rules *{user-select:none;-webkit-user-select:none;-webkit-touch-c
 .rt th{text-align:left;font:800 11px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);padding:4px 6px;border-bottom:1px solid var(--line)}
 .rt td{padding:6px;border-bottom:1px dashed var(--line);vertical-align:top}
 .rt td:first-child{font-weight:800}
+
+/* ---------- Jokers ★ ---------- */
+.tile.joker{color:#9e2f0f}
+.rack .tile.joker{font-size:min(7.4vw,30px);color:var(--accent)}
+.cell .tile.joker::after,.cell .tile.pending.joker::after{content:"★";position:absolute;left:7%;top:4%;font-size:calc(var(--cs) * .26);line-height:1;color:var(--accent);text-shadow:none}
+.ghost-tile.joker{color:var(--accent)}
+.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.jgrid .tile{height:52px;font-size:23px;transition:translate .15s var(--spring)}
+.jgrid .tile.on{translate:0 -4px;box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(120,90,40,.32),0 0 0 3px var(--accent),0 8px 10px -3px rgba(0,0,0,.35)}
+.jgrid .tile:active{translate:0 2px}
+.opt.sub{padding-left:30px;background:rgba(90,60,20,.05)}
+.opt.sub b{font-size:15px}
+/* ---------- Attente dans le salon ---------- */
+#lobbyWait{display:flex;align-items:center;gap:14px;margin:16px 0 0;padding:12px 14px;border-radius:var(--r-md);color:var(--ink);text-align:left;
+  background:var(--grain),linear-gradient(170deg,var(--paper-hi),var(--paper));box-shadow:inset 0 0 0 1px var(--paper-edge),var(--lift)}
+#lobbyWait::before{content:none}
+.wait-dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--accent);animation:pulse 1.6s ease-out infinite}
+#lobbyWait.ready .wait-dot{background:var(--ok-c);animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok-c) 25%,transparent)}
+.wait-txt b{display:block;font:800 16px var(--ui)}
+.wait-txt small{display:block;margin-top:2px;font:600 13.5px/1.35 var(--ui);color:var(--ink-soft)}

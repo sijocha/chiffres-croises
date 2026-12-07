@@ -41,3 +41,31 @@ for (const range of Object.keys(CC.RANGES)) {
 }
 assert.strictEqual(CC.BINGO_BONUS, 10);
 console.log('OK — dizaines et super-bonus');
+// jokers : 2 jetons ★ dans la pioche, utilisables par les bots, valeur 1–20 obligatoire
+{
+  let jokersPlayed = 0;
+  for (let g = 0; g < 6; g++) {
+    let s = CC.newGame({ jokers: true }, [{ name: 'A', bot: 'expert' }, { name: 'B', bot: 'expert' }]);
+    const all = s.bag.concat(...s.players.map(p => p.rack));
+    assert.strictEqual(all.filter(t => t.j).length, 2, 'deux jokers');
+    let guard = 0;
+    while (s.status === 'playing' && guard++ < 400) {
+      const m = CC.botMove(s, s.turn);
+      const r = m.type === 'play' ? CC.play(s, s.turn, m.placements) : m.type === 'exchange' ? CC.exchange(s, s.turn, m.ids) : CC.pass(s, s.turn);
+      assert.ok(r.ok, 'coup joker : ' + r.error);
+      s = r.state;
+    }
+    jokersPlayed += s.tiles.filter(t => t && t.j).length;
+    s.tiles.forEach(t => { if (t && t.j) assert.ok(t.v >= 1 && t.v <= 20); });
+  }
+  assert.ok(jokersPlayed > 0, 'les bots savent jouer les jokers');
+  // sans valeur, le joker est refusé
+  let s = CC.newGame({ jokers: true }, [{ name: 'A' }, { name: 'B' }]);
+  const p = s.players[s.turn];
+  p.rack[0] = { id: 1000, v: 0, j: true };
+  const r = CC.play(s, s.turn, [{ i: s.center, id: 1000 }, { i: s.center + 1, id: p.rack[1].id }]);
+  assert.ok(!r.ok);
+  const best = CC.bestJokerValues(s, s.turn, [{ i: s.center, v: 0, id: 1000, j: true }, { i: s.center + 1, v: p.rack[1].v, id: p.rack[1].id }]);
+  assert.ok(best && best.values[0] >= 1 && best.values[0] <= 20, 'valeur automatique trouvée');
+  console.log('OK — jokers (' + jokersPlayed + ' posés par les bots)');
+}

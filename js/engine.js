@@ -39,11 +39,12 @@
 
   const DEFAULT_SETTINGS = {
     board: 'classique', mode: 'classique', range: 'normal', rack: 6,
-    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500, neutral: false, hardcore: false
+    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500, neutral: false, hardcore: false, jokers: false, jokerAuto: false
   };
 
   const BINGO_BONUS = 10;
   const SECRET_BONUS = 15;
+  const JOKERS = 2, JOKER_MIN = 1, JOKER_MAX = 20;
   const PLAYER_COLORS = ['#ff4d00', '#12a150', '#2f6fd6', '#c79a00', '#7b4dd6', '#e0457b', '#0f9bab', '#4a4a4a'];
   const SYMBOLS = ['rond', 'triangle', 'carre', 'losange', 'etoile', 'croix', 'hexagone', 'coeur'];
 
@@ -157,7 +158,13 @@
       log: [],
       turnStarted: Date.now()
     };
-    if (s.hardcore) s.hints = false;
+    if (s.hardcore) { s.hints = false; s.jokerAuto = false; }
+    // jetons joker ★ : ils prennent la valeur de 1 à 20 choisie au moment de la pose
+    if (s.jokers) {
+      let id = 1000;
+      for (let k = 0; k < JOKERS; k++) st.bag.push({ id: id + k, v: 0, j: true });
+      shuffle(st.bag);
+    }
     // une cible par dizaine
     st.targets = st.decks.map(d => d.shift());
     const usedC = [], usedS = [];
@@ -331,12 +338,16 @@
     for (const x of placements) {
       const t = p.rack.find(r => r.id === x.id);
       if (!t) return { ok: false, error: 'Jeton absent du chevalet.' };
-      x.v = t.v;
+      if (t.j) {
+        const jv = Math.round(+x.v);
+        if (!(jv >= JOKER_MIN && jv <= JOKER_MAX)) return { ok: false, error: 'Choisissez la valeur du joker (1 à 20).' };
+        x.v = jv; x.j = true;
+      } else x.v = t.v;
     }
     if (new Set(ids).size !== ids.length) return { ok: false, error: 'Jeton utilisé deux fois.' };
     const ev = evaluate(st, pIdx, placements);
     if (!ev.ok) return ev;
-    for (const x of placements) st.tiles[x.i] = { v: x.v, p: pIdx, t: st.turnNo };
+    for (const x of placements) st.tiles[x.i] = x.j ? { v: x.v, p: pIdx, t: st.turnNo, j: true } : { v: x.v, p: pIdx, t: st.turnNo };
     p.rack = p.rack.filter(r => !ids.includes(r.id));
     p.score += ev.score;
     st.passes = 0;
@@ -445,8 +456,10 @@
     for (let m = 1; m < (1 << R); m++) {
       const idx = [];
       let sum = 0;
-      for (let k = 0; k < R; k++) if (m & (1 << k)) { idx.push(k); sum += rack[k].v; }
-      (subsets[idx.length] = subsets[idx.length] || []).push({ idx, sum });
+      let jk = 0;
+      for (let k = 0; k < R; k++) if (m & (1 << k)) { idx.push(k); if (rack[k].j) jk++; else sum += rack[k].v; }
+      if (jk > 1) continue; // un seul joker par coup pour les bots
+      (subsets[idx.length] = subsets[idx.length] || []).push({ idx, sum, jk });
     }
     const t0 = Date.now();
     const budget = opts.ms || 1200;
@@ -470,14 +483,21 @@
       });
       if (!mainFormed && !cross.some(c => c.len >= 2)) return;
       for (const sub of list) {
-        if (mainFormed && !tgSet.has(main.sum + sub.sum)) continue;
+        // valeurs possibles du joker (s'il y en a un dans ce sous-ensemble)
+        let jvs = [0];
+        if (sub.jk) {
+          jvs = mainFormed ? tg.map(T => T - main.sum - sub.sum).filter(v => v >= JOKER_MIN && v <= JOKER_MAX)
+            : Array.from({ length: JOKER_MAX }, (_, q) => q + 1);
+        } else if (mainFormed && !tgSet.has(main.sum + sub.sum)) continue;
+        for (const jv of jvs) {
+        const vals = sub.idx.map(q => rack[q].j ? jv : rack[q].v);
         // affectation par backtracking
         const used = new Array(k).fill(false);
         const assign = new Array(k);
         const rec = (j) => {
           if (moves.length >= maxMoves || Date.now() - t0 > budget) return;
           if (j === k) {
-            const pl = newCells.map((cell, q) => ({ i: cell, v: rack[sub.idx[assign[q]]].v, id: rack[sub.idx[assign[q]]].id }));
+            const pl = newCells.map((cell, q) => ({ i: cell, v: vals[assign[q]], id: rack[sub.idx[assign[q]]].id }));
             const key = pl.map(x => x.i + ':' + x.v).sort().join('|');
             if (seen.has(key)) return;
             seen.add(key);
@@ -488,7 +508,7 @@
           const tried = new Set();
           for (let q = 0; q < k; q++) {
             if (used[q]) continue;
-            const v = rack[sub.idx[q]].v;
+            const v = vals[q];
             if (tried.has(v)) continue;
             tried.add(v);
             if (cross[j].len >= 2 && !tgSet.has(cross[j].sum + v)) continue;
@@ -498,6 +518,7 @@
           }
         };
         rec(0);
+        }
       }
     }
 
@@ -564,11 +585,30 @@
     if (level === 'expert') m = moves[0];
     else if (level === 'facile') m = moves[Math.floor(moves.length * (0.4 + Math.random() * 0.6))] || moves[moves.length - 1];
     else m = moves[Math.floor(Math.min(moves.length - 1, moves.length * Math.random() * 0.35))];
-    return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id })) };
+    return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id, v: x.v })) };
+  }
+
+  // Valeurs des jokers donnant le meilleur score pour un coup en cours (null si aucun coup valide)
+  function bestJokerValues(st, pIdx, placements) {
+    const jk = placements.filter(p => p.j);
+    if (!jk.length) return null;
+    let best = null;
+    const vals = new Array(jk.length).fill(JOKER_MIN);
+    const tryAll = (k) => {
+      if (k === jk.length) {
+        jk.forEach((p, q) => { p.v = vals[q]; });
+        const ev = evaluate(st, pIdx, placements);
+        if (ev.ok && (!best || ev.score > best.score)) best = { score: ev.score, values: vals.slice() };
+        return;
+      }
+      for (let v = JOKER_MIN; v <= JOKER_MAX; v++) { vals[k] = v; tryAll(k + 1); }
+    };
+    tryAll(0);
+    return best;
   }
 
   const api = { BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
-    buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, uid, clone, shuffle };
+    buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

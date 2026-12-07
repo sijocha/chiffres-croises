@@ -200,7 +200,7 @@
 
   // ---------- État de l'application ----------
   const G = {
-    kind: null, st: null, code: null, pending: [], order: [], selected: null, zoom: 1,
+    kind: null, st: null, code: null, pending: [], order: [], selected: null, zoom: 1, jv: {},
     hidden: false, hintsUsed: {}, busy: false, botTimer: null, lastSeenMove: null, ended: false
   };
 
@@ -322,6 +322,10 @@
     $('#optExchange').checked = s.exchangeMax > 3;
     $('#optTimer').value = String(s.timer || 0);
     $('#optNeutral').checked = !!s.neutral;
+    $('#optJokers').checked = !!s.jokers;
+    $('#optJokerAutoRow').hidden = !s.jokers;
+    $('#optJokerAuto').checked = !!s.jokerAuto && !s.hardcore;
+    $('#optJokerAuto').disabled = !!s.hardcore;
     $('#optHardcore').checked = !!s.hardcore;
     $('#optHints').disabled = !!s.hardcore;
     if (s.hardcore) $('#optHints').checked = false;
@@ -332,6 +336,8 @@
   $('#optExchange').onchange = (e) => { S.settings.exchangeMax = e.target.checked ? 7 : 3; };
   $('#optTimer').onchange = (e) => { S.settings.timer = +e.target.value; };
   $('#optNeutral').onchange = (e) => { S.settings.neutral = e.target.checked; };
+  $('#optJokers').onchange = (e) => { S.settings.jokers = e.target.checked; renderSetup(); };
+  $('#optJokerAuto').onchange = (e) => { S.settings.jokerAuto = e.target.checked; };
   $('#optHardcore').onchange = (e) => { S.settings.hardcore = e.target.checked; if (e.target.checked) S.settings.hints = false; renderSetup(); };
 
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
@@ -372,14 +378,14 @@
   function startLocal(kind, st) {
     Net.stop();
     store.del('cc_online');
-    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false });
+    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false });
     G.lastHuman = undefined;
     enterGame();
     saveLocal();
     nextStep();
   }
   function resumeLocal(save) {
-    Object.assign(G, { kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
+    Object.assign(G, { kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
     enterGame();
     nextStep(true);
   }
@@ -444,7 +450,7 @@
   function enterOnline(code, state, version) {
     store.set('cc_online', { code });
     store.del('cc_save');
-    Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
+    Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     Net.watch(code, version, onRemote);
     const url = location.pathname + '?join=' + code;
     const fromSetup = curScreen === 'setup';
@@ -529,13 +535,17 @@
     const isHost = st.host === PID;
     $('#btnLaunch').hidden = !isHost;
     $('#btnLaunch').disabled = st.players.length < 2;
-    $('#lobbyWait').textContent = isHost
-      ? (st.players.length < 2 ? 'Faites flasher le QR code ou envoyez le lien à vos amis (jusqu’à 4 joueurs).' : 'Tout le monde est là ? Lancez la partie !')
-      : 'En attente du lancement par l’hôte…';
+    const lw = $('#lobbyWait'); lw.innerHTML = '';
+    const ready = isHost && st.players.length >= 2;
+    const [title, sub] = !isHost ? ['En attente du lancement', 'L’hôte lance la partie quand tout le monde est là.']
+      : ready ? ['Tout le monde est là ?', 'Lancez la partie, ou attendez d’autres joueurs (jusqu’à 4).']
+      : ['En attente des autres joueurs', 'Faites flasher le QR code ou envoyez le lien à vos amis.'];
+    lw.classList.toggle('ready', ready);
+    lw.append(h('span', { class: 'wait-dot', 'aria-hidden': 'true' }), h('span', { class: 'wait-txt' }, h('b', null, title), h('small', null, sub)));
     const s = st.settings;
     const ls = $('#lobbySettings'); ls.innerHTML = '';
     ls.append(h('div', null, h('b', null, 'Règles : '), CC.MODES[s.mode].name + (s.mode === 'duel' ? ' (' + s.goal + ' pts)' : '') + ' · Plateau ' + CC.BOARDS[s.board].name + ' · Cibles ' + CC.RANGES[s.range].name.toLowerCase() + ' (' + CC.RANGES[s.range].bands.map(b => b[0] + '–' + b[1]).join(' · ') + ')'));
-    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, 'Chevalet ' + s.rack, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null].filter(Boolean).join(' · ')));
+    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, 'Chevalet ' + s.rack, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null, s.jokers ? ('2 jokers ★' + (s.jokerAuto && !s.hardcore ? ' (valeur auto)' : '')) : null].filter(Boolean).join(' · ')));
   }
   // modifie le salon en relisant la dernière version (plusieurs joueurs peuvent écrire en même temps)
   async function mutateLobby(fn) {
@@ -716,14 +726,38 @@
     const used = new Set(G.pending.map(p => p.id));
     return G.order.filter(id => !used.has(id)).map(id => rack.find(t => t.id === id));
   }
-  function tileVal(id) { const t = rackOf(viewerIdx()).find(x => x.id === id); return t ? t.v : 0; }
+  function rackTile(id) { return rackOf(viewerIdx()).find(x => x.id === id); }
+  function isJoker(id) { const t = rackTile(id); return !!(t && t.j); }
+  function tileVal(id) { const t = rackTile(id); return t ? (t.j ? (G.jv[id] || 0) : t.v) : 0; }
+  function tileLabel(id) { const t = rackTile(id); return t && t.j ? (G.jv[id] ? String(G.jv[id]) : '★') : String(tileVal(id)); }
+  const jokerAuto = () => !!(G.st && G.st.settings.jokerAuto && !G.st.settings.hardcore);
+  function pendingPlacements() { return G.pending.map(p => ({ i: p.i, id: p.id, v: tileVal(p.id), j: isJoker(p.id) })); }
+  // sélection automatique : chaque joker posé prend la valeur qui rapporte le plus (cible secrète comprise)
+  function autoJokers() {
+    if (!jokerAuto() || !G.pending.some(p => isJoker(p.id))) return;
+    const pl = pendingPlacements();
+    const best = CC.bestJokerValues(G.st, viewerIdx(), pl);
+    const jk = pl.filter(p => p.j);
+    jk.forEach((p, q) => { G.jv[p.id] = best ? best.values[q] : 0; });
+  }
+  // choix manuel de la valeur d'un joker : grille de 1 à 20
+  function pickJoker(id, isNew) {
+    const grid = h('div', { class: 'jgrid' });
+    let chosen = false;
+    for (let v = CC.JOKER_MIN; v <= CC.JOKER_MAX; v++) grid.append(h('button', { class: 'tile' + (G.jv[id] === v ? ' on' : ''), onclick: () => { chosen = true; G.jv[id] = v; closeModal(); sfx.place(); render(); } }, String(v)));
+    const body = h('div', null, h('p', { class: 'muted', style: 'margin:0 0 12px' }, 'Le joker ★ remplace n’importe quel chiffre. Quelle valeur lui donnez-vous ?'), grid);
+    modal('Valeur du joker', body, [{ label: 'Reprendre le joker', fn: () => { chosen = true; recall(id); delete G.jv[id]; sfx.back(); render(); } }]);
+    dlg.addEventListener('close', () => { if (!chosen && isNew && !G.jv[id]) { recall(id); render(); } }, { once: true });
+  }
   function evalPending() {
     if (!G.pending.length) return null;
     const vi = viewerIdx();
-    return CC.evaluate(G.st, vi, G.pending.map(p => ({ i: p.i, id: p.id, v: tileVal(p.id) })));
+    if (G.pending.some(p => isJoker(p.id) && !G.jv[p.id])) return { ok: false, error: jokerAuto() ? 'Aucune valeur du joker ne donne un coup valide ici.' : 'Choisissez la valeur du joker.', partial: jokerAuto() };
+    return CC.evaluate(G.st, vi, pendingPlacements());
   }
 
   function render() {
+    autoJokers();
     const st = G.st; if (!st || !st.players) return;
     const vi = viewerIdx();
     // scores
@@ -771,12 +805,12 @@
       const t = st.tiles[i];
       if (t) {
         const owner = st.players[t.p] || {};
-        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') }, String(t.v));
+        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') }, String(t.v));
         if (!st.settings.neutral) { tile.append(h('i', { class: 'own', style: 'background:' + (owner.color || '#999') })); const sy = symSvg(owner.symbol, owner.color || '#999'); sy.classList.add('sym'); tile.append(sy); }
         cell.append(tile);
       } else if (pend[i]) {
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
-        const tile = h('div', { class: 'tile pending' + cls, 'data-id': pend[i].id }, String(tileVal(pend[i].id)));
+        const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
         cell.append(tile);
       } else if (labels[type]) {
         cell.append(h('span', { class: 'lab' }, labels[type]));
@@ -792,7 +826,7 @@
     if (G.kind === 'local' && G.st.players[G.st.turn].bot) { r.append(h('span', { class: 'empty' }, G.st.players[G.st.turn].name + ' réfléchit…')); return; }
     const tiles = orderedRack();
     if (!tiles.length && !G.pending.length) r.append(h('span', { class: 'empty' }, 'Chevalet vide'));
-    for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id) }, String(t.v)));
+    for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : '') + (t.j ? ' joker' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id), 'aria-label': t.j ? 'Joker' : null }, t.j ? '★' : String(t.v)));
   }
 
   function renderControls() {
@@ -872,7 +906,8 @@
     if (!drag || e.pointerId !== drag.pid) return;
     if (!drag.moving && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) {
       drag.moving = true;
-      ghost.textContent = String(tileVal(drag.id));
+      ghost.textContent = isJoker(drag.id) ? '★' : String(tileVal(drag.id));
+      ghost.classList.toggle('joker', isJoker(drag.id));
       ghost.hidden = false;
       drag.el.classList.add('dragging');
       if (G.selected !== null) { G.selected = null; $$('#rack .tile.sel').forEach(t => t.classList.remove('sel')); }
@@ -920,7 +955,8 @@
       if (d.from === 'board') recall(d.id);
       render();
     } else {
-      if (d.from === 'board') { recall(d.id); sfx.back(); render(); }
+      if (d.from === 'board' && isJoker(d.id) && !jokerAuto()) pickJoker(d.id, false);
+      else if (d.from === 'board') { recall(d.id); sfx.back(); render(); }
       else { G.selected = G.selected === d.id ? null : d.id; G.hintCells = null; renderRack(); }
     }
   }
@@ -931,10 +967,11 @@
     G.pending.push({ i, id });
     G.selected = null; G.hintCells = null;
     sfx.place();
-    // sélection automatique du jeton suivant pour enchaîner au tap
     render();
+    // joker posé : valeur choisie par le joueur, ou calculée automatiquement si l'option est active
+    if (isJoker(id) && !jokerAuto() && !G.jv[id]) pickJoker(id, true);
   }
-  function recall(id) { G.pending = G.pending.filter(p => p.id !== id); }
+  function recall(id) { G.pending = G.pending.filter(p => p.id !== id); if (jokerAuto()) delete G.jv[id]; }
   function reorder(id, x) {
     const tiles = $$('#rack .tile').filter(t => +t.dataset.id !== id);
     let before = null;
@@ -960,7 +997,7 @@
   $('#btnRecall').onclick = () => { G.pending = []; G.hintCells = null; render(); sfx.back(); };
   $('#btnPlay').onclick = () => {
     if (!myTurn()) return;
-    const r = CC.play(G.st, G.st.turn, G.pending.map(p => ({ i: p.i, id: p.id })));
+    const r = CC.play(G.st, G.st.turn, G.pending.map(p => ({ i: p.i, id: p.id, v: isJoker(p.id) ? G.jv[p.id] : undefined })));
     if (!r.ok) { sfx.error(); toast(G.st.settings.hardcore ? 'Coup refusé.' : r.error); return; }
     G.pending = []; G.hintCells = null;
     commit(r.state);
@@ -979,7 +1016,7 @@
     const counter = h('p', { class: 'muted center' });
     const upd = () => { counter.textContent = sel.size + ' / ' + max + ' jeton(s) sélectionné(s)'; };
     rack.forEach(t => {
-      const el = h('button', { class: 'tile' }, String(t.v));
+      const el = h('button', { class: 'tile' + (t.j ? ' joker' : '') }, t.j ? '★' : String(t.v));
       el.onclick = () => { if (sel.has(t.id)) sel.delete(t.id); else if (sel.size < max) sel.add(t.id); el.classList.toggle('xsel', sel.has(t.id)); upd(); };
       wrap.append(el);
     });
@@ -1004,6 +1041,7 @@
     G.hintsUsed[vi] = (G.hintsUsed[vi] || 0) + 1;
     if (G.kind === 'online') store.set('cc_hints_' + G.code, G.hintsUsed); else saveLocal();
     G.pending = m.placements.map(p => ({ i: p.i, id: p.id }));
+    m.placements.forEach(p => { if (isJoker(p.id)) G.jv[p.id] = p.v; });
     sfx.place();
     render();
     toast('Suggestion : ' + m.score + ' pts. Vous pouvez la déplacer ou jouer.');
@@ -1164,6 +1202,7 @@
 <li><b>Cibles secrètes</b> : chacun reçoit une cible cachée en plus, valable pour lui seul (+15 points).</li>
 <li><b>Chevalet de 7</b>, <b>chrono</b> par tour, <b>indices</b> (3 par joueur) et <b>échange libre</b>.</li>
 <li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
+<li><b>Jokers ★</b> : deux jetons étoile dans la pioche. Un joker remplace n’importe quel chiffre de 1 à 20 : à la pose, vous choisissez sa valeur. Avec la <b>valeur automatique</b>, le jeu lui donne la valeur qui rapporte le plus de points (cible secrète comprise). Touchez un joker posé pour changer sa valeur. Resté sur le chevalet en fin de partie, il vaut 0.</li>
 <li><b>Hardcore</b> : aucune aide. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
 </ul>
 </details>

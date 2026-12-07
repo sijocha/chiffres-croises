@@ -1,5 +1,5 @@
-/* Chiffres Croisés — service worker : réseau d'abord, cache en secours (jeu hors ligne en solo) */
-const CACHE = 'cc-v11';
+/* Somme Toute — service worker : réseau d'abord, cache en secours (jeu hors ligne en solo) */
+const CACHE = 'cc-v12';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/engine.js', 'js/net.js', 'js/app.js', 'js/worker.js', 'fonts/fonts.css', 'vendor/supabase-2.119.0.js', 'vendor/qrcode-2.0.4.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
@@ -18,7 +18,7 @@ self.addEventListener('push', e => {
     const apple = /iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent);
     // jeu à l'écran : il affiche déjà le coup (sauf iPhone, qui exige une notification à chaque envoi)
     if (!apple && list.some(c => c.visibilityState === 'visible' && c.focused)) return;
-    await self.registration.showNotification(d.title || 'Chiffres Croisés', {
+    await self.registration.showNotification(d.title || 'Somme Toute', {
       body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
       tag: d.tag || 'cc', renotify: true, data: { code: d.code, url: d.code ? './?join=' + d.code : './' }
     });

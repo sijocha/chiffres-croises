@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Chiffres Croisés</title>
-<meta name="description" content="Les Chiffres Croisés, le jeu de calcul croisé de 1975 revisité : jouez contre des bots, à plusieurs sur un même téléphone ou en ligne avec un code d'invitation.">
+<title>Somme Toute</title>
+<meta name="description" content="Somme Toute, le jeu de calcul croisé inspiré des Chiffres Croisés de 1975 : jouez contre des bots, à plusieurs sur un même téléphone ou en ligne avec un code d'invitation.">
 <meta name="theme-color" content="#b07a45">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta property="og:title" content="Chiffres Croisés — on joue ?">
-<meta property="og:description" content="Rejoins ma partie de Chiffres Croisés avec le code d'invitation.">
+<meta property="og:title" content="Somme Toute — on joue ?">
+<meta property="og:description" content="Rejoins ma partie de Somme Toute avec le code d'invitation.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -33,7 +33,7 @@
           <span class="lt e"></span><span class="lt e"></span><span class="lt">8</span>
           <span class="lt e"></span><span class="lt e"></span><span class="lt">7</span>
         </div>
-        <h1>Chiffres<br><span>Croisés</span></h1>
+        <h1>Somme<br><span>Toute</span></h1>
         <p>Posez vos jetons, croisez les lignes, touchez la cible.</p>
         <div class="ruler"><span><b>3</b> cibles</span><span><b>1–20</b> jetons</span><span><b>1–4</b> joueurs</span><span><b>6</b> plateaux</span></div>
       </div>
@@ -161,6 +161,7 @@
       <button class="act" id="btnExchange"><span>⇄</span><small>Échanger</small></button>
       <button class="act" id="btnPass"><span>⇥</span><small>Passer</small></button>
       <button class="act" id="btnHint"><span>?</span><small>Indice</small></button>
+      <button class="act chat-btn" id="btnChat" hidden aria-label="Discussion de la partie"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="currentColor"/></svg><i class="badge" id="chatBadge" hidden></i></button>
       <button class="play" id="btnPlay" disabled>Jouer</button>
     </nav>
   </section>

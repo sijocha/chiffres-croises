@@ -1,22 +1,17 @@
--- Chiffres Croisés : stockage des parties en ligne (projet Supabase « moire »)
--- Aucune lecture directe de la table : tout passe par trois fonctions.
-create table if not exists public.cc_games (
-  code text primary key check (code ~ '^[A-Z0-9]{4,8}$'),
-  state jsonb not null,
-  version int not null default 1,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-alter table public.cc_games enable row level security;
-revoke all on public.cc_games from anon, authenticated;
--- cc_create(code, état)  : crée la partie (et purge celles inactives depuis 14 jours)
--- cc_get(code)           : renvoie l'état et sa version
--- cc_update(code, état, version) : écrit si la version correspond, sinon renvoie -1
-
--- Notifications push et liste des parties (décembre 2026)
--- cc_games.notified_version : dernière version notifiée (évite les doublons)
--- cc_push_subs(endpoint, pid, sub) : abonnements push des appareils, sans accès direct
--- cc_push_subscribe(pid, sub) / cc_push_unsubscribe(endpoint) : gestion des abonnements
--- cc_list(codes[]) : résumé de 30 parties max pour l'accueil
--- cc_vapid() : clés VAPID lues dans le coffre (vault), réservée au rôle service
--- Fonction serveur : supabase/functions/cc-notify (envoi des notifications Web Push)
+-- Somme Toute : base Supabase du jeu en ligne (projet « somme-toute », Paris)
+-- Aucune table n'est lisible directement par le navigateur : tout passe par des fonctions.
+--
+-- Tables
+--   cc_games(code, state, version, notified_version, …)  parties (purge après 14 jours d'inactivité)
+--   cc_chat(id, code, pid, name, msg, at)                 discussion, effacée à la fin de la partie
+--   cc_push_subs(endpoint, pid, sub, …)                   abonnements aux notifications push
+--
+-- Fonctions appelées par le jeu
+--   cc_create, cc_get, cc_update (verrou optimiste par version ; fin de partie → chat effacé)
+--   cc_list(codes[])                     résumé des parties pour l'accueil
+--   cc_chat_send(code, pid, msg)         1 à 200 caractères, joueurs de la partie uniquement, anti-rafale
+--   cc_chat_list(code, after)            messages depuis un identifiant
+--   cc_push_subscribe / cc_push_unsubscribe
+--   cc_vapid()                           clés VAPID lues dans le coffre (vault), rôle service uniquement
+--
+-- Fonction serveur : supabase/functions/cc-notify (Web Push après chaque coup)

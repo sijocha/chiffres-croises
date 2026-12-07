@@ -1,4 +1,4 @@
-// Chiffres Croisés — envoie les notifications push d'une partie en ligne.
+// Somme Toute — envoie les notifications push d'une partie en ligne.
 // Appelée par le navigateur après chaque coup ; ne fait rien si la version a déjà été notifiée.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     if (st.status === "lobby") {
       if (kind !== "join" || players.length < 2) return json({ ok: true, skipped: true });
       const nw = players[players.length - 1];
-      for (const p of players) if (p.id !== nw.id) msgs.push({ pid: p.id, title: "Chiffres Croisés", body: `${nw.name} a rejoint votre salon (${code}).` });
+      for (const p of players) if (p.id !== nw.id) msgs.push({ pid: p.id, title: "Somme Toute", body: `${nw.name} a rejoint votre salon (${code}).` });
     } else if (st.status === "playing" && !st.lastMove) {
       const cur = players[st.turn];
       for (const p of players) if (p.id !== st.host) {
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
         if (i === lm.p) return;
         if (st.status === "over") msgs.push({ pid: p.id, title: "Partie terminée", body: `${what}. ${winners} gagne${(st.winners || []).length > 1 ? "nt" : ""} !` });
         else if (i === st.turn) msgs.push({ pid: p.id, title: "À vous de jouer !", body: `${what}. C’est votre tour.` });
-        else msgs.push({ pid: p.id, title: "Chiffres Croisés", body: `${what}.` });
+        else msgs.push({ pid: p.id, title: "Somme Toute", body: `${what}.` });
       });
     }
     if (!msgs.length) return json({ ok: true, sent: 0 });

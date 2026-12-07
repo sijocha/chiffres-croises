@@ -1,4 +1,4 @@
-/* Chiffres Croisés — moteur de jeu (règles, plateaux, score, IA)
+/* Somme Toute — moteur de jeu (règles, plateaux, score, IA)
    Utilisable dans le navigateur (window.CC) et dans Node (module.exports). */
 (function (root) {
   'use strict';

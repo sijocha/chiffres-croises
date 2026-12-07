@@ -1,4 +1,4 @@
-/* Chiffres Croisés — interface */
+/* Somme Toute — interface */
 (function () {
   'use strict';
   const CC = window.CC, Net = window.Net;
@@ -93,7 +93,7 @@
   function leaveCleanup() {
     clearTimeout(G.botTimer);
     if (G.kind === 'online') Net.stop();
-    document.title = 'Chiffres Croisés';
+    document.title = 'Somme Toute';
   }
   window.addEventListener('popstate', (e) => {
     const target = (e.state && e.state.screen) || 'home';
@@ -555,7 +555,9 @@
     rememberGame(code);
     store.del('cc_save');
     Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
+    chatReset();
     Net.watch(code, version, onRemote);
+    setTimeout(chatFetch, 400);
     const url = location.pathname + '?join=' + code;
     const fromSetup = curScreen === 'setup';
     if (state.status === 'lobby') { renderLobby(); go('lobby', { replace: fromSetup, url }); }
@@ -567,7 +569,8 @@
     remoteNotice(prev, state);
     if (state.status === 'lobby') { renderLobby(); if (curScreen !== 'lobby') go('lobby', { replace: curScreen === 'game' }); return; }
     if (curScreen !== 'game') { G.ended = false; enterGame(); }
-    if (prev && prev.status === 'over' && state.status === 'playing') { G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; toast('Revanche lancée !'); }
+    if (prev && prev.status === 'over' && state.status === 'playing') { G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; chatReset(); toast('Revanche lancée !'); }
+    if (prev && prev.status !== 'over' && state.status === 'over') { if (chatOpen) closeModal(); chatReset(); }
     // garde les jetons en cours de pose s'ils sont toujours valides
     const vi = viewerIdx();
     if (vi !== null) {
@@ -620,17 +623,17 @@
     if (!prev || !prev.players) return;
     if (state.status === 'lobby' && prev.status === 'lobby' && state.players.length > prev.players.length) {
       const nw = state.players[state.players.length - 1];
-      if (nw.id !== PID) notify('Chiffres Croisés', nw.name + ' a rejoint la partie ' + G.code + '.');
+      if (nw.id !== PID) notify('Somme Toute', nw.name + ' a rejoint la partie ' + G.code + '.');
       return;
     }
-    if (prev.status === 'lobby' && state.status === 'playing') { notify('Chiffres Croisés', 'La partie commence !'); return; }
+    if (prev.status === 'lobby' && state.status === 'playing') { notify('Somme Toute', 'La partie commence !'); return; }
     const lm = state.lastMove;
     if (!lm || (prev.lastMove && prev.lastMove.turnNo === lm.turnNo)) return;
     const who = state.players[lm.p], me = state.players.findIndex(p => p.id === PID);
     if (!who || lm.p === me) return;
     const what = lm.kind === 'play' ? who.name + ' a joué : +' + lm.score + ' pts' : lm.kind === 'exchange' ? who.name + ' a échangé des jetons' : who.name + ' a passé son tour';
     if (state.status === 'over') notify('Partie terminée', what);
-    else notify(state.turn === me ? 'À vous de jouer !' : 'Chiffres Croisés', what + (state.turn === me ? '. C’est votre tour.' : '.'));
+    else notify(state.turn === me ? 'À vous de jouer !' : 'Somme Toute', what + (state.turn === me ? '. C’est votre tour.' : '.'));
   }
 
   function nextOnline(first) {
@@ -639,8 +642,8 @@
     render();
     if (st.status === 'over') { if (!G.ended) setTimeout(showEnd, first ? 100 : 900); return; }
     if (myTurn()) maybeTutorial();
-    if (myTurn() && !first) { sfx.turn(); document.title = '▶ À vous ! — Chiffres Croisés'; }
-    else document.title = 'Chiffres Croisés';
+    if (myTurn() && !first) { sfx.turn(); document.title = '▶ À vous ! — Somme Toute'; }
+    else document.title = 'Somme Toute';
   }
   function inviteLink(code) { return location.origin + location.pathname + '?join=' + code; }
   // ---------- QR code d'invitation ----------
@@ -725,8 +728,8 @@
   }
   $('#btnShare').onclick = async () => {
     const url = inviteLink(G.code);
-    const text = 'On fait une partie de Chiffres Croisés ? Code : ' + G.code;
-    if (navigator.share) { try { await navigator.share({ title: 'Chiffres Croisés', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const text = 'On fait une partie de Somme Toute ? Code : ' + G.code;
+    if (navigator.share) { try { await navigator.share({ title: 'Somme Toute', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     copy(text + '\n' + url);
   };
   $('#btnCopy').onclick = () => copy(inviteLink(G.code));
@@ -1036,6 +1039,7 @@
     const hintsLeft = 3 - (G.hintsUsed[vi] || 0);
     $('#btnHint').hidden = !st.settings.hints || hard;
     $('#btnReact').hidden = !(G.kind === 'online' && vi !== null);
+    $('#btnChat').hidden = !(G.kind === 'online' && vi !== null);
     $('#btnHint').disabled = !mine || hintsLeft <= 0 || G.busy;
     $('#btnHint small').textContent = 'Indice (' + Math.max(0, hintsLeft) + ')';
   }
@@ -1329,6 +1333,79 @@
   };
   function leaveGame() { goHome(); }
 
+  // ---------- Chat de la partie (messages effacés à la fin de la partie) ----------
+  let chatOpen = false, chatBusy = false;
+  function chatReset() { G.chat = []; G.chatLast = 0; G.chatUnread = 0; chatBadge(); }
+  function chatBadge() {
+    const b = $('#chatBadge'), n = G.chatUnread || 0;
+    b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n);
+  }
+  async function chatFetch() {
+    if (G.kind !== 'online' || !G.code || chatBusy) return;
+    chatBusy = true;
+    try {
+      const rows = await Net.chatList(G.code, G.chatLast || 0);
+      const fresh = rows.filter(r => !(G.chat || []).some(m => m.id === r.id));
+      if (fresh.length) {
+        G.chat = (G.chat || []).concat(fresh);
+        G.chatLast = Math.max(G.chatLast || 0, ...fresh.map(r => r.id));
+        const others = fresh.filter(r => r.pid !== PID);
+        if (chatOpen) renderChat();
+        else if (others.length) {
+          G.chatUnread = (G.chatUnread || 0) + others.length; chatBadge();
+          const last = others[others.length - 1];
+          toast(last.name + ' : ' + last.msg, 3200);
+          clack(0.5, 1.6);
+        }
+      }
+    } catch (e) { /* hors ligne : on réessaiera */ }
+    chatBusy = false;
+  }
+  Net.onChat = chatFetch;
+  Net.onTick = () => { if (G.kind === 'online') chatFetch(); };
+  function chatTime(at) { const d = new Date(at); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function renderChat() {
+    const list = $('#chatList'); if (!list) return;
+    list.innerHTML = '';
+    if (!(G.chat || []).length) list.append(h('p', { class: 'chat-empty' }, 'Pas encore de message. Les messages sont effacés à la fin de la partie.'));
+    for (const m of G.chat || []) {
+      const mine = m.pid === PID;
+      const p = (G.st.players || []).find(q => q.id === m.pid) || { color: '#999', symbol: 'rond', name: m.name };
+      list.append(h('div', { class: 'cm' + (mine ? ' mine' : '') },
+        mine ? null : avatar(p),
+        h('div', { class: 'cm-b' }, mine ? null : h('b', null, m.name), h('span', null, m.msg), h('small', null, chatTime(m.at)))));
+    }
+    list.scrollTop = list.scrollHeight;
+  }
+  async function chatSend(text) {
+    text = (text || '').trim().slice(0, 200);
+    if (!text) return;
+    const btn = $('#chatSendBtn'); if (btn) btn.disabled = true;
+    try {
+      await Net.chatSend(G.code, PID, text);
+      const inp = $('#chatInput'); if (inp) inp.value = '';
+      await chatFetch();
+    } catch (e) {
+      toast(/rapide/.test(e.message) ? 'Doucement, un message à la fois.' : /fermée/.test(e.message) ? 'La partie est terminée : la discussion est close.' : 'Message non envoyé, vérifiez la connexion.', 3000);
+    }
+    if (btn) btn.disabled = false;
+  }
+  function openChat() {
+    G.chatUnread = 0; chatBadge();
+    const list = h('div', { class: 'chat-list', id: 'chatList' });
+    const quick = h('div', { class: 'chat-quick' }, ...['Bien joué !', 'Aïe…', 'Joli coup', 'À toi !', 'Revanche ?'].map(q => h('button', { onclick: () => chatSend(q) }, q)));
+    modal('Discussion', h('div', { class: 'chat-wrap' }, list, quick));
+    const form = h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); chatSend($('#chatInput').value); } },
+      h('input', { id: 'chatInput', maxlength: 200, placeholder: 'Votre message…', autocomplete: 'off', enterkeyhint: 'send' }),
+      h('button', { class: 'btn primary', id: 'chatSendBtn', type: 'submit', 'aria-label': 'Envoyer' }, '➤'));
+    $('#modalFoot').append(form);
+    chatOpen = true;
+    dlg.addEventListener('close', () => { chatOpen = false; }, { once: true });
+    renderChat();
+    chatFetch();
+  }
+  $('#btnChat').onclick = openChat;
+
   // ---------- Réactions emoji en ligne ----------
   const REACTIONS = ['👏', '😮', '😅', '🔥', '😂', '🤔', '😎', '🙈'];
   let lastReact = 0;
@@ -1513,7 +1590,7 @@
 <li>Touchez un jeton que vous venez de poser pour le sélectionner, puis une autre case pour le déplacer. Retouchez-le pour le remettre sur le chevalet.</li>
 <li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer. Une loupe sous le plateau peut être affichée depuis le menu ☰.</li>
 <li>En ligne, activez les notifications dans le menu ☰ : vous êtes prévenu quand un joueur a joué, même jeu fermé (sur iPhone, une fois le jeu installé sur l’écran d’accueil).</li>
-<li>Le bouton 😊 sous le plateau envoie une réaction aux autres joueurs.</li>
+<li>Le bouton 😊 sous le plateau envoie une réaction aux autres joueurs, et la bulle à gauche de Jouer ouvre la discussion. Les messages sont effacés à la fin de la partie.</li>
 <li>Le geste retour ferme les fenêtres et revient à l’écran précédent.</li>
 <li>Touchez la pastille d’un joueur pour choisir sa couleur et son symbole.</li>
 <li>Une visite guidée s’affiche à la première partie ; revoyez-la depuis le menu ☰.</li>
@@ -1528,7 +1605,7 @@
 </ul>
 </details>
 <details name="regles"><summary><span class="no">i</span>À propos</summary>
-<p>D’après <b>Les Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
+<p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
 <p>Adaptation libre et non officielle.</p>
 </details>`;
     modal('Règles du jeu', R);

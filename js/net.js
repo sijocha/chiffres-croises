@@ -1,8 +1,8 @@
-/* Chiffres Croisés — couche réseau (Supabase : fonctions RPC + diffusion temps réel) */
+/* Somme Toute — couche réseau (Supabase : fonctions RPC + diffusion temps réel) */
 (function () {
   'use strict';
-  const SUPABASE_URL = 'https://ixxteftuevkhoymzztez.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_rEZ5RrlD3W3jJ1I5X4UI8Q_oFXHmBLh';
+  const SUPABASE_URL = 'https://veldrmvackjqcwqfxlif.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_9_yaHYN_EhOCNmy6fYA6jA_8LCMISRA';
 
   const VAPID_PUBLIC = 'BDXydBr3yIzNShRCay_Q4Bvu39qkyzZFIleyPKj1OSJOjcXnUyzPJ8c9dqFckwmF6LuI8pXolRUK0_kPOSQ0QKo';
   const Net = {
@@ -55,6 +55,7 @@
       const ch = this.sb.channel('cc-' + code, { config: { broadcast: { self: false } } });
       // réactions emoji : messages éphémères, non enregistrés
       ch.on('broadcast', { event: 'react' }, (msg) => { if (this.onReact && msg && msg.payload) this.onReact(msg.payload); });
+      ch.on('broadcast', { event: 'chat' }, () => { if (this.onChat) this.onChat(); });
       ch.on('broadcast', { event: 'v' }, (msg) => {
         const v = msg && msg.payload && msg.payload.v;
         if (!v || v > this.version) this.refresh();
@@ -71,6 +72,7 @@
 
     async refresh() {
       if (!this.code) return;
+      if (this.onTick) this.onTick();
       try {
         const g = await this.get(this.code);
         if (g && g.version > this.version) {
@@ -118,6 +120,20 @@
       return data || [];
     },
 
+    // ---- chat de la partie (effacé côté serveur à la fin de la partie) ----
+    async chatSend(code, pid, msg) {
+      this.init();
+      const { data, error } = await this.sb.rpc('cc_chat_send', { p_code: code, p_pid: pid, p_msg: msg });
+      if (error) throw new Error(error.message);
+      if (this.channel) this.channel.send({ type: 'broadcast', event: 'chat', payload: { id: data } });
+      return data;
+    },
+    async chatList(code, after) {
+      this.init();
+      const { data, error } = await this.sb.rpc('cc_chat_list', { p_code: code, p_after: after || 0 });
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
     react(payload) { if (this.channel) this.channel.send({ type: 'broadcast', event: 'react', payload }); return !!(this.channel && this.live); },
 
     stop() {

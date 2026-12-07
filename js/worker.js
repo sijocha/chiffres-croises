@@ -1,4 +1,4 @@
-/* Chiffres Croisés — calculs des bots et des indices en arrière-plan,
+/* Somme Toute — calculs des bots et des indices en arrière-plan,
    pour que l'écran reste fluide pendant la réflexion. */
 importScripts('engine.js');
 self.onmessage = (e) => {

@@ -30,7 +30,18 @@
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
     const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim();
-    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c || '#151515';
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c || '#b07a45';
+    themeFavicon();
+  }
+  // icône d'onglet aux couleurs du thème choisi : couvercle de la boîte + pions
+  function themeFavicon() {
+    const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="' + v('--frame') + '"/>'
+      + '<rect x="6" y="22" width="16" height="18" rx="4" fill="#f6eed9"/><rect x="24" y="22" width="16" height="18" rx="4" fill="#f6eed9"/>'
+      + '<rect x="42" y="22" width="16" height="18" rx="4" fill="' + v('--accent') + '"/><rect x="42" y="3" width="16" height="17" rx="4" fill="#f6eed9"/>'
+      + '<rect x="42" y="42" width="16" height="18" rx="4" fill="#f6eed9"/></svg>';
+    let l = document.querySelector('link[rel=icon]');
+    if (l) l.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
   }
   applyTheme(prefs.theme);
   darkMq.addEventListener && darkMq.addEventListener('change', () => { if (prefs.theme === 'auto') { applyTheme('auto'); if (G.st && $('#game').classList.contains('active')) render(); } });
@@ -208,10 +219,10 @@
     const save = store.get('cc_save', null);
     const on = store.get('cc_online', null);
     const b = $('#btnResume');
-    if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre l’ordinateur' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
+    if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
     else if (on && on.code) { b.hidden = false; b.textContent = 'Revenir à la partie ' + on.code; b.onclick = () => joinFlow(on.code, true); }
     else b.hidden = true;
-    $('#btnSound').textContent = prefs.sound ? 'Son : oui' : 'Son : non';
+    $('#soundLbl').textContent = prefs.sound ? 'Son activé' : 'Son coupé';
   }
   $$('[data-go]').forEach(b => b.onclick = () => openSetup(b.dataset.go));
   $$('[data-back]').forEach(b => b.onclick = goBack);
@@ -225,20 +236,20 @@
   function openSetup(kind) {
     S.kind = kind;
     S.settings = Object.assign({}, CC.DEFAULT_SETTINGS, store.get('cc_lastSettings', {}));
-    $('#setupTitle').textContent = kind === 'solo' ? 'Contre l’ordinateur' : kind === 'local' ? 'Partie à plusieurs' : 'Partie en ligne';
+    $('#setupTitle').textContent = kind === 'solo' ? 'Contre des bots' : kind === 'local' ? 'Partie à plusieurs' : 'Partie en ligne';
     $('#btnStart').textContent = kind === 'online' ? 'Créer la partie et inviter' : 'Commencer';
     $('#fPlayers').hidden = kind === 'online';
     $('#fMyName').hidden = kind !== 'online';
     $('#myName').value = prefs.name || '';
     const me = { color: prefs.color || CC.PLAYER_COLORS[0], symbol: prefs.symbol || CC.SYMBOLS[0] };
-    if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), { name: 'Ordinateur', bot: 'moyen' }];
+    if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), { name: 'Bot Armand', bot: 'moyen' }];
     if (kind === 'local') S.players = [Object.assign({ name: prefs.name || 'Joueur 1' }, me), { name: 'Joueur 2' }];
     S.me = me;
     fillIdentities();
     renderSetup();
     go('setup');
   }
-  const BOT_NAMES = ['Armand', 'Patrice', 'Bertrand', 'Arielle'];
+  const BOT_NAMES = ['Bot Armand', 'Bot Patrice', 'Bot Bertrand', 'Bot Arielle'];
   // donne à chaque joueur une couleur et un symbole libres
   function fillIdentities() {
     const uc = [], us = [];
@@ -267,22 +278,24 @@
       })));
       if (p.bot) {
         row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; } }));
-        const sel = h('select', { onchange: (e) => { p.bot = e.target.value; } },
-          ...['facile', 'moyen', 'expert'].map(l => h('option', { value: l, selected: p.bot === l }, 'IA ' + l)));
+        const sel = h('select', { 'aria-label': 'Niveau du bot', onchange: (e) => { p.bot = e.target.value; } },
+          ...[['facile', 'Facile'], ['moyen', 'Moyen'], ['expert', 'Fort']].map(([l, t]) => h('option', { value: l, selected: p.bot === l }, t)));
         row.append(sel);
       } else {
         row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; } }));
       }
-      if (i > 0 && S.players.length > 2) row.append(h('button', { class: 'rm', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, '✕'));
+      const humans = S.players.filter(q => !q.bot).length;
+      if (i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, '✕'));
       pl.append(row);
     });
-    $('#btnAddPlayer').hidden = S.players.length >= 4;
-    $('#btnAddPlayer').textContent = S.kind === 'solo' ? '＋ Ajouter un ordinateur' : '＋ Ajouter un joueur';
-    $('#btnAddPlayer').onclick = () => {
-      if (S.kind === 'solo') S.players.push({ name: BOT_NAMES[S.players.length - 1] || 'Ordi', bot: 'moyen' });
-      else S.players.push({ name: 'Joueur ' + (S.players.length + 1) });
-      fillIdentities();
-      renderSetup();
+    const full = S.players.length >= 4;
+    $('#btnAddPlayer').hidden = full || S.kind === 'solo';
+    $('#btnAddBot').hidden = full;
+    $('#btnAddPlayer').onclick = () => { S.players.push({ name: 'Joueur ' + (S.players.filter(q => !q.bot).length + 1) }); fillIdentities(); renderSetup(); };
+    $('#btnAddBot').onclick = () => {
+      const used = S.players.map(q => q.name);
+      S.players.push({ name: BOT_NAMES.find(n => !used.includes(n)) || 'Bot', bot: 'moyen' });
+      fillIdentities(); renderSetup();
     };
     // modes
     const mc = $('#modeChips'); mc.innerHTML = '';
@@ -300,7 +313,9 @@
       bc.append(h('button', { class: 'bcard' + (s.board === k ? ' on' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
     }
     const rc = $('#rangeChips'); rc.innerHTML = '';
-    for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, R.bands.map(b => b[0] + '–' + b[1]).join('\n')))); }
+    for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles))); }
+    const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Les cibles et les jetons de la boîte de 1975.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
+    $('#rangeHint').textContent = 'Une carte cible par dizaine. ' + RH[s.range];
     $('#optSecret').checked = !!s.secret;
     $('#optRack7').checked = s.rack === 7;
     $('#optHints').checked = !!s.hints;
@@ -347,7 +362,7 @@
       $('#btnStart').disabled = false;
       return;
     }
-    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Ordinateur' : 'Joueur ' + (i + 1)), bot: p.bot || null, color: p.color, symbol: p.symbol }));
+    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Bot' : 'Joueur ' + (i + 1)), bot: p.bot || null, color: p.color, symbol: p.symbol }));
     if (S.kind === 'solo' && players[0].name !== 'Vous') { prefs.name = players[0].name; savePrefs(); }
     const st = CC.newGame(s, players);
     startLocal(S.kind, st);
@@ -610,7 +625,7 @@
   // ---------- Écran de jeu ----------
   function enterGame(opts) {
     opts = opts || {};
-    G.zoom = 1; $('#btnZoom').hidden = true;
+    G.zoom = 1; $('#btnZoom').classList.remove('show');
     if (curScreen !== 'game') go('game', { replace: curScreen === 'setup' || curScreen === 'lobby', url: opts.url });
     else { sizeBoard(); render(); }
   }
@@ -632,6 +647,7 @@
 
   // ---------- Zoom : pincer à deux doigts, double-tap, Ctrl+molette ----------
   const ZMAX = 2.6;
+  let pillT;
   function setZoom(z, cx, cy) {
     const sc = $('#boardScroll'), r = sc.getBoundingClientRect();
     z = Math.min(ZMAX, Math.max(1, z));
@@ -643,9 +659,13 @@
     const k = z / old;
     sc.scrollLeft = px * k - (cx - r.left);
     sc.scrollTop = py * k - (cy - r.top);
+    // la bulle s'affiche pendant le zoom puis disparaît au bout d'une demi-seconde
     const pill = $('#btnZoom');
-    pill.hidden = z <= 1.02;
-    pill.textContent = '× ' + z.toFixed(1).replace('.', ',') + ' · plateau entier';
+    pill.hidden = false;
+    pill.textContent = '× ' + z.toFixed(1).replace('.', ',');
+    pill.classList.add('show');
+    clearTimeout(pillT);
+    pillT = setTimeout(() => pill.classList.remove('show'), 500);
   }
   $('#btnZoom').onclick = () => setZoom(1);
   (function () {
@@ -1086,47 +1106,88 @@
 
   function showRules() {
     const R = h('div', { class: 'rules' });
+    // chapitres repliables : un seul ouvert à la fois (attribut name des <details>)
     R.innerHTML = `
-<p><b>Les Chiffres Croisés</b> (Armand Jammot, Jeux Robert Laffont, 1975) reprennent le principe du Scrabble… avec des nombres. Le créateur de « Des chiffres et des lettres » proposait un plateau de 17×17 cases, 90 jetons numérotés de 1 à 20 et 36 cartes de 15 à 50.</p>
-<h3>But du jeu</h3>
-<p>Marquer le plus de points en posant des jetons dont la <b>somme</b> est égale à l’un des <b>nombres cibles</b>.</p>
-<h3>Mise en place</h3>
-<ul><li>On tire 3 cartes cibles, <b>une par dizaine</b> : en Normal une entre 20 et 29, une entre 30 et 39, une entre 40 et 50 (par ex. 23, 37 et 44). Facile : 10–19 · 20–29 · 30–39. Expert : 30–39 · 40–49 · 50–60.</li><li>Chaque joueur reçoit 6 jetons sur son chevalet (7 en option).</li></ul>
-<h3>À votre tour</h3>
+<p class="rules-intro">Posez des jetons numérotés sur le plateau pour que chaque ligne ou colonne formée tombe pile sur un <b>nombre cible</b>.</p>
+<details name="regles" open><summary><span class="no">1</span>But du jeu</summary>
+<p>Marquer le plus de points. Chaque ligne ou colonne de jetons que vous formez doit avoir pour <b>somme</b> l’un des nombres cibles affichés sur les cartes.</p>
+</details>
+<details name="regles"><summary><span class="no">2</span>Mise en place</summary>
 <ul>
-<li>Posez un ou plusieurs jetons <b>sur une même ligne ou colonne</b>, sans trou.</li>
-<li>Le premier coup doit couvrir la case centrale ★ et former au moins 2 jetons.</li>
-<li>Ensuite, vos jetons doivent <b>toucher</b> des jetons déjà posés, comme au Scrabble.</li>
-<li>Chaque alignement de 2 jetons ou plus que vous formez ou prolongez (horizontal et vertical) doit avoir une somme égale à une cible. Sinon le coup est refusé.</li>
+<li>On tire <b>3 cartes cibles, une par dizaine</b> (par exemple 23, 37 et 44).</li>
+<li>Chaque joueur prend <b>6 jetons</b> dans la pioche et les pose sur son chevalet (7 en option).</li>
+<li>Le premier joueur est tiré au sort.</li>
+</ul>
+<table class="rt"><thead><tr><th>Niveau</th><th>Cibles</th><th>Jetons</th></tr></thead><tbody>
+<tr><td>Facile</td><td>10–19 · 20–29 · 30–39</td><td>1 à 12</td></tr>
+<tr><td>Normal</td><td>20–29 · 30–39 · 40–50</td><td>1 à 20</td></tr>
+<tr><td>Expert</td><td>10–19 · 20–29 · 30–39</td><td>1 à 20, surtout des grands</td></tr>
+</tbody></table>
+<p class="note">Avec de petites cibles, les grands jetons sont difficiles à placer : c’est ce qui rend le niveau Expert redoutable.</p>
+</details>
+<details name="regles"><summary><span class="no">3</span>Jouer un coup</summary>
+<ul>
+<li>Posez un ou plusieurs jetons <b>sur une même ligne ou une même colonne</b>, sans laisser de trou.</li>
+<li>Le premier coup couvre la case centrale <span class="legend" style="background:var(--start)">★</span> et aligne au moins 2 jetons.</li>
+<li>Ensuite, vos jetons doivent <b>toucher</b> des jetons déjà posés.</li>
+<li>Tous les alignements de 2 jetons ou plus que vous créez ou prolongez, en ligne comme en colonne, doivent tomber sur une cible. Sinon le coup est refusé.</li>
 <li>Vous complétez ensuite votre chevalet dans la pioche.</li>
-<li>Bloqué ? Échangez 1 à 3 jetons (vous passez votre tour) ou passez.</li>
 </ul>
-<h3>Points</h3>
+</details>
+<details name="regles"><summary><span class="no">4</span>Compter les points</summary>
 <ul>
-<li>Chaque combinaison rapporte <b>la valeur de la cible + le nombre de jetons</b> qui la composent (règle de 1975).</li>
-<li><span class="legend" style="background:var(--r2)">×2</span> et <span class="legend" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case (si vous y posez un jeton).</li>
+<li>Chaque combinaison rapporte <b>la valeur de la cible + le nombre de jetons</b> qui la composent.</li>
+<li><span class="legend" style="background:var(--r2);color:var(--ink)">×2</span> et <span class="legend" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case, si vous y posez un jeton.</li>
 <li><span class="legend" style="background:var(--p10)">+10</span> ajoute 10 points.</li>
-<li><b>Super-bonus</b> : +10 si vous posez tout votre chevalet en un coup.</li>
 <li>Un coup qui forme plusieurs combinaisons les additionne toutes.</li>
+<li><b>Super-bonus</b> : +10 si vous posez tout votre chevalet en un seul coup.</li>
 </ul>
-<h3>Fin de partie</h3>
-<p>Quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons restés sur son chevalet ; celui qui a fini récupère ces points.</p>
-<h3>Variantes modernes</h3>
+</details>
+<details name="regles"><summary><span class="no">5</span>Bloqué ?</summary>
 <ul>
-<li><b>Tournantes</b> : une cible atteinte est remplacée aussitôt par une nouvelle carte de la même dizaine.</li>
-<li><b>Course</b> : le premier à 300, 500 ou 800 points gagne.</li>
-<li><b>Cibles secrètes</b> : chacun a une cible cachée en plus, valable pour lui seul (+15 pts).</li>
-<li><b>Plateaux</b> : Classique 15×15, Original 17×17, Express 11×11, Diamant, Croix, Archipel.</li>
-<li><b>Chrono</b>, <b>indices</b> et <b>échange libre</b> en option.</li>
-<li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
-<li><b>Hardcore</b> : aucune aide au-dessus du chevalet. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
+<li><b>Échanger</b> : remettez 1 à 3 jetons dans la pioche et piochez-en autant. Vous passez votre tour.</li>
+<li><b>Passer</b> : vous ne jouez pas ce tour-ci.</li>
 </ul>
-<h3>Commandes</h3>
-<p>Touchez un jeton puis une case, ou faites-le glisser. Touchez un jeton posé pour le reprendre. Pincez le plateau à deux doigts ou touchez-le deux fois pour zoomer. Le geste retour du téléphone ferme les fenêtres et revient à l’écran précédent sans quitter l’appli.</p>
-<h3>Joueurs</h3>
-<p>Touchez la pastille d’un joueur pour lui choisir une couleur et un symbole.</p>
-<h3>En ligne</h3>
-<p>Créez une partie, envoyez le code ou le lien : jusqu’à 4 joueurs la rejoignent, chacun sur son téléphone, sans compte.</p>`;
+</details>
+<details name="regles"><summary><span class="no">6</span>Fin de partie</summary>
+<p>La partie s’arrête quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons restés sur son chevalet ; celui qui a tout posé récupère ces points.</p>
+</details>
+<details name="regles"><summary><span class="no">7</span>Modes de jeu</summary>
+<ul>
+<li><b>Classique</b> : les 3 cibles restent les mêmes toute la partie.</li>
+<li><b>Tournantes</b> : une cible atteinte est remplacée aussitôt par une carte de la même dizaine.</li>
+<li><b>Course</b> : le premier à 300, 500 ou 800 points gagne.</li>
+</ul>
+</details>
+<details name="regles"><summary><span class="no">8</span>Options</summary>
+<ul>
+<li><b>Cibles secrètes</b> : chacun reçoit une cible cachée en plus, valable pour lui seul (+15 points).</li>
+<li><b>Chevalet de 7</b>, <b>chrono</b> par tour, <b>indices</b> (3 par joueur) et <b>échange libre</b>.</li>
+<li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
+<li><b>Hardcore</b> : aucune aide. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
+</ul>
+</details>
+<details name="regles"><summary><span class="no">9</span>Sur le téléphone</summary>
+<ul>
+<li>Touchez un jeton puis une case, ou faites-le glisser sur le plateau.</li>
+<li>Faites glisser un jeton le long du chevalet pour le ranger : les autres s’écartent.</li>
+<li>Touchez un jeton posé pour le reprendre.</li>
+<li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer.</li>
+<li>Le geste retour ferme les fenêtres et revient à l’écran précédent.</li>
+<li>Touchez la pastille d’un joueur pour choisir sa couleur et son symbole.</li>
+</ul>
+</details>
+<details name="regles"><summary><span class="no">10</span>À plusieurs et en ligne</summary>
+<ul>
+<li><b>Contre des bots</b> : jusqu’à 3 bots, du niveau facile à fort.</li>
+<li><b>Sur un seul téléphone</b> : jusqu’à 4 joueurs, bots compris. Le chevalet est caché entre deux tours.</li>
+<li><b>En ligne</b> : créez une partie, puis faites flasher le QR code ou envoyez le lien. Jusqu’à 4 joueurs, chacun sur son téléphone, sans compte.</li>
+</ul>
+</details>
+<details name="regles"><summary><span class="no">i</span>À propos</summary>
+<p>D’après <b>Les Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
+<p>Adaptation libre et non officielle.</p>
+</details>`;
     modal('Règles du jeu', R);
   }
   function showThemes() {

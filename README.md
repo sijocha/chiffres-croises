@@ -1,9 +1,9 @@
 # Chiffres Croisés
 
-Le jeu de société **Les Chiffres Croisés** (Armand Jammot, Jeux Robert Laffont, 1975) en webapp pour smartphone : le principe du Scrabble, avec des nombres. Adaptation libre et non officielle.
+Le jeu de société **Les Chiffres Croisés** (Armand Jammot, Jeux Robert Laffont, 1975) en webapp pour smartphone : des tuiles numérotées à croiser pour tomber sur des nombres cibles. Adaptation libre et non officielle.
 
 ## Jouer
-- **Contre l'ordinateur** : 1 à 3 robots (facile, moyen, expert).
+- **Contre des bots** : 1 à 3 bots (facile, moyen, fort).
 - **À plusieurs sur un téléphone** : 2 à 4 joueurs, chevalet caché entre deux tours.
 - **En ligne** : créez une partie, envoyez le code ou le lien `?join=CODE`, jusqu'à 4 joueurs, sans compte.
 

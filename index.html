@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Chiffres Croisés</title>
-<meta name="description" content="Les Chiffres Croisés, le jeu de calcul croisé de 1975 revisité : jouez seul contre l'ordinateur, à plusieurs sur un même téléphone ou en ligne avec un code d'invitation.">
-<meta name="theme-color" content="#151515">
+<meta name="description" content="Les Chiffres Croisés, le jeu de calcul croisé de 1975 revisité : jouez contre des bots, à plusieurs sur un même téléphone ou en ligne avec un code d'invitation.">
+<meta name="theme-color" content="#b07a45">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -39,19 +39,18 @@
       <div class="menu">
         <button class="btn big primary" id="btnResume" hidden>Reprendre la partie</button>
         <span class="lbl">Jouer</span>
-        <button class="btn big" data-go="solo"><span class="ico">SOLO</span><span>Contre l’ordinateur</span></button>
+        <button class="btn big" data-go="solo"><span class="ico">BOTS</span><span>Contre des bots</span></button>
         <button class="btn big" data-go="local"><span class="ico">2–4</span><span>À plusieurs sur ce téléphone</span></button>
         <span class="lbl">En ligne</span>
         <button class="btn big accent" data-go="online"><span class="ico">CODE</span><span>Créer une partie et inviter</span></button>
         <button class="btn big" id="btnJoinOpen"><span class="ico">LIEN</span><span>Rejoindre avec un code</span></button>
       </div>
       <div class="home-foot">
-        <button class="link" id="btnRules">Règles</button>
-        <button class="link" id="btnThemes">Thèmes</button>
-        <button class="link" id="btnSound">Son : oui</button>
-        <button class="link" id="btnInstall" hidden>Installer</button>
+        <button class="pill" id="btnRules"><span class="pi" aria-hidden="true">?</span>Règles</button>
+        <button class="pill" id="btnThemes"><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="7" cy="9" r="3.2" fill="#d9481c"/><circle cx="15" cy="7" r="3.2" fill="#2f8f83"/><circle cx="16" cy="15.5" r="3.2" fill="#eabf4f"/><circle cx="8" cy="16.5" r="3.2" fill="#24426b"/></svg></span>Thèmes</button>
+        <button class="pill" id="btnSound"><span class="pi" aria-hidden="true">♪</span><span id="soundLbl">Son</span></button>
+        <button class="pill" id="btnInstall" hidden><span class="pi" aria-hidden="true">⤓</span>Installer</button>
       </div>
-      <p class="credit">D’après « Les Chiffres Croisés », Armand Jammot, Jeux Robert Laffont, 1975.<br>Adaptation libre et non officielle.</p>
     </div>
   </section>
 
@@ -66,7 +65,7 @@
       <div class="field" id="fPlayers">
         <label>Joueurs</label>
         <div id="playersList"></div>
-        <button class="btn small ghost" id="btnAddPlayer">＋ Ajouter un joueur</button>
+        <div class="row gap add-row"><button class="btn small ghost" id="btnAddPlayer">＋ Ajouter un joueur</button><button class="btn small ghost" id="btnAddBot">＋ Ajouter un bot</button></div>
       </div>
       <div class="field" id="fMyName">
         <label for="myName">Votre pseudo</label>
@@ -88,7 +87,7 @@
       <div class="field">
         <label>Nombres cibles</label>
         <div class="chips three" id="rangeChips"></div>
-        <p class="hint">Chaque carte cible a sa dizaine : une carte par tranche.</p>
+        <p class="hint" id="rangeHint">Chaque carte cible a sa dizaine. La pioche s’adapte au niveau.</p>
       </div>
       <div class="field">
         <label>Options</label>
@@ -174,7 +173,6 @@
 </dialog>
 
 <dialog id="ovModal" class="sheet" closedby="any" aria-labelledby="modalTitle">
-  <div class="sheet-grip" aria-hidden="true"></div>
   <div class="sheet-head"><h2 id="modalTitle"></h2><button class="iconbtn" id="modalClose" aria-label="Fermer">✕</button></div>
   <div class="sheet-body scroll" id="modalBody"></div>
   <div class="sheet-foot" id="modalFoot"></div>

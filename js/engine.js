@@ -26,11 +26,15 @@
     duel: { name: 'Course', desc: 'Le premier qui atteint le score fixé gagne la partie.' }
   };
 
-  // Chaque carte cible a sa dizaine : une cible par tranche
+  // Chaque carte cible a sa dizaine (une carte par tranche, comme en 1975).
+  // La pioche est adaptée aux cibles : la difficulté vient du nombre de combinaisons possibles.
+  //  - Facile : petites cibles et petits jetons (1–12) → beaucoup de combinaisons, calculs simples
+  //  - Normal : cibles et jetons de la boîte de 1975 (1–20)
+  //  - Expert : petites cibles mais grands jetons (1–20, plutôt hauts) → peu de combinaisons
   const RANGES = {
-    facile: { name: 'Facile', bands: [[10, 19], [20, 29], [30, 39]] },
-    normal: { name: 'Normal', bands: [[20, 29], [30, 39], [40, 50]] },
-    expert: { name: 'Expert', bands: [[30, 39], [40, 49], [50, 60]] }
+    facile: { name: 'Facile', bands: [[10, 19], [20, 29], [30, 39]], tiles: '1–12', weights: (v) => v <= 6 ? 7 : v <= 12 ? 5 : 0 },
+    normal: { name: 'Normal', bands: [[20, 29], [30, 39], [40, 50]], tiles: '1–20', weights: (v) => v <= 10 ? 5 : 4 },
+    expert: { name: 'Expert', bands: [[10, 19], [20, 29], [30, 39]], tiles: '1–20', weights: (v) => v <= 5 ? 3 : 5 }
   };
 
   const DEFAULT_SETTINGS = {
@@ -100,14 +104,15 @@
     return { size: n, cells, center: Math.floor(c) * n + Math.floor(c) };
   }
 
-  function buildBag(count) {
-    // Distribution 1975 adaptée : 1–10 en 5 exemplaires, 11–20 en 4 (= 90 jetons)
-    const weights = [];
-    for (let v = 1; v <= 20; v++) weights.push([v, v <= 10 ? 5 : 4]);
+  function buildBag(count, rangeKey) {
+    // Normal = distribution 1975 adaptée : 1–10 en 5 exemplaires, 11–20 en 4 (= 90 jetons)
+    const w = (RANGES[rangeKey] || RANGES.normal).weights;
+    const total = Array.from({ length: 20 }, (_, i) => w(i + 1)).reduce((a, b) => a + b, 0);
     const bag = [];
     let id = 1;
-    for (const [v, w] of weights) {
-      const k = Math.max(1, Math.round((w * count) / 90));
+    for (let v = 1; v <= 20; v++) {
+      if (!w(v)) continue;
+      const k = Math.max(1, Math.round((w(v) * count) / total));
       for (let i = 0; i < k; i++) bag.push({ id: id++, v });
     }
     return shuffle(bag);
@@ -139,7 +144,7 @@
       cells: b.cells,
       center: b.center,
       tiles: new Array(b.size * b.size).fill(null),
-      bag: buildBag(def.tiles),
+      bag: buildBag(def.tiles, s.range),
       decks: buildDecks(s.range),
       bands: (RANGES[s.range] || RANGES.normal).bands,
       targets: [],

@@ -1,15 +1,15 @@
 {
   "name": "Chiffres Croisés",
   "short_name": "Chiffres Croisés",
-  "description": "Le jeu de calcul croisé de 1975, en solo, à plusieurs ou en ligne",
+  "description": "Le jeu de calcul croisé de 1975 : contre des bots, à plusieurs ou en ligne",
   "lang": "fr",
   "id": "/chiffres-croises/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#151515",
-  "theme_color": "#151515",
+  "background_color": "#b07a45",
+  "theme_color": "#b07a45",
   "icons": [
     {
       "src": "icons/icon-192.png",

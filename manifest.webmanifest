@@ -3,7 +3,7 @@
   "short_name": "Somme Toute",
   "description": "Le jeu de calcul croisé de 1975 : contre des bots, à plusieurs ou en ligne",
   "lang": "fr",
-  "id": "/chiffres-croises/",
+  "id": "/somme-toute/",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

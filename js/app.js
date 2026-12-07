@@ -17,6 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
+  const VERSION = '1.4 · 7 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Clair et net'],
@@ -36,14 +37,17 @@
     themeFavicon();
   }
   // icône d'onglet aux couleurs du thème choisi : couvercle de la boîte + pions
+  // icône d'onglet : le jeton « 26 » sur la couleur du thème
+  let iconSrc = null;
+  function darkHex(c) { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; const n = parseInt(m[1], 16); return '#' + [16, 8, 0].map(k => Math.round(((n >> k) & 255) * .5).toString(16).padStart(2, '0')).join(''); }
   function themeFavicon() {
     const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="' + v('--frame') + '"/>'
-      + '<rect x="6" y="22" width="16" height="18" rx="4" fill="#f6eed9"/><rect x="24" y="22" width="16" height="18" rx="4" fill="#f6eed9"/>'
-      + '<rect x="42" y="22" width="16" height="18" rx="4" fill="' + v('--accent') + '"/><rect x="42" y="3" width="16" height="17" rx="4" fill="#f6eed9"/>'
-      + '<rect x="42" y="42" width="16" height="18" rx="4" fill="#f6eed9"/></svg>';
-    let l = document.querySelector('link[rel=icon]');
-    if (l) l.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    const set = () => {
+      const l = document.querySelector('link[rel=icon]'); if (!l || !iconSrc) return;
+      const svg = iconSrc.replace('#24406a', v('--frame') || '#24406a').replace('#0d1a2d', darkHex(v('--frame')) || '#0d1a2d');
+      l.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    };
+    if (iconSrc) set(); else fetch('icons/icon.svg').then(r => r.text()).then(t => { iconSrc = t; set(); }).catch(() => {});
   }
   applyTheme(prefs.theme);
   darkMq.addEventListener && darkMq.addEventListener('change', () => { if (prefs.theme === 'auto') { applyTheme('auto'); if (G.st && $('#game').classList.contains('active')) render(); } });
@@ -136,6 +140,8 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(); });
 
   // Symboles des joueurs (SVG, rendu identique partout)
+  const ICO = {"close": "<path d=\"m6.5 6.5 11 11m0-11-11 11\"/>", "back": "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
+  function ico(n, sz = 18) { const t = document.createElement('template'); t.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" aria-hidden="true">' + ICO[n] + '</svg>'; return t.content.firstChild; }
   const SYM_PATHS = {
     rond: '<circle cx="12" cy="12" r="9"/>',
     triangle: '<path d="M12 3 22 20H2z"/>',
@@ -303,7 +309,7 @@
           h('span', { class: 'mg-av' }, ...r.players.slice(0, 4).map(p => avatar(p))),
           h('span', { class: 'mg-txt' }, h('b', null, others.length ? 'avec ' + others.map(p => p.name).join(', ') : 'Salon ' + r.code), h('small', null, status)),
           h('span', { class: 'mg-sc' }, scores, h('small', null, r.code))),
-        h('button', { class: 'mg-x', 'aria-label': 'Retirer de la liste', onclick: () => { forgetGame(r.code); row.remove(); if (!myGames().length) box.hidden = true; } }, '✕'));
+        h('button', { class: 'mg-x', 'aria-label': 'Retirer de la liste', onclick: () => { forgetGame(r.code); row.remove(); if (!myGames().length) box.hidden = true; } }, ico('close', 16)));
       box.append(row);
     }
     box.hidden = false;
@@ -313,7 +319,8 @@
   const S = { kind: 'solo', settings: Object.assign({}, CC.DEFAULT_SETTINGS), players: [] };
   function openSetup(kind) {
     S.kind = kind;
-    S.settings = Object.assign({}, CC.DEFAULT_SETTINGS, store.get('cc_lastSettings', {}));
+    S.settings = Object.assign({}, CC.DEFAULT_SETTINGS, store.get('cc_lastSettings', {}), { rack: 6 });
+    if (!CC.BOARDS[S.settings.board] || CC.BOARDS[S.settings.board].hidden) S.settings.board = S.settings.board === 'diamant' ? 'coeur' : 'classique';
     $('#setupTitle').textContent = kind === 'solo' ? 'Contre des bots' : kind === 'local' ? 'Partie à plusieurs' : 'Partie en ligne';
     $('#btnStart').textContent = kind === 'online' ? 'Créer la partie et inviter' : 'Commencer';
     $('#fPlayers').hidden = kind === 'online';
@@ -363,7 +370,7 @@
         row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; } }));
       }
       const humans = S.players.filter(q => !q.bot).length;
-      if (i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, '✕'));
+      if (i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', 'aria-label': 'Retirer', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, ico('close')));
       pl.append(row);
     });
     const full = S.players.length >= 4;
@@ -386,6 +393,7 @@
     const bc = $('#boardCards'); bc.innerHTML = '';
     for (const k in CC.BOARDS) {
       const B = CC.BOARDS[k];
+      if (B.hidden) continue;
       const cv = h('canvas', { width: 120, height: 120 });
       drawPreview(cv, k);
       bc.append(h('button', { class: 'bcard' + (s.board === k ? ' on' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
@@ -395,7 +403,6 @@
     const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Les cibles et les jetons de la boîte de 1975.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
     $('#rangeHint').textContent = 'Une carte cible par dizaine. ' + RH[s.range];
     $('#optSecret').checked = !!s.secret;
-    $('#optRack7').checked = s.rack === 7;
     $('#optHints').checked = !!s.hints;
     $('#optExchange').checked = s.exchangeMax > 3;
     $('#optTimer').value = String(s.timer || 0);
@@ -409,7 +416,6 @@
     if (s.hardcore) $('#optHints').checked = false;
   }
   $('#optSecret').onchange = (e) => { S.settings.secret = e.target.checked; };
-  $('#optRack7').onchange = (e) => { S.settings.rack = e.target.checked ? 7 : 6; };
   $('#optHints').onchange = (e) => { S.settings.hints = e.target.checked; };
   $('#optExchange').onchange = (e) => { S.settings.exchangeMax = e.target.checked ? 7 : 3; };
   $('#optTimer').onchange = (e) => { S.settings.timer = +e.target.value; };
@@ -536,7 +542,7 @@
     const a = $('#handoffAvatar'); a.innerHTML = ''; a.append(symSvg(p.symbol, '#fff')); a.style.background = p.color;
     $('#handoffName').textContent = 'À ' + p.name + ' de jouer';
     const lm = G.st.log[G.st.log.length - 1];
-    $('#handoffMsg').textContent = (lm && G.st.turnNo > 0 ? lm.msg + ' — ' : '') + 'Votre chevalet est caché.';
+    $('#handoffMsg').textContent = (lm && G.st.turnNo > 0 ? lm.msg + ' — ' : '') + 'Vos jetons sont cachés.';
     const d = $('#ovHandoff');
     if (dlg.open) dlg.close();
     if (!d.open) d.showModal();
@@ -711,7 +717,7 @@
     const s = st.settings;
     const ls = $('#lobbySettings'); ls.innerHTML = '';
     ls.append(h('div', null, h('b', null, 'Règles : '), CC.MODES[s.mode].name + (s.mode === 'duel' ? ' (' + s.goal + ' pts)' : '') + ' · Plateau ' + CC.BOARDS[s.board].name + ' · Cibles ' + CC.RANGES[s.range].name.toLowerCase() + ' (' + CC.RANGES[s.range].bands.map(b => b[0] + '–' + b[1]).join(' · ') + ')'));
-    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, 'Chevalet ' + s.rack, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null, s.jokers ? ('2 jokers ★' + (s.jokerAuto && !s.hardcore ? ' (valeur auto)' : '')) : null].filter(Boolean).join(' · ')));
+    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, s.rack !== 6 ? s.rack + ' jetons' : null, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null, s.jokers ? ('2 jokers ★' + (s.jokerAuto && !s.hardcore ? ' (valeur auto)' : '')) : null].filter(Boolean).join(' · ')));
   }
   // modifie le salon en relisant la dernière version (plusieurs joueurs peuvent écrire en même temps)
   async function mutateLobby(fn) {
@@ -1007,8 +1013,60 @@
     if (vi === null) { r.append(h('span', { class: 'empty' }, 'Vous regardez la partie en spectateur')); return; }
     if (G.kind === 'local' && G.st.players[G.st.turn].bot) { r.append(h('span', { class: 'empty' }, G.st.players[G.st.turn].name + ' réfléchit…')); return; }
     const tiles = orderedRack();
-    if (!tiles.length && !G.pending.length) r.append(h('span', { class: 'empty' }, 'Chevalet vide'));
+    if (!tiles.length && !G.pending.length) r.append(h('span', { class: 'empty' }, 'Plus de jetons'));
     for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : '') + (t.j ? ' joker' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id), 'aria-label': t.j ? 'Joker' : null }, t.j ? '★' : String(t.v)));
+    drawFromBag(vi, tiles);
+  }
+
+  // Quand votre tour arrive : le coup de l'adversaire s'affiche quelques secondes, puis « À vous de jouer ! »
+  function lastMoveText() {
+    const st = G.st, lm = st.lastMove;
+    if (!lm || !st.players[lm.p]) return null;
+    const p = st.players[lm.p];
+    if (lm.kind === 'play') return p.name + ' : +' + lm.score + ' · ' + (lm.sums || []).join(' + ') + (lm.bingo ? ' · super-bonus' : '');
+    const lg = st.log[st.log.length - 1];
+    return lg ? lg.msg : null;
+  }
+  function announceLast(force) {
+    const st = G.st, lm = st.lastMove, vi = viewerIdx();
+    if (!lm || lm.p === vi || lm.turnNo !== st.turnNo - 1 && !force) return null;
+    if (force || G.annTurn !== st.turnNo) {
+      G.annTurn = st.turnNo; G.annUntil = Math.max(Date.now(), G.animUntil || 0) + 3800;
+      clearTimeout(G.annTimer); G.annTimer = setTimeout(() => { if (G.st) renderControls(); }, G.annUntil - Date.now() + 50);
+    }
+    return Date.now() < G.annUntil ? lastMoveText() : null;
+  }
+  // toucher la barre d'info réaffiche le dernier coup
+  $('#infoText').addEventListener('click', () => {
+    if (!G.st || G.st.status !== 'playing' || G.pending.length || !G.st.lastMove) return;
+    const t = lastMoveText(); if (!t) return;
+    G.annTurn = null; G.annUntil = 0;
+    if (myTurn() && G.st.lastMove.p !== viewerIdx()) { announceLast(true); renderControls(); }
+    else toast(t, 3000);
+    document.querySelectorAll('#board .tile.last').forEach(el => { el.classList.remove('flashlast'); void el.offsetWidth; el.classList.add('flashlast'); });
+  });
+
+  // jetons piochés : ils sortent du sac un par un jusqu'à votre rangée
+  function drawFromBag(vi, tiles) {
+    G.rackSeen = G.rackSeen || {};
+    const key = (G.code || '') + ':' + G.st.players[vi].id + ':' + (G.st.created || G.st.log.length && G.st.log[0].msg);
+    const seen = G.rackSeen[key] || (G.rackSeen[key] = new Set());
+    const fresh = tiles.filter(t => !seen.has(t.id));
+    tiles.forEach(t => seen.add(t.id));
+    if (!fresh.length || G.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const bag = $('#bagCount'); if (!bag) return;
+    const br = bag.getBoundingClientRect();
+    bag.classList.remove('pulse'); void bag.offsetWidth; bag.classList.add('pulse');
+    fresh.forEach((t, k) => {
+      const el = $('#rack').querySelector('[data-id="' + t.id + '"]'); if (!el) return;
+      const r = el.getBoundingClientRect();
+      const dx = br.left + br.width / 2 - (r.left + r.width / 2), dy = br.top + br.height * .55 - (r.top + r.height / 2);
+      el.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(.35) rotate(-20deg)`, opacity: 0 },
+        { transform: `translate(${dx * .5}px,${dy * .5 - 40}px) scale(.8) rotate(8deg)`, opacity: 1, offset: .5 },
+        { transform: 'none', opacity: 1 }
+      ], { duration: 520, delay: 120 + k * 110, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+    });
   }
 
   function renderControls() {
@@ -1024,7 +1082,9 @@
     } else {
       const cur = st.players[st.turn];
       const lm = st.log[st.log.length - 1];
-      if (mine) info.append(h('span', null, (st.turnNo === 0 && !st.tiles.some(Boolean)) ? 'À vous ! Posez une combinaison sur la case ★' : 'À vous de jouer !' ));
+      const ann = mine && st.turnNo > 0 && !G.hidden ? announceLast() : null;
+      if (ann) info.append(h('span', { class: 'last-ann' }, ann));
+      else if (mine) info.append(h('span', null, (st.turnNo === 0 && !st.tiles.some(Boolean)) ? 'À vous ! Posez une combinaison sur la case ★' : 'À vous de jouer !' ));
       else if (G.kind === 'online' || cur.bot) info.append(h('span', { class: 'muted' }, (lm && st.turnNo > 0 ? lm.msg + ' · ' : '') + 'Au tour de ' + cur.name));
       else info.append(h('span', { class: 'muted' }, lm ? lm.msg : ''));
     }
@@ -1315,7 +1375,7 @@
     if (G.kind === 'online') list.append(
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showQr, 230); } }, 'Afficher le QR code · ' + G.code),
       h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie'));
-    list.append(
+    list.append(...[
       h('button', { class: 'btn', onclick: () => { closeModal(); showLog(); } }, 'Historique des coups'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(() => startTutorial(), 250); } }, 'Revoir la visite guidée'),
@@ -1324,7 +1384,7 @@
       ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
       (document.fullscreenEnabled && !matchMedia('(display-mode: fullscreen)').matches) ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleFullscreen(); } }, document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran') : null,
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
-      h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil'));
+      h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil')].filter(Boolean));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
       closeModal();
       modal('Abandonner ?', h('p', null, 'La partie se terminera et vous serez classé dernier.'), [{ label: 'Non' }, { label: 'Abandonner', cls: 'primary', fn: () => commit(CC.resign(G.st, viewerIdx()).state) }]);
@@ -1450,11 +1510,11 @@
     const first = !st.tiles.some(Boolean);
     const steps = [
       { el: '#targets', title: 'Les cartes cibles', text: 'Chaque ligne ou colonne de jetons que vous formez doit faire exactement l’une de ces sommes. Une carte par dizaine.' },
-      { el: '.rack-wrap', title: 'Votre chevalet', text: 'Faites glisser un jeton sur le plateau, ou touchez-le puis touchez une case. Glissez-le le long du chevalet pour ranger vos jetons.' },
+      { el: '#rack', fit: '.tile', title: 'Vos jetons', text: 'Faites glisser un jeton sur le plateau, ou touchez-le puis touchez une case. Glissez-le le long de la rangée pour ranger vos jetons.' },
       first
         ? { el: '#board .cell.S', title: 'Le premier coup', text: 'Posez au moins 2 jetons côte à côte, en ligne ou en colonne, en couvrant l’étoile. Leur somme doit tomber sur une cible.' }
         : { el: '#board', title: 'Croisez les lignes', text: 'Vos jetons doivent toucher ceux déjà posés. Chaque alignement que vous formez, dans les deux sens, doit tomber sur une cible.' },
-      { el: '#info', title: 'Le calcul en direct', text: 'Ici s’affichent la somme et les points de votre coup. Les cases ×2, ×3 et +10 font grimper le score.' },
+      { el: '#infoText', pad: 10, title: 'Le calcul en direct', text: 'Ici s’affichent la somme et les points de votre coup. Les cases ×2, ×3 et +10 font grimper le score.' },
       { el: '#btnPlay', title: 'À vous de jouer', text: 'Quand le coup est valide, le bouton Jouer s’allume. Bloqué ? Échangez des jetons ou passez votre tour.' }
     ];
     let k = 0;
@@ -1468,8 +1528,17 @@
     function place() {
       const s = steps[k], el = $(s.el);
       if (!el) { next(); return; }
-      const r = el.getBoundingClientRect(), pad = 8;
-      Object.assign(spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+      // le projecteur épouse l'élément : pour les jetons, seulement la rangée de jetons
+      let r = el.getBoundingClientRect();
+      const kids = s.fit ? [...el.querySelectorAll(s.fit)] : [];
+      if (kids.length) {
+        const rs = kids.map(c => c.getBoundingClientRect());
+        const L = Math.min(...rs.map(q => q.left)), T = Math.min(...rs.map(q => q.top)), R = Math.max(...rs.map(q => q.right)), B = Math.max(...rs.map(q => q.bottom));
+        r = { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T };
+      }
+      const pad = s.pad || 6;
+      const rad = (parseFloat(getComputedStyle(kids[0] || el).borderRadius) || 10) + pad;
+      Object.assign(spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px', borderRadius: Math.min(rad, 28) + 'px' });
       bubble.innerHTML = '';
       bubble.append(h('div', { class: 'coach-step' }, (k + 1) + ' / ' + steps.length), h('h3', null, s.title), h('p', null, s.text),
         h('div', { class: 'coach-btns' },
@@ -1530,7 +1599,7 @@
 <details name="regles"><summary><span class="no">2</span>Mise en place</summary>
 <ul>
 <li>On tire <b>3 cartes cibles, une par dizaine</b> (par exemple 23, 37 et 44).</li>
-<li>Chaque joueur prend <b>6 jetons</b> dans la pioche et les pose sur son chevalet (7 en option).</li>
+<li>Chaque joueur prend <b>6 jetons</b> dans la pioche et les garde cachés devant lui.</li>
 <li>Le premier joueur est tiré au sort.</li>
 </ul>
 <table class="rt"><thead><tr><th>Niveau</th><th>Cibles</th><th>Jetons</th></tr></thead><tbody>
@@ -1546,7 +1615,7 @@
 <li>Le premier coup couvre la case centrale <span class="legend" style="background:var(--start)">★</span> et aligne au moins 2 jetons.</li>
 <li>Ensuite, vos jetons doivent <b>toucher</b> des jetons déjà posés.</li>
 <li>Tous les alignements de 2 jetons ou plus que vous créez ou prolongez, en ligne comme en colonne, doivent tomber sur une cible. Sinon le coup est refusé.</li>
-<li>Vous complétez ensuite votre chevalet dans la pioche.</li>
+<li>Vous reprenez ensuite dans la pioche de quoi revenir à 6 jetons.</li>
 </ul>
 </details>
 <details name="regles"><summary><span class="no">4</span>Compter les points</summary>
@@ -1555,7 +1624,7 @@
 <li><span class="legend" style="background:var(--r2);color:var(--ink)">×2</span> et <span class="legend" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case, si vous y posez un jeton.</li>
 <li><span class="legend" style="background:var(--p10)">+10</span> ajoute 10 points.</li>
 <li>Un coup qui forme plusieurs combinaisons les additionne toutes.</li>
-<li><b>Super-bonus</b> : +10 si vous posez tout votre chevalet en un seul coup.</li>
+<li><b>Super-bonus</b> : +10 si vous posez vos 6 jetons en un seul coup.</li>
 </ul>
 </details>
 <details name="regles"><summary><span class="no">5</span>Bloqué ?</summary>
@@ -1565,7 +1634,7 @@
 </ul>
 </details>
 <details name="regles"><summary><span class="no">6</span>Fin de partie</summary>
-<p>La partie s’arrête quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons restés sur son chevalet ; celui qui a tout posé récupère ces points.</p>
+<p>La partie s’arrête quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons qu’il lui reste ; celui qui a tout posé récupère ces points.</p>
 </details>
 <details name="regles"><summary><span class="no">7</span>Modes de jeu</summary>
 <ul>
@@ -1577,20 +1646,20 @@
 <details name="regles"><summary><span class="no">8</span>Options</summary>
 <ul>
 <li><b>Cibles secrètes</b> : chacun reçoit une cible cachée en plus, valable pour lui seul (+15 points).</li>
-<li><b>Chevalet de 7</b>, <b>chrono</b> par tour, <b>indices</b> (3 par joueur) et <b>échange libre</b>.</li>
+<li><b>Chrono</b> par tour, <b>indices</b> (3 par joueur) et <b>échange libre</b>.</li>
 <li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
-<li><b>Jokers ★</b> : deux jetons étoile dans la pioche. Un joker remplace n’importe quel chiffre de 1 à 20 : à la pose, vous choisissez sa valeur. Avec la <b>valeur automatique</b>, le jeu lui donne la valeur qui rapporte le plus de points (cible secrète comprise). Touchez un joker posé pour changer sa valeur. Resté sur le chevalet en fin de partie, il vaut 0.</li>
+<li><b>Jokers ★</b> : deux jetons étoile dans la pioche. Un joker remplace n’importe quel chiffre de 1 à 20 : à la pose, vous choisissez sa valeur. Avec la <b>valeur automatique</b>, le jeu lui donne la valeur qui rapporte le plus de points (cible secrète comprise). Touchez un joker posé pour changer sa valeur. Resté en main en fin de partie, il vaut 0.</li>
 <li><b>Hardcore</b> : aucune aide. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
 </ul>
 </details>
 <details name="regles"><summary><span class="no">9</span>Sur le téléphone</summary>
 <ul>
 <li>Touchez un jeton puis une case, ou faites-le glisser sur le plateau.</li>
-<li>Faites glisser un jeton le long du chevalet pour le ranger : les autres s’écartent.</li>
-<li>Touchez un jeton que vous venez de poser pour le sélectionner, puis une autre case pour le déplacer. Retouchez-le pour le remettre sur le chevalet.</li>
+<li>Faites glisser un jeton le long de votre rangée pour le ranger : les autres s’écartent.</li>
+<li>Touchez un jeton que vous venez de poser pour le sélectionner, puis une autre case pour le déplacer. Retouchez-le pour le reprendre en main.</li>
 <li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer. Une loupe sous le plateau peut être affichée depuis le menu ☰.</li>
 <li>En ligne, activez les notifications dans le menu ☰ : vous êtes prévenu quand un joueur a joué, même jeu fermé (sur iPhone, une fois le jeu installé sur l’écran d’accueil).</li>
-<li>Le bouton 😊 sous le plateau envoie une réaction aux autres joueurs, et la bulle à gauche de Jouer ouvre la discussion. Les messages sont effacés à la fin de la partie.</li>
+<li>Le bouton souriant sous le plateau envoie une réaction aux autres joueurs, et la bulle à gauche de Jouer ouvre la discussion. Les messages sont effacés à la fin de la partie.</li>
 <li>Le geste retour ferme les fenêtres et revient à l’écran précédent.</li>
 <li>Touchez la pastille d’un joueur pour choisir sa couleur et son symbole.</li>
 <li>Une visite guidée s’affiche à la première partie ; revoyez-la depuis le menu ☰.</li>
@@ -1599,7 +1668,7 @@
 <details name="regles"><summary><span class="no">10</span>À plusieurs et en ligne</summary>
 <ul>
 <li><b>Contre des bots</b> : jusqu’à 3 bots, du niveau facile à fort.</li>
-<li><b>Sur un seul téléphone</b> : jusqu’à 4 joueurs, bots compris. Le chevalet est caché entre deux tours.</li>
+<li><b>Sur un seul téléphone</b> : jusqu’à 4 joueurs, bots compris. Les jetons sont cachés entre deux tours.</li>
 <li><b>En ligne</b> : créez une partie, puis faites flasher le QR code ou envoyez le lien. Jusqu’à 4 joueurs, chacun sur son téléphone, sans compte.</li>
 <li>Vous pouvez mener <b>plusieurs parties en ligne</b> à la fois : elles s’affichent sur l’accueil, celles où c’est votre tour en premier.</li>
 </ul>
@@ -1607,6 +1676,7 @@
 <details name="regles"><summary><span class="no">i</span>À propos</summary>
 <p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
 <p>Adaptation libre et non officielle.</p>
+<p class="version">Version ${VERSION}</p>
 </details>`;
     modal('Règles du jeu', R);
   }
@@ -1652,6 +1722,8 @@
   // ---------- Démarrage ----------
   history.replaceState({ screen: 'home', depth: 0 }, '', location.pathname + location.search);
   refreshHome();
+  // nouvelle version : un petit mot pour savoir que la mise à jour est arrivée
+  if (prefs.version !== VERSION) { if (prefs.version) setTimeout(() => toast('Mise à jour installée · version ' + VERSION, 3500), 600); prefs.version = VERSION; savePrefs(); }
   const qp = new URLSearchParams(location.search);
   const jc = qp.get('join');
   if (jc) {
@@ -1661,6 +1733,12 @@
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(() => { if (prefs.notif) ensurePush(true); }).catch(() => {});
+    // ancienne adresse (/chiffres-croises/) : on retire son service worker et son abonnement aux notifications
+    navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(async (r) => {
+      if (!/\/chiffres-croises\//.test(r.scope)) return;
+      try { const sub = await r.pushManager.getSubscription(); if (sub) { try { await Net.unsubscribePush(sub.endpoint); } catch (e) {} await sub.unsubscribe(); } } catch (e) {}
+      r.unregister();
+    })).catch(() => {});
     // notification touchée alors que le jeu est ouvert : on va directement à la partie
     navigator.serviceWorker.addEventListener('message', (e) => {
       const d = e.data || {};

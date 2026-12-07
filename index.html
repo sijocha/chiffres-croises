@@ -27,8 +27,7 @@
     <div class="home-wrap">
       <div class="hero">
         <i class="cn c1"></i><i class="cn c2"></i><i class="cn c3"></i><i class="cn c4"></i>
-        <div class="hero-top"><span><i class="led"></i>Jeu de calcul croisé</span><span>1975 · 2026</span></div>
-        <div class="logo-grid" aria-hidden="true">
+                <div class="logo-grid" aria-hidden="true">
           <span class="lt">12</span><span class="lt">3</span><span class="lt o">29</span>
           <span class="lt e"></span><span class="lt e"></span><span class="lt">8</span>
           <span class="lt e"></span><span class="lt e"></span><span class="lt">7</span>
@@ -59,7 +58,7 @@
   <!-- ===== Configuration ===== -->
   <section id="setup" class="screen">
     <header class="bar">
-      <button class="iconbtn" data-back>‹</button>
+      <button class="iconbtn" data-back aria-label="Retour"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
       <h2 id="setupTitle">Nouvelle partie</h2>
       <span></span>
     </header>
@@ -67,7 +66,7 @@
       <div class="field" id="fPlayers">
         <label>Joueurs</label>
         <div id="playersList"></div>
-        <div class="row gap add-row"><button class="btn small ghost" id="btnAddPlayer">＋ Ajouter un joueur</button><button class="btn small ghost" id="btnAddBot">＋ Ajouter un bot</button></div>
+        <div class="row gap add-row"><button class="btn small ghost" id="btnAddPlayer"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un joueur</button><button class="btn small ghost" id="btnAddBot"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter un bot</button></div>
       </div>
       <div class="field" id="fMyName">
         <label for="myName">Votre pseudo</label>
@@ -95,9 +94,8 @@
         <label>Options</label>
         <div class="opts">
           <label class="opt"><span><b>Cibles secrètes</b><small>Chacun reçoit une cible cachée en plus (+15 pts)</small></span><input type="checkbox" id="optSecret"></label>
-          <label class="opt"><span><b>Chevalet de 7</b><small>Au lieu de 6 jetons comme en 1975</small></span><input type="checkbox" id="optRack7"></label>
           <label class="opt"><span><b>Indices</b><small>3 coups suggérés par joueur</small></span><input type="checkbox" id="optHints" checked></label>
-          <label class="opt"><span><b>Échange libre</b><small>Échanger tout son chevalet (sinon 1 à 3)</small></span><input type="checkbox" id="optExchange"></label>
+          <label class="opt"><span><b>Échange libre</b><small>Échanger tous ses jetons (sinon 1 à 3)</small></span><input type="checkbox" id="optExchange"></label>
           <label class="opt"><span><b>Pions neutres</b><small>Les jetons posés ne portent plus la couleur du joueur</small></span><input type="checkbox" id="optNeutral"></label>
           <label class="opt"><span><b>Jokers ★</b><small>Deux jetons étoile qui remplacent n’importe quel chiffre de 1 à 20</small></span><input type="checkbox" id="optJokers"></label>
           <label class="opt sub" id="optJokerAutoRow" hidden><span><b>Valeur automatique du joker</b><small>Le jeu choisit la valeur qui rapporte le plus. Sinon, vous la choisissez à la pose.</small></span><input type="checkbox" id="optJokerAuto"></label>
@@ -114,7 +112,7 @@
   <!-- ===== Salon en ligne ===== -->
   <section id="lobby" class="screen">
     <header class="bar">
-      <button class="iconbtn" id="lobbyBack">‹</button>
+      <button class="iconbtn" id="lobbyBack" aria-label="Retour"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
       <h2>Salon</h2>
       <span></span>
     </header>
@@ -142,9 +140,9 @@
   <!-- ===== Jeu ===== -->
   <section id="game" class="screen">
     <header class="gtop">
-      <button class="iconbtn" id="btnMenu" aria-label="Menu">≡</button>
+      <button class="iconbtn" id="btnMenu" aria-label="Menu"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
       <div class="scores" id="scores"></div>
-      <div class="bag" id="bagCount" title="Jetons dans la pioche"><span>PIOCHE</span><b>0</b></div>
+      <div class="bag" id="bagCount" title="Jetons dans la pioche"><i aria-hidden="true"></i><span>PIOCHE</span><b>0</b></div>
     </header>
     <div class="targets" id="targets"></div>
     <div class="board-area" id="boardArea">
@@ -153,15 +151,15 @@
       </div>
       <button class="zoom-pill" id="btnZoom" aria-label="Niveau de zoom" tabindex="-1">×1</button>
     </div>
-    <div class="info" id="info"><button class="react-btn" id="btnReact" hidden aria-label="Envoyer une réaction">😊</button><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span><button class="zoom-btn" id="btnZoomFix" hidden aria-label="Zoomer ou revenir au plateau entier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path class="zplus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg></button></div>
+    <div class="info" id="info"><button class="react-btn" id="btnReact" hidden aria-label="Envoyer une réaction"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.8 14.2c.8 1.1 1.9 1.7 3.2 1.7s2.4-.6 3.2-1.7"/><path d="M9.3 9.8h.01M14.7 9.8h.01" stroke-width="3"/></svg></button><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span><button class="zoom-btn" id="btnZoomFix" hidden aria-label="Zoomer ou revenir au plateau entier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path class="zplus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg></button></div>
     <div class="rack-wrap"><div class="rack" id="rack"></div></div>
     <nav class="actions">
-      <button class="act" id="btnShuffle"><span>⤨</span><small>Mélanger</small></button>
-      <button class="act" id="btnRecall" hidden><span>↩︎</span><small>Rappeler</small></button>
-      <button class="act" id="btnExchange"><span>⇄</span><small>Échanger</small></button>
-      <button class="act" id="btnPass"><span>⇥</span><small>Passer</small></button>
-      <button class="act" id="btnHint"><span>?</span><small>Indice</small></button>
-      <button class="act chat-btn" id="btnChat" hidden aria-label="Discussion de la partie"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="currentColor"/></svg><i class="badge" id="chatBadge" hidden></i></button>
+      <button class="act" id="btnShuffle"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h3c2 0 3.2.9 4.3 2.6l2.4 3.8c1.1 1.7 2.3 2.6 4.3 2.6h2M4 17h3c1.4 0 2.4-.5 3.2-1.4m3.6-7.2c.8-.9 1.8-1.4 3.2-1.4h3M17 4l3 3-3 3m0 4 3 3-3 3"/></svg><small>Mélanger</small></button>
+      <button class="act" id="btnRecall" hidden><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><small>Rappeler</small></button>
+      <button class="act" id="btnExchange"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 15.5H5M8.5 12 5 15.5 8.5 19"/></svg><small>Échanger</small></button>
+      <button class="act" id="btnPass"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12h11.5M11.5 7.5 16 12l-4.5 4.5M20 5.5v13"/></svg><small>Passer</small></button>
+      <button class="act" id="btnHint"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg><small>Indice</small></button>
+      <button class="act chat-btn" id="btnChat" hidden aria-label="Discussion de la partie"><svg class="ico" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5Z"/></svg><i class="badge" id="chatBadge" hidden></i></button>
       <button class="play" id="btnPlay" disabled>Jouer</button>
     </nav>
   </section>
@@ -172,13 +170,13 @@
   <div class="card center">
     <div class="avatar big" id="handoffAvatar"></div>
     <h2 id="handoffName"></h2>
-    <p class="muted" id="handoffMsg">Passez le téléphone. Votre chevalet est caché.</p>
+    <p class="muted" id="handoffMsg">Passez le téléphone. Vos jetons sont cachés.</p>
     <button class="btn big primary" id="btnReady">Je suis prêt</button>
   </div>
 </dialog>
 
 <dialog id="ovModal" class="sheet" closedby="any" aria-labelledby="modalTitle">
-  <div class="sheet-head"><h2 id="modalTitle"></h2><button class="iconbtn" id="modalClose" aria-label="Fermer">✕</button></div>
+  <div class="sheet-head"><h2 id="modalTitle"></h2><button class="iconbtn" id="modalClose" aria-label="Fermer"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></div>
   <div class="sheet-body scroll" id="modalBody"></div>
   <div class="sheet-foot" id="modalFoot"></div>
 </dialog>

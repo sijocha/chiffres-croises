@@ -6,12 +6,35 @@
   // ---------- Plateaux ----------
   const BOARDS = {
     classique: { name: 'Classique', size: 15, shape: 'square', tiles: 80, desc: '15×15, l’équilibre idéal sur mobile' },
-    original:  { name: 'Original 1975', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons comme la boîte Laffont' },
+    original:  { name: 'Original', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons comme la boîte Laffont' },
     express:   { name: 'Express', size: 11, shape: 'square', tiles: 50, desc: '11×11, une partie en 10 minutes' },
-    diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes' },
+    coeur:     { name: 'Cœur', size: 17, shape: 'heart', tiles: 75, desc: 'Deux lobes et une pointe, départ au cœur' },
+    // ancien plateau, gardé pour les parties en cours (plus proposé)
+    diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes', hidden: true },
     croix:     { name: 'Croix', size: 15, shape: 'cross', tiles: 70, desc: 'Quatre bras, un centre très disputé' },
     archipel:  { name: 'Archipel', size: 15, shape: 'islands', tiles: 75, desc: 'Des récifs bloquent certaines cases' }
   };
+
+  // Silhouette du plateau Cœur (17×17) : # = case jouable
+  const HEART_17 = [
+    '...####...####...',
+    '..######.######..',
+    '.###############.',
+    '#################',
+    '#################',
+    '#################',
+    '#################',
+    '#################',
+    '.###############.',
+    '.###############.',
+    '..#############..',
+    '...###########...',
+    '....#########....',
+    '.....#######.....',
+    '......#####......',
+    '.......###.......',
+    '........#........'
+  ];
 
   // Cases bonus (octant d'un plateau 15×15, centre = 7) — mises à l'échelle pour les autres tailles
   const PREMIUM_15 = {
@@ -84,6 +107,7 @@
         let a = Math.max(dx, dy), b = Math.min(dx, dy);
         let blocked = false;
         if (def.shape === 'diamond') blocked = dx + dy > c + Math.floor(c / 2) + 1;
+        if (def.shape === 'heart') blocked = HEART_17[r][col] !== '#';
         if (def.shape === 'cross') blocked = dx > Math.floor(c / 2) && dy > Math.floor(c / 2);
         if (def.shape === 'islands') {
           // récifs symétriques
@@ -94,6 +118,12 @@
         if (dx === 0 && dy === 0) { cells[i] = 'S'; continue; }
         cells[i] = map[a + ',' + b] || '';
       }
+    }
+    // Cœur : bonus dessinés à la main, symétriques gauche/droite
+    if (def.shape === 'heart') {
+      const P = { R3: [[0, 4], [5, 0], [16, 8]], R2: [[2, 6], [5, 5], [9, 2], [11, 5], [14, 7]], P10: [[1, 3], [3, 8], [6, 2], [8, 5], [10, 8], [13, 6]] };
+      for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
+      for (const t in P) for (const [r, col] of P[t]) { cells[r * n + col] = t; cells[r * n + (n - 1 - col)] = t; }
     }
     // Pour la croix : bonus ×3 au bout des bras
     if (def.shape === 'cross') {
@@ -337,7 +367,7 @@
     const ids = placements.map(x => x.id);
     for (const x of placements) {
       const t = p.rack.find(r => r.id === x.id);
-      if (!t) return { ok: false, error: 'Jeton absent du chevalet.' };
+      if (!t) return { ok: false, error: 'Jeton absent de votre jeu.' };
       if (t.j) {
         const jv = Math.round(+x.v);
         if (!(jv >= JOKER_MIN && jv <= JOKER_MAX)) return { ok: false, error: 'Choisissez la valeur du joker (1 à 20).' };

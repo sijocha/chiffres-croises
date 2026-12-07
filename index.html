@@ -48,7 +48,7 @@
       <div class="home-foot">
         <button class="pill" id="btnRules"><span class="pi" aria-hidden="true">?</span>Règles</button>
         <button class="pill" id="btnThemes"><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="7" cy="9" r="3.2" fill="#d9481c"/><circle cx="15" cy="7" r="3.2" fill="#2f8f83"/><circle cx="16" cy="15.5" r="3.2" fill="#eabf4f"/><circle cx="8" cy="16.5" r="3.2" fill="#24426b"/></svg></span>Thèmes</button>
-        <button class="pill" id="btnSound"><span class="pi" aria-hidden="true">♪</span><span id="soundLbl">Son</span></button>
+        <button class="pill icon-only" id="btnSound" aria-label="Son activé" aria-pressed="true"><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M3 3l18 18"/></svg></span></button>
         <button class="pill" id="btnInstall" hidden><span class="pi" aria-hidden="true">⤓</span>Installer</button>
       </div>
     </div>
@@ -149,7 +149,8 @@
       <div class="board-scroll" id="boardScroll">
         <div class="board" id="board"></div>
       </div>
-      <button class="zoom-pill" id="btnZoom" hidden aria-label="Revenir au plateau entier">×1</button>
+      <button class="zoom-pill" id="btnZoom" aria-label="Niveau de zoom" tabindex="-1">×1</button>
+      <button class="zoom-btn" id="btnZoomFix" hidden aria-label="Zoomer ou revenir au plateau entier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path class="zplus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg></button>
     </div>
     <div class="info" id="info"><span id="infoText">&nbsp;</span><span id="timer" class="timer" hidden></span></div>
     <div class="rack-wrap"><div class="rack" id="rack"></div></div>

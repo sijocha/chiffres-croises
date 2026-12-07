@@ -11,8 +11,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  const prefs = Object.assign({ theme: 'auto', sound: true, name: '' }, store.get('cc_prefs', {}));
-  if (!['auto','papier','encre','beton','chantier','plan'].includes(prefs.theme)) prefs.theme = 'auto';
+  const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
+  if (!['auto','papier','encre','beton','chantier','plan','mono'].includes(prefs.theme)) prefs.theme = 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
@@ -23,7 +23,8 @@
     encre: ['Nuit', 'Sombre et feutré'],
     beton: ['Brume', 'Gris doux, accent vert'],
     chantier: ['Soleil', 'Jaune franc, contraste fort'],
-    plan: ['Abysse', 'Bleu profond, accent ambre']
+    plan: ['Abysse', 'Bleu profond, accent ambre'],
+    mono: ['Graphite', 'Noir, blanc et orange vif']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
@@ -222,7 +223,10 @@
     if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
     else if (on && on.code) { b.hidden = false; b.textContent = 'Revenir à la partie ' + on.code; b.onclick = () => joinFlow(on.code, true); }
     else b.hidden = true;
-    $('#soundLbl').textContent = prefs.sound ? 'Son activé' : 'Son coupé';
+    const sb = $('#btnSound');
+    sb.classList.toggle('muted', !prefs.sound);
+    sb.setAttribute('aria-pressed', prefs.sound ? 'true' : 'false');
+    sb.setAttribute('aria-label', prefs.sound ? 'Son activé' : 'Son coupé');
   }
   $$('[data-go]').forEach(b => b.onclick = () => openSetup(b.dataset.go));
   $$('[data-back]').forEach(b => b.onclick = goBack);
@@ -635,7 +639,7 @@
   // ---------- Écran de jeu ----------
   function enterGame(opts) {
     opts = opts || {};
-    G.zoom = 1; $('#btnZoom').classList.remove('show');
+    G.zoom = 1; $('#btnZoom').classList.remove('show'); syncZoomBtn();
     if (curScreen !== 'game') go('game', { replace: curScreen === 'setup' || curScreen === 'lobby', url: opts.url });
     else { sizeBoard(); render(); }
   }
@@ -643,7 +647,7 @@
   function sizeBoard() {
     if (!G.st || curScreen !== 'game') return;
     const area = $('#boardArea'), n = G.st.size;
-    const w = area.clientWidth - 16, hgt = area.clientHeight - 8;
+    const w = area.clientWidth - 28, hgt = area.clientHeight - 42; // place laissée à l’ombre du plateau
     if (w <= 0 || hgt <= 0) return;
     const fit = Math.max(160, Math.min(w, hgt));
     const cs = Math.max(8, Math.floor((fit * G.zoom - 20 - 2 * (n - 1)) / n));
@@ -676,8 +680,24 @@
     pill.classList.add('show');
     clearTimeout(pillT);
     pillT = setTimeout(() => pill.classList.remove('show'), 500);
+    syncZoomBtn();
   }
-  $('#btnZoom').onclick = () => setZoom(1);
+  // bouton loupe au-dessus du plateau (option du menu) : zoom ×2 / plateau entier
+  function syncZoomBtn() {
+    const b = $('#btnZoomFix');
+    b.hidden = !prefs.zoomBtn;
+    b.classList.toggle('zoomed', G.zoom > 1.05);
+    b.setAttribute('aria-label', G.zoom > 1.05 ? 'Revenir au plateau entier' : 'Zoomer sur le plateau');
+  }
+  $('#btnZoomFix').onclick = () => {
+    if (G.zoom > 1.05) { setZoom(1); return; }
+    const sc = $('#boardScroll'), r = sc.getBoundingClientRect();
+    let cx, cy;
+    // zoome là où l'on joue : jetons en cours de pose, sinon dernier coup, sinon le centre
+    const focus = G.pending.length ? G.pending[0].i : (G.st.lastMove && G.st.lastMove.cells ? G.st.lastMove.cells[0] : null);
+    if (focus !== null && focus !== undefined) { const cell = $('#board').children[focus].getBoundingClientRect(); cx = cell.left + cell.width / 2; cy = cell.top + cell.height / 2; }
+    setZoom(2, cx, cy);
+  };
   (function () {
     const sc = $('#boardScroll');
     const pts = new Map();
@@ -1107,6 +1127,7 @@
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
+      h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil'));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
       closeModal();
@@ -1235,11 +1256,13 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const sw = h('div', { class: 'sw', style: 'background:linear-gradient(170deg,' + v('--table-a') + ',' + v('--table-b') + ')' },
-        h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, '7'),
+      let bg = 'linear-gradient(170deg,' + v('--table-a') + ',' + v('--table-b') + ')';
+      if (k === 'auto') { root.dataset.theme = 'papier'; const a = v('--table-a'); root.dataset.theme = 'encre'; const b2 = v('--table-b'); root.dataset.theme = resolveTheme(k); bg = 'linear-gradient(115deg,' + a + ' 0 50%,' + b2 + ' 50% 100%)'; }
+      const sw = h('div', { class: 'sw', style: 'background:' + bg },
+        h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
         h('i', { style: 'background:' + v('--rack-a') }),
-        h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, '★'));
+        h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
       g.append(h('button', { class: 'thcard' + (prefs.theme === k ? ' on' : ''), onclick: () => {
         prefs.theme = k; savePrefs(); applyTheme(k); closeModal();
         if ($('#setup').classList.contains('active')) renderSetup();

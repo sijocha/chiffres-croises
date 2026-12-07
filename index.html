@@ -117,7 +117,11 @@
     </header>
     <div class="scroll lobby-body">
             <div class="code" id="lobbyCode">-----</div>
-      <div class="row gap center">
+      <button class="qr-card" id="lobbyQr" aria-label="Afficher le QR code en grand">
+        <span class="qr-img" id="lobbyQrImg"></span>
+        <span class="qr-cap">Flashez pour rejoindre<small>Touchez pour l’afficher en grand</small></span>
+      </button>
+      <div class="row gap center share-row">
         <button class="btn primary" id="btnShare">Envoyer l’invitation</button>
         <button class="btn" id="btnCopy">Copier le lien</button>
       </div>
@@ -180,6 +184,7 @@
 <div class="ghost-tile tile" id="ghost" hidden></div>
 
 <script src="vendor/supabase-2.119.0.js"></script>
+<script src="vendor/qrcode-2.0.4.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/net.js"></script>
 <script src="js/app.js"></script>

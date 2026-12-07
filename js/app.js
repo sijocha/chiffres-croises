@@ -459,10 +459,50 @@
     else document.title = 'Chiffres Croisés';
   }
   function inviteLink(code) { return location.origin + location.pathname + '?join=' + code; }
+  // ---------- QR code d'invitation ----------
+  function qrSvg(text) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code du lien d’invitation');
+    if (typeof window.qrcode !== 'function') return svg;
+    const qr = window.qrcode(0, 'M');
+    qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), q = 4, size = n + q * 2;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+    svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', size); bg.setAttribute('height', size); bg.setAttribute('fill', '#fff');
+    const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); path.setAttribute('fill', '#1a120a');
+    svg.append(bg, path);
+    return svg;
+  }
+  // écran allumé tant que le QR est affiché, pour que les amis aient le temps de flasher
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); }
+      if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (e) { wakeLock = null; }
+  }
+  function showQr() {
+    if (!G.code) return;
+    const url = inviteLink(G.code);
+    const body = h('div', { class: 'qr-big' },
+      h('div', { class: 'qr-frame' }, qrSvg(url)),
+      h('div', { class: 'qr-code-txt' }, G.code),
+      h('p', null, 'Vos amis ouvrent l’appareil photo de leur téléphone et visent ce code. La partie s’ouvre directement.'));
+    modal('Flashez pour rejoindre', body, [{ label: 'Copier le lien', fn: () => copy(url) }, { label: 'Fermer', cls: 'primary' }]);
+    keepAwake(true);
+    dlg.addEventListener('close', () => keepAwake(false), { once: true });
+  }
+  $('#lobbyQr').onclick = showQr;
   function renderLobby() {
     const st = G.st;
     $('#lobbyCode').textContent = G.code;
     $('#lobbyLink').textContent = inviteLink(G.code);
+    const qi = $('#lobbyQrImg');
+    if (qi.dataset.code !== G.code) { qi.innerHTML = ''; qi.append(qrSvg(inviteLink(G.code))); qi.dataset.code = G.code; }
     const ul = $('#lobbyPlayers'); ul.innerHTML = '';
     st.players.forEach((p) => {
       const mine = p.id === PID;
@@ -475,7 +515,7 @@
     $('#btnLaunch').hidden = !isHost;
     $('#btnLaunch').disabled = st.players.length < 2;
     $('#lobbyWait').textContent = isHost
-      ? (st.players.length < 2 ? 'Envoyez le code ou le lien à vos amis (jusqu’à 4 joueurs).' : 'Tout le monde est là ? Lancez la partie !')
+      ? (st.players.length < 2 ? 'Faites flasher le QR code ou envoyez le lien à vos amis (jusqu’à 4 joueurs).' : 'Tout le monde est là ? Lancez la partie !')
       : 'En attente du lancement par l’hôte…';
     const s = st.settings;
     const ls = $('#lobbySettings'); ls.innerHTML = '';
@@ -1001,7 +1041,9 @@
   // ---------- Menu, fin, règles, thèmes ----------
   $('#btnMenu').onclick = () => {
     const list = h('div', { class: 'menu-list' });
-    if (G.kind === 'online') list.append(h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie · ' + G.code));
+    if (G.kind === 'online') list.append(
+      h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showQr, 230); } }, 'Afficher le QR code · ' + G.code),
+      h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie'));
     list.append(
       h('button', { class: 'btn', onclick: () => { closeModal(); showLog(); } }, 'Historique des coups'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),

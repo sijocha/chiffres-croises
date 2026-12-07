@@ -63,6 +63,7 @@ console.log('OK — dizaines et super-bonus');
   let s = CC.newGame({ jokers: true }, [{ name: 'A' }, { name: 'B' }]);
   const p = s.players[s.turn];
   p.rack[0] = { id: 1000, v: 0, j: true };
+  p.rack[1].v = 15; p.rack[1].j = false; // cible 20–29 moins 15 : toujours entre 5 et 14
   const r = CC.play(s, s.turn, [{ i: s.center, id: 1000 }, { i: s.center + 1, id: p.rack[1].id }]);
   assert.ok(!r.ok);
   const best = CC.bestJokerValues(s, s.turn, [{ i: s.center, v: 0, id: 1000, j: true }, { i: s.center + 1, v: p.rack[1].v, id: p.rack[1].id }]);

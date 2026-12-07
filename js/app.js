@@ -464,6 +464,7 @@
   function onRemote(state) {
     const prev = G.st;
     G.st = state;
+    remoteNotice(prev, state);
     if (state.status === 'lobby') { renderLobby(); if (curScreen !== 'lobby') go('lobby', { replace: curScreen === 'game' }); return; }
     if (curScreen !== 'game') { G.ended = false; enterGame(); }
     if (prev && prev.status === 'over' && state.status === 'playing') { G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; toast('Revanche lancée !'); }
@@ -475,6 +476,40 @@
     } else G.pending = [];
     nextOnline();
   }
+  // ---------- Notifications : un coup joué par un autre joueur, un ami qui rejoint ----------
+  async function notify(title, body) {
+    if (!prefs.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!document.hidden) return; // l'appli est à l'écran : le son et l'animation suffisent
+    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'cc-' + (G.code || 'jeu'), renotify: true, data: { url: G.code ? inviteLink(G.code) : location.href } };
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(title, opts); }
+    catch (e) { try { new Notification(title, opts); } catch (e2) {} }
+  }
+  async function toggleNotifs() {
+    if (prefs.notif) { prefs.notif = false; savePrefs(); toast('Notifications désactivées'); return; }
+    if (!('Notification' in window)) { toast('Ce navigateur ne gère pas les notifications. Sur iPhone, installez d’abord le jeu sur l’écran d’accueil.', 5000); return; }
+    let perm = Notification.permission;
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) {} }
+    if (perm !== 'granted') { toast('Notifications refusées : autorisez-les dans les réglages du téléphone pour ce site.', 5000); return; }
+    prefs.notif = true; savePrefs();
+    toast('Notifications activées : vous serez prévenu quand un joueur a joué.', 3500);
+  }
+  function remoteNotice(prev, state) {
+    if (!prev || !prev.players) return;
+    if (state.status === 'lobby' && prev.status === 'lobby' && state.players.length > prev.players.length) {
+      const nw = state.players[state.players.length - 1];
+      if (nw.id !== PID) notify('Chiffres Croisés', nw.name + ' a rejoint la partie ' + G.code + '.');
+      return;
+    }
+    if (prev.status === 'lobby' && state.status === 'playing') { notify('Chiffres Croisés', 'La partie commence !'); return; }
+    const lm = state.lastMove;
+    if (!lm || (prev.lastMove && prev.lastMove.turnNo === lm.turnNo)) return;
+    const who = state.players[lm.p], me = state.players.findIndex(p => p.id === PID);
+    if (!who || lm.p === me) return;
+    const what = lm.kind === 'play' ? who.name + ' a joué : +' + lm.score + ' pts' : lm.kind === 'exchange' ? who.name + ' a échangé des jetons' : who.name + ' a passé son tour';
+    if (state.status === 'over') notify('Partie terminée', what);
+    else notify(state.turn === me ? 'À vous de jouer !' : 'Chiffres Croisés', what + (state.turn === me ? '. C’est votre tour.' : '.'));
+  }
+
   function nextOnline(first) {
     const st = G.st;
     animateLast();
@@ -830,7 +865,7 @@
         cell.append(tile);
       } else if (pend[i]) {
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
-        const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
+        const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : '') + (G.selected === pend[i].id ? ' sel' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
         cell.append(tile);
       } else if (labels[type]) {
         cell.append(h('span', { class: 'lab' }, labels[type]));
@@ -975,8 +1010,12 @@
       if (d.from === 'board') recall(d.id);
       render();
     } else {
-      if (d.from === 'board' && isJoker(d.id) && !jokerAuto()) pickJoker(d.id, false);
-      else if (d.from === 'board') { recall(d.id); sfx.back(); render(); }
+      if (d.from === 'board' && G.selected !== d.id) {
+        G.selected = d.id; G.hintCells = null; render();
+        if (!store.get('cc_tipMove', false)) { store.set('cc_tipMove', true); toast('Touchez une case pour déplacer ce jeton, ou retouchez-le pour le reprendre.', 3800); }
+      }
+      else if (d.from === 'board' && isJoker(d.id) && !jokerAuto()) { G.selected = null; pickJoker(d.id, false); }
+      else if (d.from === 'board') { G.selected = null; recall(d.id); sfx.back(); render(); }
       else { G.selected = G.selected === d.id ? null : d.id; G.hintCells = null; renderRack(); }
     }
   }
@@ -1127,6 +1166,7 @@
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
+      ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil'));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
@@ -1231,8 +1271,9 @@
 <ul>
 <li>Touchez un jeton puis une case, ou faites-le glisser sur le plateau.</li>
 <li>Faites glisser un jeton le long du chevalet pour le ranger : les autres s’écartent.</li>
-<li>Touchez un jeton posé pour le reprendre.</li>
-<li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer.</li>
+<li>Touchez un jeton que vous venez de poser pour le sélectionner, puis une autre case pour le déplacer. Retouchez-le pour le remettre sur le chevalet.</li>
+<li>Pincez le plateau à deux doigts, ou touchez-le deux fois, pour zoomer. Une loupe sous le plateau peut être affichée depuis le menu ☰.</li>
+<li>En ligne, activez les notifications dans le menu ☰ pour être prévenu quand un joueur a joué.</li>
 <li>Le geste retour ferme les fenêtres et revient à l’écran précédent.</li>
 <li>Touchez la pastille d’un joueur pour choisir sa couleur et son symbole.</li>
 </ul>

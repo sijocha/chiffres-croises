@@ -316,7 +316,7 @@
     if (bingo) score += BINGO_BONUS;
     if (bad.length) {
       const b = bad[0];
-      return { ok: false, error: 'Somme ' + b.sum + ' : ce n’est pas une cible (' + tg.join(', ') + ').', runs: detail, score: 0, partial: true };
+      return { ok: false, error: 'Somme ' + b.sum + ' : pas une cible', runs: detail, score: 0, partial: true };
     }
     return { ok: true, runs: detail, score, flat, bingo };
   }

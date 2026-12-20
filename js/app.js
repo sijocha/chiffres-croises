@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.5 · 21 déc. 2026';
+  const VERSION = '1.5.1 · 21 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Clair et net'],
@@ -1112,6 +1112,14 @@
       const cell = b.children[i];
       const type = st.cells[i];
       cell.className = 'cell' + (type ? ' ' + type : '') + (hint.has(i) ? ' hintc' : '');
+      if (type === 'X' && b.dataset.shape === 'golf') {
+        // formes libres : on arrondit les coins extérieurs et on soude les cases voisines
+        const r = Math.floor(i / n), c = i % n, X = (rr, cc) => rr >= 0 && cc >= 0 && rr < n && cc < n && st.cells[rr * n + cc] === 'X';
+        const up = X(r - 1, c), dn = X(r + 1, c), lf = X(r, c - 1), rt = X(r, c + 1);
+        const R = 'calc(var(--cs) * .55)';
+        cell.style.borderRadius = [!up && !lf ? R : '0', !up && !rt ? R : '0', !dn && !rt ? R : '0', !dn && !lf ? R : '0'].join(' ');
+        cell.style.margin = [up ? '-1px' : '0', rt ? '-1px' : '0', dn ? '-1px' : '0', lf ? '-1px' : '0'].join(' ');
+      } else if (cell.style.borderRadius) { cell.style.borderRadius = ''; cell.style.margin = ''; }
       cell.innerHTML = '';
       const t = st.tiles[i];
       if (t) {

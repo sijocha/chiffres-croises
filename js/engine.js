@@ -13,7 +13,7 @@
     diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes', hidden: true },
     croix:     { name: 'Croix', size: 15, shape: 'cross', tiles: 70, desc: 'Quatre bras, un centre très disputé' },
     archipel:  { name: 'Archipel', size: 15, shape: 'islands', tiles: 75, desc: 'Des récifs bloquent certaines cases' },
-    golf:      { name: 'Golf', size: 15, shape: 'golf', tiles: 65, desc: 'Quatre grands trous ronds à contourner', holes: [[3, 3], [3, 11], [11, 3], [11, 11]], holeR: 2.3 },
+    golf:      { name: 'Golf', size: 15, shape: 'golf', tiles: 70, desc: 'Trois obstacles aux formes libres à contourner' },
     spirale:   { name: 'Spirale', size: 15, shape: 'spiral', tiles: 65, desc: 'Un mur s’enroule jusqu’au centre' },
     sablier:   { name: 'Sablier', size: 15, shape: 'hourglass', tiles: 65, desc: 'Étroit au centre, large aux deux bouts' }
   };
@@ -29,6 +29,25 @@
     for (const [r, c] of [[7, 1], [1, 7], [7, 13], [12, 8], [8, 4], [4, 7], [6, 10], [3, 1], [11, 13], [1, 11], [12, 5]]) W.delete(r * 15 + c);
     return W;
   })();
+
+  // Golf : trois obstacles aux formes libres (haricot, croissant, goutte) — # = bloqué
+  const GOLF_15 = [
+    '...............',
+    '..###..........',
+    '.#####.........',
+    '.######........',
+    '..#####........',
+    '....###........',
+    '...........##..',
+    '............##.',
+    '............###',
+    '............###',
+    '...........###.',
+    '..##......##...',
+    '.######........',
+    '..#######......',
+    '.....####......'
+  ];
 
   // Silhouette du plateau Cœur (17×17) : # = case jouable
   const HEART_17 = [
@@ -123,7 +142,7 @@
         let blocked = false;
         if (def.shape === 'diamond') blocked = dx + dy > c + Math.floor(c / 2) + 1;
         if (def.shape === 'heart') blocked = HEART_17[r][col] !== '#';
-        if (def.shape === 'golf') blocked = def.holes.some(([hr, hc]) => Math.hypot(r - hr, col - hc) <= def.holeR);
+        if (def.shape === 'golf') blocked = GOLF_15[r][col] === '#';
         if (def.shape === 'spiral') blocked = SPIRAL_15.has(r * n + col);
         if (def.shape === 'hourglass') blocked = dx > dy + 2;
         if (def.shape === 'cross') blocked = dx > Math.floor(c / 2) && dy > Math.floor(c / 2);
@@ -146,8 +165,8 @@
     // Golf : un « drapeau » ×3 au bord de chaque trou, +10 sur les allées
     if (def.shape === 'golf') {
       for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
-      const P = { R3: [[3, 6], [6, 3]], R2: [[0, 3], [1, 7], [7, 1], [5, 5]], P10: [[3, 0], [0, 0], [6, 7], [7, 5]] };
-      for (const t in P) for (const [r, col] of P[t]) for (const [a, b] of [[r, col], [r, n - 1 - col], [n - 1 - r, col], [n - 1 - r, n - 1 - col]]) if (cells[a * n + b] !== 'X' && cells[a * n + b] !== 'S') cells[a * n + b] = t;
+      const P = { R3: [[3, 7], [8, 11], [12, 7]], R2: [[0, 0], [0, 14], [14, 0], [14, 14], [5, 9], [9, 4]], P10: [[2, 10], [6, 2], [7, 10], [11, 13], [4, 12], [14, 11], [10, 7]] };
+      for (const t in P) for (const [r, col] of P[t]) if (cells[r * n + col] !== 'X' && cells[r * n + col] !== 'S') cells[r * n + col] = t;
     }
     // Spirale et Sablier : on retire les bonus tombés dans les murs (déjà faits), rien à ajouter
     // Pour la croix : bonus ×3 au bout des bras

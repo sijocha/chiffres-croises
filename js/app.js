@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.4 · 7 déc. 2026';
+  const VERSION = '1.5 · 21 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Clair et net'],
@@ -180,28 +180,92 @@
       { label: 'Annuler' }, { label: 'Valider', cls: 'primary', fn: () => onDone(cur) }]);
   }
 
+  // ---------- Petit secret : « J+M » ou « M+J » fait pleuvoir des cœurs ----------
+  const isJM = (n) => /^\s*(j\s*\+\s*m|m\s*\+\s*j)\s*$/i.test(n || '');
+  let lastEaster = '';
+  function easterCheck(n) { const k = (n || '').replace(/\s/g, '').toUpperCase(); if (isJM(n) && k !== lastEaster) { lastEaster = k; heartRain(); } else if (!isJM(n) && lastEaster === k) lastEaster = ''; }
+  function heartRain() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = h('div', { class: 'heart-rain', 'aria-hidden': 'true' });
+    const cols = ['#e63e5c', '#ff6f91', '#d81b60', '#ff8fab', '#c2185b'];
+    for (let i = 0; i < 46; i++) {
+      const s = 14 + Math.random() * 26;
+      const el = h('i', { style: `left:${Math.random() * 100}%;width:${s}px;height:${s}px;color:${cols[i % cols.length]};animation-delay:${(Math.random() * 1.8).toFixed(2)}s;animation-duration:${(2.6 + Math.random() * 1.8).toFixed(2)}s;--sw:${(Math.random() * 60 - 30).toFixed(0)}px;--rot:${(Math.random() * 80 - 40).toFixed(0)}deg` });
+      el.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+      box.append(el);
+    }
+    document.body.append(box);
+    setTimeout(() => box.remove(), 5200);
+  }
+
+  // ---------- Profil : nom + couleur + symbole (création de personnage) ----------
+  function profileEditor(init, taken) {
+    taken = taken || { colors: [], symbols: [] };
+    const cur = { name: init.name || '', color: init.color || CC.PLAYER_COLORS[0], symbol: init.symbol || CC.SYMBOLS[0] };
+    if (taken.colors.includes(cur.color)) cur.color = CC.PLAYER_COLORS.find(c => !taken.colors.includes(c));
+    if (taken.symbols.includes(cur.symbol)) cur.symbol = CC.SYMBOLS.find(x => !taken.symbols.includes(x));
+    const prev = h('div', { class: 'pick-preview big' });
+    const name = h('input', { class: 'prof-name', maxlength: 16, placeholder: 'Votre pseudo', value: cur.name, autocomplete: 'nickname' });
+    name.addEventListener('input', () => { cur.name = name.value; drawPrev(); easterCheck(name.value); });
+    const colors = h('div', { class: 'swatches' }), syms = h('div', { class: 'swatches' });
+    const drawPrev = () => { prev.innerHTML = ''; prev.append(avatar(cur), h('span', null, cur.name.trim() || 'Votre pseudo')); };
+    const draw = () => {
+      drawPrev(); colors.innerHTML = ''; syms.innerHTML = '';
+      CC.PLAYER_COLORS.forEach(c => colors.append(h('button', { class: c === cur.color ? 'on' : '', style: 'background:' + c, disabled: taken.colors.includes(c), 'aria-label': 'Couleur', onclick: () => { cur.color = c; draw(); } })));
+      CC.SYMBOLS.forEach(sy => syms.append(h('button', { class: sy === cur.symbol ? 'on' : '', disabled: taken.symbols.includes(sy), 'aria-label': sy, onclick: () => { cur.symbol = sy; draw(); } }, symSvg(sy, cur.color))));
+    };
+    draw();
+    const el = h('div', { class: 'profile-ed' }, prev, h('span', { class: 'lbl' }, 'Pseudo'), name, h('span', { class: 'lbl' }, 'Couleur'), colors, h('span', { class: 'lbl' }, 'Symbole'), syms);
+    return { el, name, get: () => ({ name: name.value.trim().slice(0, 16), color: cur.color, symbol: cur.symbol }) };
+  }
+  function saveProfile(p) { if (p.name) prefs.name = p.name; prefs.color = p.color; prefs.symbol = p.symbol; savePrefs(); renderMe(); }
+  function openProfile() {
+    const ed = profileEditor({ name: prefs.name, color: prefs.color, symbol: prefs.symbol });
+    modal('Mon profil', h('div', null, h('p', { class: 'muted' }, 'Votre pseudo et votre pion, utilisés par défaut dans chaque partie.'), ed.el), [
+      { label: 'Annuler' },
+      { label: 'Enregistrer', cls: 'primary', keep: true, fn: () => { const p = ed.get(); if (!p.name) { toast('Choisissez un pseudo'); ed.name.focus(); return; } saveProfile(p); closeModal(); toast('Profil enregistré'); } }]);
+  }
+  // pastille profil de l'accueil
+  function renderMe() {
+    const b = $('#meChip'); if (!b) return;
+    b.innerHTML = '';
+    b.append(avatar({ color: prefs.color || CC.PLAYER_COLORS[0], symbol: prefs.symbol || CC.SYMBOLS[0] }), h('span', { class: 'me-n' }, prefs.name || 'Créer mon profil'), h('span', { class: 'me-e' }, prefs.name ? 'Modifier' : ''));
+  }
+
   // ---------- Sons ----------
   let actx = null;
-  function beep(freqs, dur, type) {
-    if (!prefs.sound) return;
+  function beep(freqs, dur, type, force) {
+    if (!prefs.sound && !force) return;
+    const P = (typeof pack === 'function') ? pack() : null;
+    if (P) { freqs = freqs.map(f => f * P.tr); if (type !== 'sawtooth') type = P.wave; }
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       let t = actx.currentTime;
       for (const f of freqs) {
         const o = actx.createOscillator(), g = actx.createGain();
         o.type = type || 'triangle'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(type === 'square' ? 0.07 : 0.18, t + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
         t += dur * 0.7;
       }
     } catch (e) {}
   }
-  // « clac » d'un pion en plastique : bruit court filtré + petit choc grave
+  // Jeux de sons (menu Thème) : bruit filtré + petit choc, réglés pour chaque matière
+  const SOUNDS = {
+    plastique: { name: 'Plastique', desc: 'Le « clac » des pions de la boîte', bf: 2400, q: 2.5, nd: .07, nv: .55, of: [190, 90], ot: 'triangle', od: .06, ov: .28, wave: 'triangle', tr: 1 },
+    bois: { name: 'Bois', desc: 'Pions en bois, son mat et chaud', bf: 950, q: 3, nd: .09, nv: .6, of: [330, 150], ot: 'sine', od: .12, ov: .45, wave: 'triangle', tr: .75 },
+    verre: { name: 'Verre', desc: 'Tintement clair de billes', bf: 5200, q: 6, nd: .035, nv: .3, of: [2100, 2060], ot: 'sine', od: .32, ov: .11, ring: 3170, wave: 'sine', tr: 1.5 },
+    galet: { name: 'Galets', desc: 'Deux petites pierres qui s’entrechoquent', bf: 3400, q: 1.2, nd: .03, nv: .7, of: [260, 180], ot: 'triangle', od: .04, ov: .2, dbl: .038, wave: 'triangle', tr: 1.25 },
+    feutre: { name: 'Feutrine', desc: 'Tout en douceur, sur un tapis', bf: 520, q: 1, nd: .05, nv: .45, of: [120, 70], ot: 'sine', od: .08, ov: .35, wave: 'sine', tr: .6 },
+    arcade: { name: 'Arcade', desc: 'Bips de console 8 bits', bf: 0, of: [880, 440], ot: 'square', od: .05, ov: .1, wave: 'square', tr: 1 }
+  };
+  const pack = () => SOUNDS[prefs.sounds] || SOUNDS.plastique;
   let noiseBuf = null;
-  function clack(vol, pitch) {
-    if (!prefs.sound) return;
+  function clack(vol, pitch, force) {
+    if (!prefs.sound && !force) return;
     vol = vol || 1; pitch = pitch || 1;
+    const P = pack();
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       const t = actx.currentTime;
@@ -210,14 +274,26 @@
         const d = noiseBuf.getChannelData(0);
         for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / d.length, 3);
       }
-      const src = actx.createBufferSource(); src.buffer = noiseBuf;
-      const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 * pitch; bp.Q.value = 2.5;
-      const g = actx.createGain(); g.gain.setValueAtTime(0.55 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t);
-      const o = actx.createOscillator(), og = actx.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(190 * pitch, t); o.frequency.exponentialRampToValueAtTime(90 * pitch, t + 0.05);
-      og.gain.setValueAtTime(0.28 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-      o.connect(og); og.connect(actx.destination); o.start(t); o.stop(t + 0.08);
+      const hit = (t, v) => {
+        if (P.bf) {
+          const src = actx.createBufferSource(); src.buffer = noiseBuf;
+          const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = P.bf * pitch; bp.Q.value = P.q;
+          const g = actx.createGain(); g.gain.setValueAtTime(P.nv * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + P.nd);
+          src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t);
+        }
+        const o = actx.createOscillator(), og = actx.createGain();
+        o.type = P.ot; o.frequency.setValueAtTime(P.of[0] * pitch, t); o.frequency.exponentialRampToValueAtTime(P.of[1] * pitch, t + Math.min(.05, P.od));
+        og.gain.setValueAtTime(P.ov * v, t); og.gain.exponentialRampToValueAtTime(0.001, t + P.od);
+        o.connect(og); og.connect(actx.destination); o.start(t); o.stop(t + P.od + 0.02);
+        if (P.ring) {
+          const r = actx.createOscillator(), rg = actx.createGain();
+          r.type = 'sine'; r.frequency.value = P.ring * pitch;
+          rg.gain.setValueAtTime(0.06 * v, t); rg.gain.exponentialRampToValueAtTime(0.001, t + P.od * 1.3);
+          r.connect(rg); rg.connect(actx.destination); r.start(t); r.stop(t + P.od * 1.3 + 0.02);
+        }
+      };
+      hit(t, vol);
+      if (P.dbl) hit(t + P.dbl, vol * .55);
     } catch (e) {}
   }
   const sfx = {
@@ -362,12 +438,12 @@
         renderSetup();
       })));
       if (p.bot) {
-        row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; } }));
+        row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
         const sel = h('select', { 'aria-label': 'Niveau du bot', onchange: (e) => { p.bot = e.target.value; } },
           ...[['facile', 'Facile'], ['moyen', 'Moyen'], ['expert', 'Fort']].map(([l, t]) => h('option', { value: l, selected: p.bot === l }, t)));
         row.append(sel);
       } else {
-        row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; } }));
+        row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
       }
       const humans = S.players.filter(q => !q.bot).length;
       if (i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', 'aria-label': 'Retirer', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, ico('close')));
@@ -403,6 +479,9 @@
     const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Les cibles et les jetons de la boîte de 1975.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
     $('#rangeHint').textContent = 'Une carte cible par dizaine. ' + RH[s.range];
     $('#optSecret').checked = !!s.secret;
+    $('#optSecretSpinRow').hidden = !s.secret;
+    $('#optSecretSpin').checked = !!s.secretSpin;
+    $('#optSecretSpinTxt').textContent = s.mode === 'tournantes' ? 'En Tournantes, il change de dizaine à chaque tour' : 'Une fois réalisé, il passe à la dizaine suivante';
     $('#optHints').checked = !!s.hints;
     $('#optExchange').checked = s.exchangeMax > 3;
     $('#optTimer').value = String(s.timer || 0);
@@ -415,7 +494,8 @@
     $('#optHints').disabled = !!s.hardcore;
     if (s.hardcore) $('#optHints').checked = false;
   }
-  $('#optSecret').onchange = (e) => { S.settings.secret = e.target.checked; };
+  $('#optSecret').onchange = (e) => { S.settings.secret = e.target.checked; renderSetup(); };
+  $('#optSecretSpin').onchange = (e) => { S.settings.secretSpin = e.target.checked; };
   $('#optHints').onchange = (e) => { S.settings.hints = e.target.checked; };
   $('#optExchange').onchange = (e) => { S.settings.exchangeMax = e.target.checked ? 7 : 3; };
   $('#optTimer').onchange = (e) => { S.settings.timer = +e.target.value; };
@@ -462,7 +542,7 @@
   function startLocal(kind, st) {
     Net.stop();
     /* partie locale : les parties en ligne restent dans « Mes parties » */
-    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false });
+    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostBack: false });
     G.lastHuman = undefined;
     enterGame();
     saveLocal();
@@ -560,7 +640,7 @@
   function enterOnline(code, state, version) {
     rememberGame(code);
     store.del('cc_save');
-    Object.assign(G, { kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
+    Object.assign(G, { missed: null, ghost: null, ghostBack: false, kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     chatReset();
     Net.watch(code, version, onRemote);
     setTimeout(chatFetch, 400);
@@ -575,7 +655,7 @@
     remoteNotice(prev, state);
     if (state.status === 'lobby') { renderLobby(); if (curScreen !== 'lobby') go('lobby', { replace: curScreen === 'game' }); return; }
     if (curScreen !== 'game') { G.ended = false; enterGame(); }
-    if (prev && prev.status === 'over' && state.status === 'playing') { G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; chatReset(); toast('Revanche lancée !'); }
+    if (prev && prev.status === 'over' && state.status === 'playing') { G.missed = null; G.ghost = null; G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; chatReset(); toast('Revanche lancée !'); }
     if (prev && prev.status !== 'over' && state.status === 'over') { if (chatOpen) closeModal(); chatReset(); }
     // garde les jetons en cours de pose s'ils sont toujours valides
     const vi = viewerIdx();
@@ -717,7 +797,7 @@
     const s = st.settings;
     const ls = $('#lobbySettings'); ls.innerHTML = '';
     ls.append(h('div', null, h('b', null, 'Règles : '), CC.MODES[s.mode].name + (s.mode === 'duel' ? ' (' + s.goal + ' pts)' : '') + ' · Plateau ' + CC.BOARDS[s.board].name + ' · Cibles ' + CC.RANGES[s.range].name.toLowerCase() + ' (' + CC.RANGES[s.range].bands.map(b => b[0] + '–' + b[1]).join(' · ') + ')'));
-    ls.append(h('div', null, [s.secret ? 'Cibles secrètes' : null, s.rack !== 6 ? s.rack + ' jetons' : null, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null, s.jokers ? ('2 jokers ★' + (s.jokerAuto && !s.hardcore ? ' (valeur auto)' : '')) : null].filter(Boolean).join(' · ')));
+    ls.append(h('div', null, [s.secret ? (s.secretSpin ? 'Secret tournant' : 'Cibles secrètes') : null, s.rack !== 6 ? s.rack + ' jetons' : null, s.timer ? 'Chrono ' + s.timer + ' s' : null, s.hardcore ? 'Hardcore' : (s.hints ? 'Indices' : 'Sans indice'), s.neutral ? 'Pions neutres' : null, s.jokers ? ('2 jokers ★' + (s.jokerAuto && !s.hardcore ? ' (valeur auto)' : '')) : null].filter(Boolean).join(' · ')));
   }
   // modifie le salon en relisant la dernière version (plusieurs joueurs peuvent écrire en même temps)
   async function mutateLobby(fn) {
@@ -766,19 +846,27 @@
     } catch (e) { toast('Connexion perdue : ' + e.message, 4000); return false; }
   }
 
-  function joinDialog(prefill) {
+  // Rejoindre : code + pseudo + pion, modifiables à chaque fois (pions déjà pris grisés)
+  async function joinDialog(prefill) {
+    let taken = { colors: [], symbols: [] }, hostName = '';
+    if (prefill) {
+      try {
+        const g = await Net.get(prefill.toUpperCase());
+        if (g && g.state) { taken = { colors: g.state.players.map(q => q.color), symbols: g.state.players.map(q => q.symbol) }; hostName = (g.state.players[0] || {}).name || ''; }
+      } catch (e) {}
+    }
     const code = h('input', { class: 'join-code', maxlength: 5, placeholder: 'CODE', value: prefill || '', autocapitalize: 'characters' });
-    const name = h('input', { maxlength: 16, placeholder: 'Votre pseudo', value: prefs.name || '' });
-    const body = h('div', null, h('p', { class: 'muted' }, 'Entrez le code reçu de votre ami.'), code, h('div', { style: 'height:10px' }), name);
-    modal('Rejoindre une partie', body, [{ label: 'Rejoindre', cls: 'primary', keep: true, fn: () => {
-      const c = code.value.trim().toUpperCase(), n = name.value.trim().slice(0, 16);
+    const ed = profileEditor({ name: prefs.name, color: prefs.color, symbol: prefs.symbol }, taken);
+    const body = h('div', null, h('p', { class: 'muted' }, prefill ? (hostName ? hostName + ' vous invite. ' : '') + 'Choisissez votre pseudo et votre pion.' : 'Entrez le code reçu de votre ami.'), prefill ? null : code, prefill ? null : h('div', { style: 'height:10px' }), ed.el);
+    modal('Rejoindre ' + (prefill ? 'la partie ' + prefill.toUpperCase() : 'une partie'), body, [{ label: 'Rejoindre', cls: 'primary', keep: true, fn: () => {
+      const c = code.value.trim().toUpperCase(), p = ed.get();
       if (c.length < 4) { toast('Code incomplet'); return; }
-      if (!n) { toast('Choisissez un pseudo'); name.focus(); return; }
-      prefs.name = n; savePrefs(); closeModal(); joinFlow(c);
+      if (!p.name) { toast('Choisissez un pseudo'); ed.name.focus(); return; }
+      saveProfile(p); closeModal(); joinFlow(c, false, true);
     } }]);
-    setTimeout(() => (prefill ? name : code).focus(), 100);
+    setTimeout(() => (prefill ? ed.name : code).focus(), 100);
   }
-  async function joinFlow(code, silent) {
+  async function joinFlow(code, silent, confirmed) {
     code = code.toUpperCase();
     toast('Connexion à la partie ' + code + '…');
     try {
@@ -792,7 +880,7 @@
           enterOnline(code, st, g.version); return;
         }
         if (st.players.length >= 4) { toast('Le salon est complet (4 joueurs).', 3500); return; }
-        if (!prefs.name) { joinDialog(code); return; }
+        if (!prefs.name || !confirmed) { joinDialog(code); return; }
         const usedC = st.players.map(q => q.color), usedS = st.players.map(q => q.symbol);
         const color = prefs.color && !usedC.includes(prefs.color) ? prefs.color : CC.PLAYER_COLORS.find(c => !usedC.includes(c));
         const symbol = prefs.symbol && !usedS.includes(prefs.symbol) ? prefs.symbol : CC.SYMBOLS.find(x => !usedS.includes(x));
@@ -807,7 +895,9 @@
   // ---------- Écran de jeu ----------
   function enterGame(opts) {
     opts = opts || {};
-    G.zoom = 1; $('#btnZoom').classList.remove('show'); syncZoomBtn();
+    G.zoom = 1; $('#btnZoom').classList.remove('show'); syncZoomBtn(); syncZoomMap();
+    // « au début de la partie » : J+M ou M+J dans les joueurs → pluie de cœurs
+    if (G.st && G.st.turnNo === 0 && G.st.players.some(p => isJM(p.name))) setTimeout(heartRain, 500);
     if (curScreen !== 'game') go('game', { replace: curScreen === 'setup' || curScreen === 'lobby', url: opts.url });
     else { sizeBoard(); render(); }
   }
@@ -821,6 +911,7 @@
     const cs = Math.max(8, Math.floor((fit * G.zoom - 20 - 2 * (n - 1)) / n));
     const b = $('#board');
     b.style.setProperty('--cs', cs + 'px');
+    setHoles();
     b.style.gridTemplateColumns = 'repeat(' + n + ',' + cs + 'px)';
     b.style.gridAutoRows = cs + 'px';
   }
@@ -849,7 +940,25 @@
     clearTimeout(pillT);
     pillT = setTimeout(() => pill.classList.remove('show'), 500);
     syncZoomBtn();
+    syncZoomMap();
   }
+  // en zoom : bords du plateau en fondu + mini-carte qui montre la partie visible
+  function syncZoomMap() {
+    const area = $('#boardArea'), sc = $('#boardScroll'), map = $('#zoomMap');
+    const z = G.zoom > 1.05;
+    area.classList.toggle('zoomed', z);
+    map.hidden = !z;
+    if (!z) return;
+    const b = $('#board'), W = b.offsetWidth, H = b.offsetHeight; if (!W) return;
+    const ox = b.offsetLeft, oy = b.offsetTop;
+    const x = Math.max(0, (sc.scrollLeft - ox) / W), y = Math.max(0, (sc.scrollTop - oy) / H);
+    const w = Math.min(1, sc.clientWidth / W), hh = Math.min(1, sc.clientHeight / H);
+    const i = map.querySelector('i');
+    i.style.left = (Math.min(x, 1 - w) * 100) + '%'; i.style.top = (Math.min(y, 1 - hh) * 100) + '%';
+    i.style.width = (w * 100) + '%'; i.style.height = (hh * 100) + '%';
+  }
+  $('#boardScroll').addEventListener('scroll', () => { if (G.zoom > 1.05) requestAnimationFrame(syncZoomMap); }, { passive: true });
+  $('#zoomMap').onclick = () => setZoom(1);
   // bouton loupe au-dessus du plateau (option du menu) : zoom ×2 / plateau entier
   function syncZoomBtn() {
     const b = $('#btnZoomFix');
@@ -952,14 +1061,17 @@
     const sc = $('#scores'); sc.innerHTML = '';
     st.players.forEach((p, i) => {
       const chip = h('div', { class: 'pchip' + (st.turn === i && st.status === 'playing' ? ' turn' : '') },
-        avatar(p), h('div', null, h('div', { class: 'pn' }, p.name + (i === vi && G.kind !== 'local' && p.name.toLowerCase() !== 'vous' ? ' · vous' : '')), h('div', { class: 'ps' }, p.score)));
+        avatar(p), h('div', { class: 'pbox' }, h('div', { class: 'pn' }, h('span', null, p.name + (i === vi && G.kind !== 'local' && p.name.toLowerCase() !== 'vous' ? ' · vous' : ''))), h('div', { class: 'ps' }, p.score)));
+      chip.onclick = () => showPlayerLog(i);
       if (st.turn === i && p.bot && st.status === 'playing') chip.append(h('span', { class: 'thinking' }, '…'));
       sc.append(chip);
     });
+    requestAnimationFrame(marqueeNames);
     $('#bagCount b').textContent = st.bag.length;
     // cibles
     const tg = $('#targets');
     const prevT = Array.from(tg.querySelectorAll('.tcard:not(.secret)')).map(e => +e.dataset.v);
+    const prevS = tg.querySelector('.tcard.secret');
     tg.innerHTML = '';
     const bands = st.bands || [];
     st.targets.forEach((t, k) => {
@@ -967,16 +1079,27 @@
       const c = h('div', { class: 'tcard' + (prevT.length && prevT[k] !== t ? ' new' : ''), 'data-v': t, 'aria-label': 'Cible ' + t }, String(t), h('small', null, band), h('small', { class: 'b' }, band));
       tg.append(c);
     });
-    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) tg.append(h('div', { class: 'tcard secret', 'aria-label': 'Cible secrète ' + st.players[vi].secret }, String(st.players[vi].secret), h('small', null, '★')));
+    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) tg.append(h('div', { class: 'tcard secret' + (prevS && +prevS.dataset.v !== st.players[vi].secret ? ' new' : ''), 'data-v': st.players[vi].secret, 'aria-label': 'Cible secrète ' + st.players[vi].secret }, String(st.players[vi].secret), h('small', null, '★')));
     renderBoard();
     renderRack();
     renderControls();
   }
 
+  function setHoles() {
+    const st = G.st, b = $('#board'); if (!st) return;
+    const bdef = CC.BOARDS[st.settings.board] || {};
+    b.dataset.shape = bdef.shape || '';
+    if (bdef.holes) {
+      const cs = parseFloat(b.style.getPropertyValue('--cs')) || 20, step = cs + 2, R = (bdef.holeR + .3) * step;
+      b.style.setProperty('--holes', bdef.holes.map(([r, c]) => `radial-gradient(circle ${R}px at ${9 + c * step + cs / 2}px ${9 + r * step + cs / 2}px,#0b120d ${R * .55}px,#1d2a20 ${R - 3}px,#e7dcc0 ${R - 2}px,#c9b98f ${R}px,transparent ${R + .5}px)`).join(','));
+    } else b.style.removeProperty('--holes');
+  }
   function renderBoard() {
     const st = G.st, n = st.size, b = $('#board');
     const ev = st.settings.hardcore ? null : evalPending();
     b.classList.toggle('neutral', !!st.settings.neutral);
+    // Golf : de vrais trous ronds dessinés sous les cases bloquées
+    setHoles();
     const pend = {}; G.pending.forEach(p => { pend[p.i] = p; });
     const last = new Set(st.lastMove && st.lastMove.kind === 'play' ? st.lastMove.cells : []);
     const hint = new Set(G.hintCells || []);
@@ -996,6 +1119,8 @@
         const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') + (G.hiddenCells && G.hiddenCells.has(i) ? ' hid' : '') }, String(t.v));
         if (!st.settings.neutral) { tile.append(h('i', { class: 'own', style: 'background:' + (owner.color || '#999') })); const sy = symSvg(owner.symbol, owner.color || '#999'); sy.classList.add('sym'); tile.append(sy); }
         cell.append(tile);
+      } else if (G.ghost && G.ghost.has(i)) {
+        cell.append(h('div', { class: 'tile ghost' + (G.ghost.get(i).j ? ' joker' : '') }, String(G.ghost.get(i).v)));
       } else if (pend[i]) {
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
         const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : '') + (G.selected === pend[i].id ? ' sel' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
@@ -1038,6 +1163,7 @@
   }
   // toucher la barre d'info réaffiche le dernier coup
   $('#infoText').addEventListener('click', () => {
+    if (G.ghostBack && G.st && G.st.status === 'over') { G.ghostBack = false; showEnd(true); return; }
     if (!G.st || G.st.status !== 'playing' || G.pending.length || !G.st.lastMove) return;
     const t = lastMoveText(); if (!t) return;
     G.annTurn = null; G.annUntil = 0;
@@ -1068,6 +1194,33 @@
       ], { duration: 520, delay: 120 + k * 110, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
     });
   }
+
+  // toucher un joueur : tableau de ses derniers coups
+  function showPlayerLog(i) {
+    const st = G.st; if (!st) return;
+    const p = st.players[i];
+    const rows = st.log.filter(e => e.p === i && (e.t === 'play' || e.t === 'pass' || e.t === 'exchange')).slice(-12).reverse();
+    const plays = st.log.filter(e => e.p === i && e.t === 'play');
+    const best = plays.reduce((m, e) => Math.max(m, e.pts || 0), 0);
+    const tb = h('table', { class: 'plog' }, h('thead', null, h('tr', null, h('th', null, 'Tour'), h('th', null, 'Coup'), h('th', null, 'Points'))),
+      h('tbody', null, ...(rows.length ? rows.map(e => h('tr', { class: 'k-' + e.t + (e.pts && e.pts === best ? ' best' : '') },
+        h('td', null, e.n != null ? String(Math.floor(e.n / st.players.length) + 1) : '·'),
+        h('td', null, e.t === 'play' ? (e.sums ? e.sums.join(' + ') + (e.k ? ' · ' + e.k + ' jeton' + (e.k > 1 ? 's' : '') : '') : e.msg.replace(p.name + ' ', '')) : e.t === 'pass' ? (e.why === 'timeout' ? 'Temps écoulé' : 'Passe') : 'Échange ' + (e.k || '') + ' jeton' + (e.k > 1 ? 's' : '')),
+        h('td', { class: 'pts' }, e.t === 'play' ? '+' + (e.pts != null ? e.pts : (/(\d+) pts/.exec(e.msg) || [])[1] || '') : '—'))) : [h('tr', null, h('td', { colspan: 3, class: 'muted' }, 'Pas encore de coup joué.'))])));
+    const head = h('div', { class: 'plog-head' }, avatar(p), h('div', null, h('b', null, p.name), h('small', null, p.score + ' pts · ' + plays.length + ' pose' + (plays.length > 1 ? 's' : '') + (best ? ' · meilleur coup +' + best : ''))));
+    modal('Derniers coups', h('div', null, head, tb), [{ label: 'Fermer' }]);
+  }
+
+  // nom trop long : il défile doucement au lieu d'être coupé
+  function marqueeNames() {
+    document.querySelectorAll('#scores .pn').forEach(pn => {
+      const sp = pn.firstElementChild; if (!sp) return;
+      const d = sp.scrollWidth - pn.clientWidth;
+      pn.classList.toggle('marquee', d > 1);
+      if (d > 1) { pn.style.setProperty('--d', -d + 'px'); pn.style.setProperty('--t', (2.4 + d / 18).toFixed(1) + 's'); }
+    });
+  }
+  addEventListener('resize', () => requestAnimationFrame(marqueeNames));
 
   function renderControls() {
     const st = G.st, mine = myTurn(), hard = !!st.settings.hardcore;
@@ -1102,6 +1255,7 @@
     $('#btnChat').hidden = !(G.kind === 'online' && vi !== null);
     $('#btnHint').disabled = !mine || hintsLeft <= 0 || G.busy;
     $('#btnHint small').textContent = 'Indice (' + Math.max(0, hintsLeft) + ')';
+    $('#btnHint').dataset.n = Math.max(0, hintsLeft); $('#btnHint').classList.remove('busy');
   }
 
   // ---------- Glisser-déposer & tap ----------
@@ -1283,7 +1437,7 @@
   $('#btnHint').onclick = async () => {
     if (!myTurn() || hintBusy) return;
     const vi = viewerIdx(), st = G.st;
-    hintBusy = true; $('#btnHint').disabled = true; $('#btnHint small').textContent = 'Réflexion…';
+    hintBusy = true; $('#btnHint').disabled = true; $('#btnHint small').textContent = 'Réflexion…'; $('#btnHint').classList.add('busy');
     const moves = await ai('moves', st, vi, { ms: 1500 });
     hintBusy = false;
     if (G.st !== st) { renderControls(); return; }
@@ -1382,7 +1536,8 @@
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
       ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
-      (document.fullscreenEnabled && !matchMedia('(display-mode: fullscreen)').matches) ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleFullscreen(); } }, document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran') : null,
+      isFullscreen() ? (document.fullscreenElement ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleFullscreen(); } }, 'Quitter le plein écran') : null)
+        : h('button', { class: 'btn', onclick: () => { closeModal(); goFullscreen(); } }, 'Passer en plein écran'),
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil')].filter(Boolean));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
@@ -1454,7 +1609,14 @@
     G.chatUnread = 0; chatBadge();
     const list = h('div', { class: 'chat-list', id: 'chatList' });
     const quick = h('div', { class: 'chat-quick' }, ...['Bien joué !', 'Aïe…', 'Joli coup', 'À toi !', 'Revanche ?'].map(q => h('button', { onclick: () => chatSend(q) }, q)));
-    modal('Discussion', h('div', { class: 'chat-wrap' }, list, quick));
+    // émojis : un toucher les ajoute au message en cours
+    const emo = h('div', { class: 'chat-emo' }, ...REACTIONS.map(em => h('button', { type: 'button', 'aria-label': 'Émoji ' + em, onclick: () => {
+      const inp = $('#chatInput'); if (!inp) return;
+      const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? inp.value.length;
+      if ((inp.value.length + em.length) > 200) return;
+      inp.value = inp.value.slice(0, a) + em + inp.value.slice(b); inp.focus(); inp.setSelectionRange(a + em.length, a + em.length);
+    } }, em)));
+    modal('Discussion', h('div', { class: 'chat-wrap' }, list, quick, emo));
     const form = h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); chatSend($('#chatInput').value); } },
       h('input', { id: 'chatInput', maxlength: 200, placeholder: 'Votre message…', autocomplete: 'off', enterkeyhint: 'send' }),
       h('button', { class: 'btn primary', id: 'chatSendBtn', type: 'submit', 'aria-label': 'Envoyer' }, '➤'));
@@ -1467,7 +1629,7 @@
   $('#btnChat').onclick = openChat;
 
   // ---------- Réactions emoji en ligne ----------
-  const REACTIONS = ['👏', '😮', '😅', '🔥', '😂', '🤔', '😎', '🙈'];
+  const REACTIONS = ['👏', '😮', '😅', '🔥', '😂', '🤔', '😎', '🙈', '😇', '😬', '❤️', '😭'];
   let lastReact = 0;
   function showReaction(pIdx, emoji) {
     const chip = $('#scores').children[pIdx];
@@ -1554,6 +1716,16 @@
     window.addEventListener('resize', place);
     place();
   }
+  // plein écran : vrai plein écran, appli installée en plein écran, ou appli iPhone installée (déjà sans barres)
+  function isFullscreen() {
+    return !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches || ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !document.fullscreenEnabled);
+  }
+  function goFullscreen() {
+    if (document.fullscreenEnabled) { toggleFullscreen(); return; }
+    // iPhone : Safari ne permet le plein écran qu'une fois le jeu ajouté à l'écran d'accueil
+    modal('Plein écran', h('div', { class: 'rules' }, h('p', null, 'Sur iPhone, le jeu passe en plein écran une fois ajouté à l’écran d’accueil :'),
+      h('ul', null, h('li', null, 'dans Safari, touchez Partager (le carré avec une flèche) ;'), h('li', null, 'choisissez « Sur l’écran d’accueil » ;'), h('li', null, 'ouvrez Somme Toute depuis sa nouvelle icône.'))), [{ label: 'Compris', cls: 'primary' }]);
+  }
   async function toggleFullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -1566,9 +1738,37 @@
     G.st.log.slice().reverse().forEach(l => ul.append(h('li', null, l.msg)));
     modal('Historique', ul);
   }
-  function showEnd() {
-    if (G.ended) return;
+  // Fin par passes : on montre à chaque joueur humain le coup qu'il a raté
+  async function computeMissed() {
+    const st = G.st;
+    if (!st || st.endReason !== 'passes' || G.missed) return G.missed || null;
+    const who = G.kind === 'local' ? st.players.map((p, i) => p.bot ? -1 : i).filter(i => i >= 0) : [viewerIdx()].filter(i => i !== null && i !== undefined && !st.players[i].bot);
+    const res = {};
+    for (const i of who) {
+      const s2 = JSON.parse(JSON.stringify(st)); s2.status = 'playing'; s2.turn = i;
+      // les jetons restants du joueur : on les remet en main pour chercher
+      const r = await ai('hint', s2, i, { max: 6000 });
+      if (r && r[0]) res[i] = r[0];
+    }
+    G.missed = res;
+    return res;
+  }
+  function showMissed(i) {
+    const m = G.missed && G.missed[i]; if (!m) return;
+    closeModal();
+    G.ghost = new Map(m.placements.map(x => [x.i, { v: x.v, j: x.j }]));
+    renderBoard();
+    const info = $('#infoText'); info.innerHTML = '';
+    info.append(h('span', { class: 'ok' }, G.st.players[i].name + ' pouvait marquer +' + m.score + ' ici · toucher pour les résultats'));
+    G.ghostBack = true;
+  }
+
+  function showEnd(force) {
+    if (G.ended && !force) return;
     G.ended = true;
+    if (G.ghost) { G.ghost = null; renderBoard(); }
+    const stE = G.st;
+    if (stE.endReason === 'passes' && !G.missed) { computeMissed().then(() => { if (G.st === stE && Object.keys(G.missed || {}).length) showEnd(true); }); }
     const st = G.st;
     const ranked = st.players.map((p, i) => Object.assign({ i }, p)).sort((a, b) => b.score - a.score);
     const ol = h('ol', { class: 'rank' });
@@ -1578,12 +1778,20 @@
     if (st.winners.includes(vi) && G.kind !== 'local') sfx.bingo();
     const btns = [{ label: 'Accueil', fn: leaveGame }];
     if (G.kind !== 'online' || viewerIdx() !== null) btns.push({ label: 'Revanche', cls: 'primary', fn: rematch });
-    modal(title, h('div', null, ol), btns);
+    const miss = h('div', { class: 'missed' });
+    if (G.missed) for (const i in G.missed) {
+      const m = G.missed[i], p = st.players[i];
+      miss.append(h('div', { class: 'miss-row' }, avatar(p), h('span', null, h('b', null, (+i === vi && G.kind !== 'local' ? 'Vous pouviez' : p.name + ' pouvait') + ' marquer +' + m.score), h('small', null, m.placements.length + ' jeton' + (m.placements.length > 1 ? 's' : '') + ' : ' + m.placements.map(x => x.v).join(', '))),
+        h('button', { class: 'btn small', onclick: () => showMissed(+i) }, 'Voir')));
+    }
+    else if (st.endReason === 'passes') miss.append(h('p', { class: 'muted' }, 'Recherche des coups manqués…'));
+    modal(title, h('div', null, ol, st.endReason === 'passes' ? h('span', { class: 'lbl' }, 'Le coup qui vous a échappé') : null, st.endReason === 'passes' ? miss : null), btns);
   }
   function rematch() {
     const st = G.st;
     const players = st.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }));
     const ns = CC.newGame(st.settings, players);
+    G.missed = null; G.ghost = null;
     if (G.kind === 'online') { ns.host = st.host; G.hintsUsed = {}; store.set('cc_hints_' + G.code, {}); G.ended = false; commit(ns); }
     else { G.lastHuman = undefined; startLocal(G.kind, ns); }
   }
@@ -1646,6 +1854,7 @@
 <details name="regles"><summary><span class="no">8</span>Options</summary>
 <ul>
 <li><b>Cibles secrètes</b> : chacun reçoit une cible cachée en plus, valable pour lui seul (+15 points).</li>
+<li><b>Chiffre secret tournant</b> : une fois réalisé, votre chiffre secret passe à la dizaine suivante. En mode Tournantes, il change de dizaine à chaque tour.</li>
 <li><b>Chrono</b> par tour, <b>indices</b> (3 par joueur) et <b>échange libre</b>.</li>
 <li><b>Pions neutres</b> : les jetons posés ne montrent plus qui les a joués.</li>
 <li><b>Jokers ★</b> : deux jetons étoile dans la pioche. Un joker remplace n’importe quel chiffre de 1 à 20 : à la pose, vous choisissez sa valeur. Avec la <b>valeur automatique</b>, le jeu lui donne la valeur qui rapporte le plus de points (cible secrète comprise). Touchez un joker posé pour changer sa valeur. Resté en main en fin de partie, il vaut 0.</li>
@@ -1701,8 +1910,28 @@
       } }, sw, h('b', null, THEMES[k][0], h('small', null, THEMES[k][1]))));
     }
     root.dataset.theme = prev;
-    modal('Thèmes', g);
+    // style du chevalet, indépendant des couleurs
+    const rk = h('div', { class: 'rack-styles' });
+    for (const k in RACKS) rk.append(h('button', { class: 'rkcard' + ((prefs.rack || 'theme') === k ? ' on' : ''), 'data-rack-prev': k, onclick: (e) => {
+      prefs.rack = k; savePrefs(); applyRack(); rk.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('on', b === e.currentTarget));
+    } }, h('span', { class: 'rk-sw' }, h('i'), h('i'), h('i')), h('b', null, RACKS[k])));
+    // sons : un toucher choisit et fait écouter
+    const sl = h('div', { class: 'sound-list' });
+    for (const k in SOUNDS) sl.append(h('button', { class: 'sdcard' + ((prefs.sounds || 'plastique') === k ? ' on' : ''), onclick: (e) => {
+      prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
+    } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
+    const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
+    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), rk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }
+  function previewSound() {
+    clack(1, 1, true);
+    setTimeout(() => clack(.9, 1.06, true), 170);
+    setTimeout(() => clack(.8, .94, true), 300);
+    setTimeout(() => beep([523, 659, 784], 0.1, null, true), 560);
+  }
+  const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton' };
+  function applyRack() { const r = prefs.rack && prefs.rack !== 'theme' ? prefs.rack : ''; if (r) document.documentElement.dataset.rack = r; else delete document.documentElement.dataset.rack; }
+  applyRack();
 
   // ---------- Installation sur l'écran d'accueil ----------
   let deferredInstall = null;
@@ -1721,6 +1950,9 @@
 
   // ---------- Démarrage ----------
   history.replaceState({ screen: 'home', depth: 0 }, '', location.pathname + location.search);
+  renderMe();
+  $('#meChip').onclick = openProfile;
+  $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));
   refreshHome();
   // nouvelle version : un petit mot pour savoir que la mise à jour est arrivée
   if (prefs.version !== VERSION) { if (prefs.version) setTimeout(() => toast('Mise à jour installée · version ' + VERSION, 3500), 600); prefs.version = VERSION; savePrefs(); }

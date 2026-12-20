@@ -12,8 +12,23 @@
     // ancien plateau, gardé pour les parties en cours (plus proposé)
     diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes', hidden: true },
     croix:     { name: 'Croix', size: 15, shape: 'cross', tiles: 70, desc: 'Quatre bras, un centre très disputé' },
-    archipel:  { name: 'Archipel', size: 15, shape: 'islands', tiles: 75, desc: 'Des récifs bloquent certaines cases' }
+    archipel:  { name: 'Archipel', size: 15, shape: 'islands', tiles: 75, desc: 'Des récifs bloquent certaines cases' },
+    golf:      { name: 'Golf', size: 15, shape: 'golf', tiles: 65, desc: 'Quatre grands trous ronds à contourner', holes: [[3, 3], [3, 11], [11, 3], [11, 11]], holeR: 2.3 },
+    spirale:   { name: 'Spirale', size: 15, shape: 'spiral', tiles: 65, desc: 'Un mur s’enroule jusqu’au centre' },
+    sablier:   { name: 'Sablier', size: 15, shape: 'hourglass', tiles: 65, desc: 'Étroit au centre, large aux deux bouts' }
   };
+
+  // Spirale : un mur continu qui s'enroule du bord jusqu'au centre
+  const SPIRAL_15 = (() => {
+    const P = [[13, 1], [1, 1], [1, 13], [12, 13], [12, 4], [4, 4], [4, 10], [9, 10], [9, 7]], W = new Set();
+    for (let k = 0; k < P.length - 1; k++) {
+      const [r0, c0] = P[k], [r1, c1] = P[k + 1];
+      for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) W.add(r * 15 + c);
+    }
+    // quelques passages dans le mur, pour que la partie ne s'enferme pas
+    for (const [r, c] of [[7, 1], [1, 7], [7, 13], [12, 8], [8, 4], [4, 7], [6, 10], [3, 1], [11, 13], [1, 11], [12, 5]]) W.delete(r * 15 + c);
+    return W;
+  })();
 
   // Silhouette du plateau Cœur (17×17) : # = case jouable
   const HEART_17 = [
@@ -62,7 +77,7 @@
 
   const DEFAULT_SETTINGS = {
     board: 'classique', mode: 'classique', range: 'normal', rack: 6,
-    secret: false, timer: 0, exchangeMax: 3, hints: true, goal: 500, neutral: false, hardcore: false, jokers: false, jokerAuto: false
+    secret: false, secretSpin: false, timer: 0, exchangeMax: 3, hints: true, goal: 500, neutral: false, hardcore: false, jokers: false, jokerAuto: false
   };
 
   const BINGO_BONUS = 10;
@@ -108,6 +123,9 @@
         let blocked = false;
         if (def.shape === 'diamond') blocked = dx + dy > c + Math.floor(c / 2) + 1;
         if (def.shape === 'heart') blocked = HEART_17[r][col] !== '#';
+        if (def.shape === 'golf') blocked = def.holes.some(([hr, hc]) => Math.hypot(r - hr, col - hc) <= def.holeR);
+        if (def.shape === 'spiral') blocked = SPIRAL_15.has(r * n + col);
+        if (def.shape === 'hourglass') blocked = dx > dy + 2;
         if (def.shape === 'cross') blocked = dx > Math.floor(c / 2) && dy > Math.floor(c / 2);
         if (def.shape === 'islands') {
           // récifs symétriques
@@ -125,6 +143,13 @@
       for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
       for (const t in P) for (const [r, col] of P[t]) { cells[r * n + col] = t; cells[r * n + (n - 1 - col)] = t; }
     }
+    // Golf : un « drapeau » ×3 au bord de chaque trou, +10 sur les allées
+    if (def.shape === 'golf') {
+      for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
+      const P = { R3: [[3, 6], [6, 3]], R2: [[0, 3], [1, 7], [7, 1], [5, 5]], P10: [[3, 0], [0, 0], [6, 7], [7, 5]] };
+      for (const t in P) for (const [r, col] of P[t]) for (const [a, b] of [[r, col], [r, n - 1 - col], [n - 1 - r, col], [n - 1 - r, n - 1 - col]]) if (cells[a * n + b] !== 'X' && cells[a * n + b] !== 'S') cells[a * n + b] = t;
+    }
+    // Spirale et Sablier : on retire les bonus tombés dans les murs (déjà faits), rien à ajouter
     // Pour la croix : bonus ×3 au bout des bras
     if (def.shape === 'cross') {
       const t = Math.floor(c / 2);
@@ -209,6 +234,7 @@
       if (s.secret) {
         // carte secrète : une dizaine au hasard, valeur différente des cibles publiques
         const k = Math.floor(Math.random() * st.decks.length);
+        pl.secretK = k;
         pl.secret = drawFrom(st.decks[k], st.targets.concat(st.players.map(q => q.secret)));
         st.decks[k].push(pl.secret);
       }
@@ -352,10 +378,25 @@
   }
 
   // ---------- Actions ----------
+  // Chiffre secret tournant : passe à la dizaine suivante (nouvelle valeur)
+  function rotateSecret(st, pl) {
+    if (!st.settings.secret || !pl || pl.secret == null) return;
+    const n = st.decks.length;
+    const k = ((pl.secretK != null ? pl.secretK : st.decks.findIndex(d => d.includes(pl.secret))) + 1 + n) % n;
+    const old = pl.secret;
+    pl.secret = drawFrom(st.decks[k], st.targets.concat(st.players.map(q => q.secret)));
+    st.decks[k].push(pl.secret);
+    pl.secretK = k;
+    pl.secretNew = st.turnNo;
+    return old;
+  }
+
   function nextTurn(st) {
     st.turn = (st.turn + 1) % st.players.length;
     st.turnNo++;
     st.turnStarted = Date.now();
+    // en Tournantes, le chiffre secret change à chaque tour du joueur
+    if (st.settings.secretSpin && st.settings.mode === 'tournantes') rotateSecret(st, st.players[st.turn]);
   }
 
   function play(st0, pIdx, placements) {
@@ -394,11 +435,16 @@
         replaced.push([h, nt]);
       }
     }
+    // hors Tournantes : un chiffre secret réalisé passe à la dizaine suivante
+    if (st.settings.secretSpin && st.settings.mode !== 'tournantes' && ev.runs.some(r => r.secret)) {
+      rotateSecret(st, p);
+      st.log.push({ t: 'info', msg: p.name + ' a trouvé son chiffre secret : il change de dizaine' });
+    }
     refill(st, p);
     st.lastMove = { p: pIdx, kind: 'play', cells: placements.map(x => x.i), score: ev.score, bingo: ev.bingo, sums: ev.runs.map(r => r.sum), turnNo: st.turnNo };
     let msg = p.name + ' marque ' + ev.score + ' pts (' + ev.runs.map(r => r.sum + (r.mult > 1 ? '×' + r.mult : '') + (r.secret ? '★' : '')).join(' + ') + ')';
     if (ev.bingo) msg += ' — SUPER-BONUS !';
-    st.log.push({ t: 'play', p: pIdx, msg });
+    st.log.push({ t: 'play', p: pIdx, msg, n: st.turnNo, pts: ev.score, sums: ev.runs.map(r => r.sum + (r.mult > 1 ? '×' + r.mult : '') + (r.secret ? '★' : '')), k: placements.length });
     if (replaced.length) st.log.push({ t: 'info', msg: 'Nouvelles cibles : ' + replaced.map(r => r[0] + '→' + r[1]).join(', ') });
     // fin de partie
     if (st.settings.mode === 'duel' && p.score >= st.settings.goal) {
@@ -425,7 +471,7 @@
     shuffle(st.bag);
     st.passes++;
     st.lastMove = { p: pIdx, kind: 'exchange', n: out.length, turnNo: st.turnNo };
-    st.log.push({ t: 'exchange', p: pIdx, msg: p.name + ' échange ' + out.length + ' jeton' + (out.length > 1 ? 's' : '') });
+    st.log.push({ t: 'exchange', p: pIdx, n: st.turnNo, k: out.length, msg: p.name + ' échange ' + out.length + ' jeton' + (out.length > 1 ? 's' : '') });
     afterPass(st);
     return { ok: true, state: st };
   }
@@ -435,13 +481,13 @@
     if (st.turn !== pIdx || st.status !== 'playing') return { ok: false, error: 'Ce n’est pas votre tour.' };
     st.passes++;
     st.lastMove = { p: pIdx, kind: 'pass', turnNo: st.turnNo };
-    st.log.push({ t: 'pass', p: pIdx, msg: st.players[pIdx].name + (reason === 'timeout' ? ' : temps écoulé' : ' passe son tour') });
+    st.log.push({ t: 'pass', p: pIdx, n: st.turnNo, why: reason || '', msg: st.players[pIdx].name + (reason === 'timeout' ? ' : temps écoulé' : ' passe son tour') });
     afterPass(st);
     return { ok: true, state: st };
   }
 
   function afterPass(st) {
-    if (st.passes >= st.players.length * 2) finish(st, null, 'Plus personne ne peut jouer.');
+    if (st.passes >= st.players.length * 2) { st.endReason = 'passes'; finish(st, null, 'Plus personne ne peut jouer.'); }
     else nextTurn(st);
   }
 

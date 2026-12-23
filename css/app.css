@@ -40,7 +40,7 @@
 /* ---------- Tables (thèmes) ---------- */
 :root,[data-theme="papier"]{ /* Craie : papier crème, corail et vert */
   --table-pat:none;--pat-size:auto;--vig:transparent;
-  --table-a:#f3ecdd;--table-b:#f3ecdd;--table-tex:none;--table-size:140px 140px;--print:none;
+  --table-a:#f2ead8;--table-b:#f2ead8;--table-tex:none;--table-size:140px 140px;--print:none;
   --on-table:#1b1a18;--on-table-soft:rgba(27,26,24,.66);
   --accent:#c8472a;--accent-hi:#de6a4b;--accent-dk:#9a3118;--accent-ink:#fff;
   --frame:#2f6b62;--frame-dk:#1f4c45;--frame-ink:#fdf6e4;
@@ -1021,8 +1021,8 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 [data-theme="vice"]{--art:url(../art/vice.webp);--art-t:url(../art/vice-titre.webp)}
 [data-theme="mono"] :is(#bg,.fall){display:none}
 /* accueil : le dessin est sur la boîte, la page reste un papier nu */
-body:has(#home.active) #bg{background-size:auto 250%;background-position:50% 0}
-body:has(#home.active):is([data-theme="vice"] *) #bg{background:none}
+body:has(:is(#home,#setup,#lobby,#puzzles).active) #bg{background-size:auto 250%;background-position:50% 0}
+body:has(:is(#home,#setup,#lobby,#puzzles).active):is([data-theme="vice"] *) #bg{background:none}
 @media (min-aspect-ratio:1/1){#bg{background-image:var(--art-t)}}
 /* la phrase du tour est imprimée sur une étiquette de papier, lisible sur le dessin */
 #infoText:not(:empty){padding:4px 13px;border-radius:8px;color:var(--on-table);background:var(--table-b);text-shadow:none!important;text-wrap:balance}

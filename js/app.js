@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.3 · 24 déc. 2026';
+  const VERSION = '2.4 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Montagnes, soleil corail'],
@@ -2149,7 +2149,7 @@
     const d = getDaily(), inf = CC.dailyInfo(dayKey()), n = dailyStreak();
     $('#dailyDay').textContent = String(new Date().getDate());
     $('#dailySub').textContent = d && d.done ? d.score + ' pts' + (n > 1 ? ' · ' + n + ' jours' : ' · fait ✓')
-      : d ? 'Coup ' + (d.st.turnNo + 1) + ' sur ' + CC.DAILY_TURNS : CC.BOARDS[inf.board].name + ' · ' + CC.DAILY_TURNS + ' coups';
+      : d ? 'Coup ' + (d.st.turnNo + 1) + ' sur ' + CC.DAILY_TURNS : 'En ' + CC.DAILY_TURNS + ' coups';
     $('#btnDaily').classList.toggle('done', !!(d && d.done));
   }
   function openDaily() {

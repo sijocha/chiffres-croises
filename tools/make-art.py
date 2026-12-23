@@ -170,7 +170,7 @@ T = dict(
     plan=(plan, '#1d4069', 4, dict(b=('#f2a65e', .2, (1, .7), 1), a=('#6ea6cd', .17, (-.8, .5), 1), k=('#0a1a30', .07, (0, 0), 1))),
     vice=(vice, [(0, '#3b1a6b'), (900, '#a9308a'), (1032, '#ff7a63'), (1034.5, '#3b1a6b'), (3000, '#3b1a6b')], 6, dict(b=('#ffc061', .16, (1, .6), 1), a=('#e0528f', .17, (-.8, .5), 1), k=('#260f45', .06, (0, 0), 1))))
 if __name__ == '__main__':
-    for n in sys.argv[1:] or T:
+    for n in sys.argv[1:] or [k for k in T if not os.path.exists(os.path.join(OUT, '..', 'tools', 'art-src', k + '.jpg'))]:
         f, paper, seed, inks = T[n]
         for kind, W, H, hz, v in (('', 390, 844, 640, 1), ('-titre', 390, 330, 122, .72)):
             p = Print(W, H, seed, inks); p.v = v; p.hz = hz; p.sun = dict(papier=(352, 196), encre=(38, 196), beton=(350, 198), chantier=(40, 200), plan=(350, 198)).get(n) if not kind else None; f(p, W, H, hz); im = p.done(paper, n + kind)

@@ -1011,29 +1011,9 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 .sheet-head{border-bottom:1px solid var(--line)}
 [data-theme="vice"] .sheet-head{border-bottom:1px solid;border-image:linear-gradient(90deg,#ff3d8b,#ffb84d) 1}
 
-/* ---------- Fond : illustrations imprimées (tools/make-art.py) ---------- */
-#bg{position:fixed;inset:0;pointer-events:none;background:var(--art,none) 50% 100%/cover no-repeat}
-[data-theme="papier"]{--art:url(../art/papier.webp);--art-t:url(../art/papier-titre.webp)}
-[data-theme="encre"]{--art:url(../art/encre.webp);--art-t:url(../art/encre-titre.webp)}
-[data-theme="beton"]{--art:url(../art/beton.webp);--art-t:url(../art/beton-titre.webp)}
-[data-theme="chantier"]{--art:url(../art/chantier.webp);--art-t:url(../art/chantier-titre.webp)}
-[data-theme="plan"]{--art:url(../art/plan.webp);--art-t:url(../art/plan-titre.webp)}
-[data-theme="vice"]{--art:url(../art/vice.webp);--art-t:url(../art/vice-titre.webp)}
+/* ---------- Fond : uni, avec le grain du papier ---------- */
+#bg{position:fixed;inset:0;pointer-events:none;background:var(--grain)}
 [data-theme="mono"] :is(#bg,.fall){display:none}
-/* accueil et réglages : papier nu, la composition est sur la boîte et en partie */
-body:has(:is(#home,#setup,#lobby).active) #bg{background:var(--grain)}
-@media (min-aspect-ratio:1/1){#bg{background-image:var(--art-t)}}
-/* la phrase du tour est imprimée sur une étiquette de papier, lisible sur le dessin */
-#infoText:not(:empty){padding:4px 13px;border-radius:8px;color:var(--on-table);background:var(--table-b);text-shadow:none!important;text-wrap:balance}
-#infoText:has(.ok,.bad){padding:0;background:none}
-
-/* boîte du jeu : l'illustration au-dessus du titre */
-.hero{padding:clamp(104px,30vw,124px) 14px 0;background:var(--table-b);box-shadow:inset 0 0 0 1.5px var(--on-table),var(--lift-hi);border-radius:14px;color:var(--on-table)}
-.hero::before{inset:1.5px;border-radius:12.5px;background:var(--art-t,none) 50% 0/100% auto no-repeat}
-[data-theme="mono"] .hero{padding-top:20px;background:#111}
-.lt{height:clamp(54px,16vw,68px)}
-.hero p{margin:12px -14px 0;padding:10px 0 9px;background:var(--frame);color:var(--frame-ink)}
-.ruler{margin:0 -14px;border-radius:0 0 12px 12px;background:var(--frame-dk)}
 .menu .btn.big:nth-of-type(n){rotate:none}
 
 /* ce qui défile s'efface en douceur sous le bord du haut */
@@ -1075,4 +1055,3 @@ html[data-rack=neon],[data-rack-prev=neon]{--rk:#17101f;--rk-img:none;--rkf:#171
 .rkcard.seen{box-shadow:inset 0 0 0 2px var(--ink-soft),var(--lift)}
 .thcard .sw{position:relative;background-size:cover!important;background-position:50% 0!important}
 .thcard .sw .half{position:absolute;inset:0;background:50% 40%/cover;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}.thcard .sw i{position:relative}
-.thcard .sw{height:92px;align-items:end;padding:8px 10px}.thcard .sw i{height:30px;font-size:15px}

@@ -17,16 +17,16 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.5 · 24 déc. 2026';
+  const VERSION = '2.6 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Crème, corail et vert'],
+    papier: ['Craie', 'Papier crème, corail'],
     encre: ['Nuit', 'Vert profond, orange'],
     beton: ['Brume', 'Gris clair, vert canard'],
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
     mono: ['Graphite', 'Noir uni, économe'],
-    vice: ['Crépuscule', 'Violet, rose et orange']
+    vice: ['Crépuscule', 'Violet et rose vif']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
@@ -2546,8 +2546,8 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const mini = (t) => t === 'mono' ? '#000' : 'url(art/' + t + '-mini.webp)', bg = mini(k === 'auto' ? 'papier' : k);
-      const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background-image:' + mini('encre') }) : null,
+      const COL = { papier: '#f2ead8', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#3b1a6b', mono: '#000' }, bg = COL[k === 'auto' ? 'papier' : k];
+      const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
         h('i', { style: 'background:' + v('--rack-a') }),

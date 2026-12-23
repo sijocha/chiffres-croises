@@ -1,6 +1,6 @@
 /* Somme Toute — calculs des bots et des indices en arrière-plan,
    pour que l'écran reste fluide pendant la réflexion. */
-importScripts('engine.js');
+importScripts('engine.js?v=dev');
 self.onmessage = (e) => {
   const { id, type, st, pIdx, opts } = e.data;
   try {

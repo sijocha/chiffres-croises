@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.6 · 23 déc. 2026';
+  const VERSION = '1.6.1 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Clair et net'],
@@ -614,7 +614,7 @@
     return new Promise((resolve) => {
       try {
         if (!aiWorker) {
-          aiWorker = new Worker('js/worker.js');
+          aiWorker = new Worker('js/worker.js?v=dev');
           aiWorker.onmessage = (e) => { const f = aiWait.get(e.data.id); if (!f) return; aiWait.delete(e.data.id); f(e.data.error ? null : e.data.res); };
           aiWorker.onerror = () => { for (const f of aiWait.values()) f(null); aiWait.clear(); aiWorker = false; };
         }

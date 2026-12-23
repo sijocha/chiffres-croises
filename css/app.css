@@ -1015,7 +1015,9 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 #bg{position:fixed;inset:0;pointer-events:none;background:var(--grain)}
 /* matières photographiées (tools/import-matiere.py) */
 [data-theme="encre"]{--mat:url(../art/encre.webp)}
-[data-theme="encre"] #bg{background:var(--mat) 50% 0/cover}
+[data-theme="papier"]{--mat:url(../art/papier.webp)}
+:is([data-theme="encre"],[data-theme="papier"]) #bg{background:var(--mat) 50% 0/cover}
+[data-theme="papier"] .sheet{background:linear-gradient(rgba(255,254,250,.5),rgba(255,254,250,.5)),var(--mat) 50% 0/max(100%,475px) auto,#f9f5ec}
 [data-theme="encre"] .sheet{background:linear-gradient(rgba(5,40,26,.42),rgba(5,40,26,.42)),var(--mat) 50% 0/max(100%,475px) auto,#123f2e}
 [data-theme="mono"] :is(#bg,.fall){display:none}
 .menu .btn.big:nth-of-type(n){rotate:none}

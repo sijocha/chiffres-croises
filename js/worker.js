@@ -6,6 +6,7 @@ self.onmessage = (e) => {
   try {
     let res;
     if (type === 'bot') res = self.CC.botMove(st, pIdx);
+    else if (type === 'daily') res = self.CC.dailyReference(st);
     else res = self.CC.findMoves(st, pIdx, opts || {}).slice(0, 5).map(m => ({ placements: m.placements, score: m.score }));
     self.postMessage({ id, res });
   } catch (err) {

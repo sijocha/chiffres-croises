@@ -105,9 +105,18 @@
   const PLAYER_COLORS = ['#ff4d00', '#12a150', '#2f6fd6', '#c79a00', '#7b4dd6', '#e0457b', '#0f9bab', '#4a4a4a'];
   const SYMBOLS = ['rond', 'triangle', 'carre', 'losange', 'etoile', 'croix', 'hexagone', 'coeur'];
 
+  // ---------- Hasard : normal, ou rejouable à l'identique (défi du jour) ----------
+  let RND = Math.random;
+  function seedRnd(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function withSeed(str, fn) { const old = RND; RND = seedRnd(str); try { return fn(); } finally { RND = old; } }
+
   // ---------- Utilitaires ----------
   function shuffle(a, rnd) {
-    rnd = rnd || Math.random;
+    rnd = rnd || RND;
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
       const t = a[i]; a[i] = a[j]; a[j] = t;
@@ -118,7 +127,7 @@
   function uid(n) {
     const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let s = '';
-    for (let i = 0; i < (n || 6); i++) s += c[Math.floor(Math.random() * c.length)];
+    for (let i = 0; i < (n || 6); i++) s += c[Math.floor(RND() * c.length)];
     return s;
   }
 
@@ -252,7 +261,7 @@
       };
       if (s.secret) {
         // carte secrète : une dizaine au hasard, valeur différente des cibles publiques
-        const k = Math.floor(Math.random() * st.decks.length);
+        const k = Math.floor(RND() * st.decks.length);
         pl.secretK = k;
         pl.secret = drawFrom(st.decks[k], st.targets.concat(st.players.map(q => q.secret)));
         st.decks[k].push(pl.secret);
@@ -260,7 +269,7 @@
       st.players.push(pl);
     });
     st.players.forEach(p => refill(st, p));
-    st.turn = Math.floor(Math.random() * st.players.length);
+    st.turn = Math.floor(RND() * st.players.length);
     st.log.push({ t: 'start', msg: 'Partie lancée — cibles ' + st.targets.join(', ') });
     return st;
   }
@@ -411,6 +420,12 @@
   }
 
   function nextTurn(st) {
+    // défi du jour : nombre de coups limité, sans pénalité pour les jetons restants
+    if (st.settings.maxTurns && st.turnNo + 1 >= st.settings.maxTurns) {
+      st.turnNo++; st.status = 'over'; st.winners = [0]; st.endReason = 'turns';
+      st.log.push({ t: 'end', msg: 'Défi terminé : ' + st.players[0].score + ' pts' });
+      return;
+    }
     st.turn = (st.turn + 1) % st.players.length;
     st.turnNo++;
     st.turnStarted = Date.now();
@@ -487,7 +502,8 @@
     p.rack = p.rack.filter(r => !ids.includes(r.id));
     refill(st, p);
     st.bag.push(...out);
-    shuffle(st.bag);
+    // défi : le même échange au même coup donne la même pioche à tout le monde
+    if (st.settings.seed) withSeed(st.settings.seed + ':' + st.turnNo, () => shuffle(st.bag)); else shuffle(st.bag);
     st.passes++;
     st.lastMove = { p: pIdx, kind: 'exchange', n: out.length, turnNo: st.turnNo };
     st.log.push({ t: 'exchange', p: pIdx, n: st.turnNo, k: out.length, msg: p.name + ' échange ' + out.length + ' jeton' + (out.length > 1 ? 's' : '') });
@@ -506,7 +522,7 @@
   }
 
   function afterPass(st) {
-    if (st.passes >= st.players.length * 2) { st.endReason = 'passes'; finish(st, null, 'Plus personne ne peut jouer.'); }
+    if (!st.settings.maxTurns && st.passes >= st.players.length * 2) { st.endReason = 'passes'; finish(st, null, 'Plus personne ne peut jouer.'); }
     else nextTurn(st);
   }
 
@@ -678,8 +694,8 @@
     }
     let m;
     if (level === 'expert') m = moves[0];
-    else if (level === 'facile') m = moves[Math.floor(moves.length * (0.4 + Math.random() * 0.6))] || moves[moves.length - 1];
-    else m = moves[Math.floor(Math.min(moves.length - 1, moves.length * Math.random() * 0.35))];
+    else if (level === 'facile') m = moves[Math.floor(moves.length * (0.4 + RND() * 0.6))] || moves[moves.length - 1];
+    else m = moves[Math.floor(Math.min(moves.length - 1, moves.length * RND() * 0.35))];
     return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id, v: x.v })) };
   }
 
@@ -702,7 +718,37 @@
     return best;
   }
 
-  const api = { BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
+  // ---------- Défi du jour : même plateau, mêmes cibles, même pioche pour tous ----------
+  const DAILY_TURNS = 5;
+  const DAILY_BOARDS = ['classique', 'coeur', 'croix', 'archipel', 'golf', 'spirale', 'sablier'];
+  // le plateau tourne selon le jour, la difficulté est plus douce un jour sur trois
+  function dailyInfo(key) {
+    const d = Math.round(Date.parse(key + 'T00:00:00Z') / 864e5);
+    return { no: d - Math.round(Date.parse('2026-12-22T00:00:00Z') / 864e5), board: DAILY_BOARDS[d % DAILY_BOARDS.length], range: d % 3 === 0 ? 'facile' : 'normal' };
+  }
+  function newDaily(key, player) {
+    const inf = dailyInfo(key);
+    const set = { board: inf.board, range: inf.range, hints: false, maxTurns: DAILY_TURNS };
+    // tirage de départ sans aucun coup possible : on prend le suivant (le même pour tous)
+    for (let k = 0; k < 30; k++) {
+      const seed = 'somme-toute:' + key + ':' + k;
+      const st = withSeed(seed, () => newGame(Object.assign({ seed }, set), [player || { name: 'Vous' }]));
+      if (findMoves(st, 0, { max: 1, ms: 5000 }).length || k === 29) return st;
+    }
+  }
+  // score de référence : le bot Fort joue le même tirage
+  function dailyReference(key) {
+    let st = newDaily(key, { name: 'Bot', bot: 'expert' });
+    while (st.status === 'playing') {
+      const m = findMoves(st, 0, { ms: 15000 })[0];
+      const r = m ? play(st, 0, m.placements.map(x => ({ i: x.i, id: x.id, v: x.v })))
+        : exchange(st, 0, st.players[0].rack.slice().sort((a, b) => b.v - a.v).slice(0, st.settings.exchangeMax).map(t => t.id));
+      st = r.ok ? r.state : pass(st, 0).state;
+    }
+    return st.players[0].score;
+  }
+
+  const api = { DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
     buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;

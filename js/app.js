@@ -12,20 +12,21 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
-  if (!['auto','papier','encre','beton','chantier','plan','mono'].includes(prefs.theme)) prefs.theme = 'auto';
+  if (!['auto','papier','encre','beton','chantier','plan','mono','vice'].includes(prefs.theme)) prefs.theme = 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.7 · 23 déc. 2026';
+  const VERSION = '1.8 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Blanc cassé, accents noirs'],
+    papier: ['Craie', 'Bandes années 70, noir'],
     encre: ['Nuit', 'Sombre et feutré'],
     beton: ['Brume', 'Gris clair tissé, accent vert'],
     chantier: ['Soleil', 'Jaune et arcs des années 70'],
     plan: ['Abysse', 'Bleu profond, accent ambre'],
-    mono: ['Graphite', 'Noir, blanc et orange vif']
+    mono: ['Graphite', 'Noir, blanc et orange vif'],
+    vice: ['Crépuscule', 'Rose, orange et palmiers']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
@@ -339,6 +340,7 @@
   function viewerIdx() {
     const st = G.st; if (!st || !st.players) return null;
     if (G.kind === 'online') { const i = st.players.findIndex(p => p.id === PID); return i < 0 ? null : i; }
+    if (G.kind === 'daily') return 0;
     if (G.kind === 'solo') return st.players.findIndex(p => !p.bot);
     // local : celui dont c'est le tour (s'il est humain), sinon le dernier humain affiché
     if (!st.players[st.turn].bot) return st.turn;
@@ -352,6 +354,7 @@
     const b = $('#btnResume');
     if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
     else b.hidden = true;
+    renderDaily();
     renderMyGames();
     const sb = $('#btnSound');
     sb.classList.toggle('muted', !prefs.sound);
@@ -576,6 +579,7 @@
     nextStep(true);
   }
   function saveLocal() {
+    if (G.kind === 'daily') saveDaily();
     if (G.kind === 'solo' || G.kind === 'local') store.set('cc_save', { kind: G.kind, st: G.st, hintsUsed: G.hintsUsed });
   }
   function humanCount() { return G.st.players.filter(p => !p.bot).length; }
@@ -608,6 +612,7 @@
   let aiWorker = null, aiSeq = 0;
   const aiWait = new Map();
   function aiDirect(type, st, pIdx, opts) {
+    if (type === 'daily') return CC.dailyReference(st);
     return type === 'bot' ? CC.botMove(st, pIdx) : CC.findMoves(st, pIdx, opts || {}).slice(0, 5).map(m => ({ placements: m.placements, score: m.score }));
   }
   function ai(type, st, pIdx, opts) {
@@ -1092,6 +1097,12 @@
       if (st.turn === i && p.bot && st.status === 'playing') chip.append(h('span', { class: 'thinking' }, '…'));
       sc.append(chip);
     });
+    // défi du jour : les 5 coups et leurs points
+    if (G.kind === 'daily') {
+      const pts = dailyTurns(st), box = h('div', { class: 'dturns', 'aria-label': 'Coup ' + Math.min(st.turnNo + 1, CC.DAILY_TURNS) + ' sur ' + CC.DAILY_TURNS });
+      for (let k = 0; k < CC.DAILY_TURNS; k++) box.append(h('i', { class: k < pts.length ? 'done' : k === pts.length ? 'now' : '' }, k < pts.length ? String(pts[k]) : ''));
+      sc.append(box);
+    }
     requestAnimationFrame(marqueeNames);
     $('#bagCount b').textContent = st.bag.length;
     // cibles
@@ -1440,7 +1451,7 @@
   };
   $('#btnPass').onclick = () => {
     if (!myTurn()) return;
-    modal('Passer votre tour ?', h('p', null, 'Si tous les joueurs passent deux fois de suite, la partie s’arrête.'), [
+    modal('Passer votre tour ?', h('p', null, G.kind === 'daily' ? 'Passer compte comme l’un de vos ' + CC.DAILY_TURNS + ' coups.' : 'Si tous les joueurs passent deux fois de suite, la partie s’arrête.'), [
       { label: 'Annuler' }, { label: 'Passer', cls: 'primary', fn: () => { G.pending = []; commit(CC.pass(G.st, G.st.turn).state); } }]);
   };
   $('#btnExchange').onclick = () => {
@@ -1498,7 +1509,7 @@
     }
     G.st = newState;
     saveLocal();
-    if (newState.status === 'over') store.del('cc_save');
+    if (newState.status === 'over' && G.kind !== 'daily') store.del('cc_save');
     animateLast();
     nextStep();
   }
@@ -1575,7 +1586,7 @@
         : h('button', { class: 'btn', onclick: () => { closeModal(); goFullscreen(); } }, 'Passer en plein écran'),
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil')].filter(Boolean));
-    if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
+    if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local' && G.kind !== 'daily') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
       closeModal();
       modal('Abandonner ?', h('p', null, 'La partie se terminera et vous serez classé dernier.'), [{ label: 'Non' }, { label: 'Abandonner', cls: 'primary', fn: () => commit(CC.resign(G.st, viewerIdx()).state) }]);
     } }, 'Abandonner'));
@@ -1587,6 +1598,7 @@
     const dl = h('dl', { class: 'gs' });
     const row = (k, v, off) => dl.append(h('div', { class: off ? 'off' : '' }, h('dt', null, k), h('dd', null, v)));
     const opt = (k, on, v) => row(k, on ? (v || 'Oui') : 'Non', !on);
+    if (s.maxTurns) row('Défi du jour', 'n° ' + CC.dailyInfo(dayKey()).no + ' · ' + s.maxTurns + ' coups');
     row('Cibles', R.name + ' · ' + R.bands.map(b => b[0] + '–' + b[1]).join(', '));
     row('Jetons', R.tiles + ' · ' + s.rack + ' en main');
     if (s.mode === 'duel') row('Score à atteindre', s.goal + ' pts');
@@ -1800,6 +1812,21 @@
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   }
   addEventListener('click', restoreFullscreen);
+  // Android laisse parfois une bande vide en haut à l'ouverture, jusqu'à ce qu'on tire la barre de notifications.
+  // Changer un instant le réglage « viewport-fit » lui fait recalculer la fenêtre sans rien toucher.
+  let gapT;
+  function fixTopGap(tries) {
+    clearTimeout(gapT);
+    gapT = setTimeout(() => {
+      if (document.hidden || document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches || screen.height - innerHeight < 20) return;
+      const mv = $('meta[name=viewport]'), c = mv.content;
+      if (!c.includes('viewport-fit=cover')) return;
+      mv.content = c.replace('viewport-fit=cover', 'viewport-fit=auto');
+      setTimeout(() => { mv.content = c; if (tries > 1) fixTopGap(tries - 1); }, 150);
+    }, 500);
+  }
+  fixTopGap(3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fixTopGap(3); });
   // en plein écran, Android utilise le geste « retour » pour en sortir : on fait aussi le retour demandé
   document.addEventListener('fullscreenchange', () => {
     if (document.fullscreenElement) return;
@@ -1841,7 +1868,9 @@
 
   function showEnd(force) {
     if (G.ended && !force) return;
+    if (!G.ended) recordGame();
     G.ended = true;
+    if (G.kind === 'daily') { showDailyResult(); return; }
     if (G.ghost) { G.ghost = null; renderBoard(); }
     const stE = G.st;
     if (stE.endReason === 'passes' && !G.missed) { computeMissed().then(() => { if (G.st === stE && Object.keys(G.missed || {}).length) showEnd(true); }); }
@@ -1863,6 +1892,137 @@
     else if (st.endReason === 'passes') miss.append(h('p', { class: 'muted' }, 'Recherche des coups manqués…'));
     modal(title, h('div', null, ol, st.endReason === 'passes' ? h('span', { class: 'lbl' }, 'Le coup qui vous a échappé') : null, st.endReason === 'passes' ? miss : null), btns);
   }
+  // ---------- Défi du jour ----------
+  // un seul essai par jour ; le tirage dépend de la date du téléphone
+  function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dayShift(key, n) { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d); }
+  const dayName = (key) => new Date(key + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const dailyTurns = (st) => st.log.filter(e => e.p === 0 && (e.t === 'play' || e.t === 'pass' || e.t === 'exchange')).map(e => e.pts || 0);
+  function getDaily() { const d = store.get('cc_daily', null); return d && d.key === dayKey() ? d : null; }
+  function dailyHist() { return store.get('cc_dailyHist', {}); }
+  function dailyStreak() {
+    const H = dailyHist(); let k = dayKey(), n = 0;
+    if (!H[k]) k = dayShift(k, -1);
+    while (H[k]) { n++; k = dayShift(k, -1); }
+    return n;
+  }
+  function saveDaily() {
+    const old = store.get('cc_daily', null) || {}, over = G.st.status === 'over';
+    const d = { key: G.dailyKey, st: G.st, ref: old.key === G.dailyKey ? old.ref : null };
+    if (over) { d.done = true; d.score = G.st.players[0].score; d.pts = dailyTurns(G.st); const H = dailyHist(); if (!H[d.key]) { H[d.key] = { s: d.score }; store.set('cc_dailyHist', H); } }
+    store.set('cc_daily', d);
+  }
+  // score du bot Fort sur le même tirage, calculé en arrière-plan puis gardé
+  let refBusy = null;
+  function dailyRef(key) {
+    const d = store.get('cc_daily', null);
+    if (d && d.key === key && d.ref != null) return Promise.resolve(d.ref);
+    if (refBusy && refBusy.key === key) return refBusy.p;
+    const p = ai('daily', key).then(ref => {
+      refBusy = null;
+      const c = store.get('cc_daily', null); if (c && c.key === key) { c.ref = ref; store.set('cc_daily', c); }
+      const H = dailyHist(); if (H[key]) { H[key].r = ref; store.set('cc_dailyHist', H); }
+      return ref;
+    });
+    refBusy = { key, p };
+    return p;
+  }
+  function renderDaily() {
+    const d = getDaily(), inf = CC.dailyInfo(dayKey()), n = dailyStreak();
+    $('#dailyDay').textContent = String(new Date().getDate());
+    $('#dailySub').textContent = d && d.done ? d.score + ' pts · ' + (n > 1 ? n + ' jours de suite' : 'à demain !')
+      : d ? 'En cours · coup ' + (d.st.turnNo + 1) + ' sur ' + CC.DAILY_TURNS : 'Plateau ' + CC.BOARDS[inf.board].name + ' · ' + CC.DAILY_TURNS + ' coups';
+    $('#btnDaily').classList.toggle('done', !!(d && d.done));
+  }
+  function openDaily() {
+    const d = getDaily(), key = dayKey();
+    if (d && d.done) { showDailyResult(); return; }
+    const start = () => {
+      const me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol };
+      const st = d ? d.st : CC.newDaily(key, me);
+      Net.stop();
+      Object.assign(G, { kind: 'daily', dailyKey: key, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: st.lastMove && st.lastMove.turnNo, ended: false, busy: false, missed: null, ghost: null, ghostBack: false, lastHuman: undefined });
+      enterGame(); saveLocal(); nextStep(!!d); dailyRef(key);
+    };
+    if (d) { start(); return; }
+    const inf = CC.dailyInfo(key);
+    modal('Défi du jour', h('div', { class: 'daily-intro' }, h('b', null, 'n° ' + inf.no + ' · ' + dayName(key)),
+      h('p', null, 'Marquez le plus de points en ' + CC.DAILY_TURNS + ' coups. Tout le monde a le même plateau, les mêmes cibles et la même pioche.'),
+      h('p', { class: 'muted' }, 'Un seul essai par jour, sans indice. Échanger des jetons ou passer compte comme un coup.')), [{ label: 'Plus tard' }, { label: 'Jouer', cls: 'primary', fn: start }]);
+  }
+  function medal(score, ref) { return ref ? (score >= ref ? ['🏆', 'Vous avez égalé ou battu le bot Fort !'] : score >= ref * .75 ? ['🥇', 'Médaille d’or'] : score >= ref * .5 ? ['🥈', 'Médaille d’argent'] : ['🥉', 'Médaille de bronze']) : null; }
+  function showDailyResult() {
+    const d = getDaily() || store.get('cc_daily', null); if (!d || !d.done) return;
+    const inf = CC.dailyInfo(d.key), m = medal(d.score, d.ref), n = dailyStreak();
+    const body = h('div', { class: 'daily-end' },
+      h('div', { class: 'de-score' }, m ? h('span', { class: 'de-medal' }, m[0]) : null, h('b', null, String(d.score)), h('span', null, 'pts')),
+      h('p', null, m ? m[1] : 'Calcul du score du bot Fort…'),
+      h('div', { class: 'dturns big' }, ...d.pts.map(p => h('i', { class: 'done' }, String(p)))),
+      h('dl', { class: 'gs' }, h('div', null, h('dt', null, 'Bot Fort, même tirage'), h('dd', null, d.ref != null ? d.ref + ' pts' : '…')),
+        h('div', null, h('dt', null, 'Jours de suite'), h('dd', null, String(n))),
+        h('div', null, h('dt', null, 'Prochain défi'), h('dd', null, 'à minuit'))));
+    modal('Défi n° ' + inf.no, body, [{ label: 'Accueil', fn: () => { if (curScreen !== 'home') leaveGame(); } }, { label: 'Partager', cls: 'primary', keep: true, fn: () => shareDaily(d) }]);
+    if (d.ref == null) dailyRef(d.key).then(() => { if (dlg.open && dlg.querySelector('.daily-end')) showDailyResult(); });
+  }
+  async function shareDaily(d) {
+    const m = medal(d.score, d.ref), url = location.origin + location.pathname + '?defi';
+    const text = 'Somme Toute · Défi n° ' + CC.dailyInfo(d.key).no + ' (' + dayName(d.key) + ')\n' + (m ? m[0] + ' ' : '') + d.score + ' pts en ' + d.pts.length + ' coups : ' + d.pts.join(' · ') + '\nÀ toi de faire mieux !';
+    if (navigator.share) { try { await navigator.share({ title: 'Somme Toute', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    copy(text + '\n' + url);
+  }
+
+  // ---------- Statistiques (gardées sur ce téléphone) ----------
+  // une ligne par partie terminée contre des bots ou en ligne
+  function recordGame() {
+    const st = G.st, vi = viewerIdx();
+    if (vi === null || vi < 0 || (G.kind !== 'solo' && G.kind !== 'online')) return;
+    const me = st.players[vi], plays = st.log.filter(e => e.p === vi && e.t === 'play');
+    const sig = (G.code || 'solo') + ':' + st.targets.join('-') + ':' + st.turnNo + ':' + st.players.map(p => p.score).join('-');
+    const L = store.get('cc_stats', []);
+    if (L.some(g => g.id === sig)) return;
+    const best = plays.reduce((m, e) => (e.pts || 0) > (m.pts || 0) ? e : m, {});
+    const bots = st.players.filter(p => p.bot).map(p => p.bot);
+    const lv = bots.includes('expert') ? 'expert' : bots.includes('moyen') ? 'moyen' : bots.length ? 'facile' : null;
+    L.push({ id: sig, d: Date.now(), k: G.kind, lv, b: st.settings.board, w: !me.resigned && st.winners.includes(vi) ? 1 : 0,
+      s: me.resigned ? plays.reduce((a, e) => a + (e.pts || 0), 0) : me.score, n: plays.length, bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
+    store.set('cc_stats', L.slice(-1000));
+  }
+  function showStats(filter) {
+    filter = filter || 'tout';
+    const all = store.get('cc_stats', []), L = all.filter(g => filter === 'tout' || g.k === filter);
+    const chips = h('div', { class: 'chips row3 st-f' }, ...[['tout', 'Tout'], ['solo', 'Bots'], ['online', 'En ligne']].map(([k, t]) => h('button', { class: 'chip' + (k === filter ? ' on' : ''), 'aria-pressed': k === filter ? 'true' : 'false', onclick: () => showStats(k) }, t)));
+    const box = h('div', { class: 'stats' }, chips);
+    if (!L.length) box.append(h('p', { class: 'st-empty' }, all.length ? 'Pas encore de partie terminée ici.' : 'Vos parties contre les bots et en ligne seront comptées à partir de maintenant.'));
+    else {
+      const wins = L.filter(g => g.w).length, sum = L.reduce((a, g) => a + g.s, 0), top = L.reduce((m, g) => g.s > m.s ? g : m), bp = L.reduce((m, g) => g.bp > m.bp ? g : m);
+      let cur = 0, mx = 0, run = 0; L.forEach(g => { run = g.w ? run + 1 : 0; mx = Math.max(mx, run); }); cur = run;
+      const tile = (v, t, sub) => h('div', { class: 'st-t' }, h('b', null, String(v)), h('span', null, t), sub ? h('small', null, sub) : null);
+      box.append(h('div', { class: 'st-g' },
+        tile(L.length, L.length > 1 ? 'parties' : 'partie', wins + ' gagnée' + (wins > 1 ? 's' : '')),
+        tile(Math.round(wins / L.length * 100) + ' %', 'de victoires'),
+        tile(cur, cur > 1 ? 'victoires de suite' : 'victoire de suite', 'record : ' + mx),
+        tile(top.s, 'meilleur score', CC.BOARDS[top.b] ? CC.BOARDS[top.b].name : ''),
+        tile(Math.round(sum / L.length), 'score moyen'),
+        tile('+' + bp.bp, 'meilleur coup', bp.bs.join(' + '))));
+      const last = L.slice(-10), hi = Math.max(1, ...last.map(g => g.s));
+      box.append(h('span', { class: 'lbl' }, last.length > 1 ? 'Vos ' + last.length + ' dernières parties' : 'Votre dernière partie'),
+        h('div', { class: 'st-bars' }, ...last.map(g => h('div', { class: g.w ? 'w' : '', 'aria-label': g.s + ' pts, ' + (g.w ? 'gagnée' : 'perdue') }, h('b', null, String(g.s)), h('i', { style: 'height:' + Math.max(4, Math.round(Math.max(0, g.s) / hi * 84)) + 'px' }), h('small', null, g.w ? '✓' : '·')))),
+        h('p', { class: 'muted st-leg' }, '✓ et couleur pleine : partie gagnée'));
+      const lv = [['facile', 'Bot Facile'], ['moyen', 'Bot Moyen'], ['expert', 'Bot Fort'], [null, 'En ligne']].map(([k, t]) => [t, L.filter(g => k ? g.k === 'solo' && g.lv === k : g.k === 'online')]).filter(r => r[1].length);
+      const sb = L.reduce((a, g) => a + g.sb, 0);
+      box.append(h('dl', { class: 'gs' }, ...lv.map(([t, a]) => { const w = a.filter(g => g.w).length; return h('div', null, h('dt', null, t), h('dd', null, w + ' gagnée' + (w > 1 ? 's' : '') + ' sur ' + a.length)); }),
+        h('div', null, h('dt', null, 'Super-bonus (6 jetons d’un coup)'), h('dd', null, String(sb)))));
+    }
+    const D = Object.values(dailyHist());
+    if (D.length && filter === 'tout') {
+      box.append(h('span', { class: 'lbl' }, 'Défi du jour'), h('dl', { class: 'gs' },
+        h('div', null, h('dt', null, 'Défis joués'), h('dd', null, String(D.length))), h('div', null, h('dt', null, 'Jours de suite'), h('dd', null, String(dailyStreak()))),
+        h('div', null, h('dt', null, 'Meilleur score'), h('dd', null, Math.max(...D.map(x => x.s)) + ' pts')), h('div', null, h('dt', null, 'Bot Fort égalé ou battu'), h('dd', null, D.filter(x => x.r && x.s >= x.r).length + ' fois'))));
+    }
+    if (all.length) box.append(h('button', { class: 'link st-del', onclick: () => modal('Tout effacer ?', h('p', null, 'Vos statistiques de parties seront effacées de ce téléphone. Les résultats du défi du jour sont gardés.'), [{ label: 'Annuler', keep: true, fn: () => showStats(filter) }, { label: 'Effacer', cls: 'primary', keep: true, fn: () => { store.del('cc_stats'); showStats(); } }]) }, 'Effacer mes statistiques'));
+    modal('Statistiques', box);
+  }
+
   function rematch() {
     const st = G.st;
     const players = st.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }));
@@ -2029,12 +2189,16 @@
   history.replaceState({ screen: 'home', depth: 0 }, '', location.pathname + location.search);
   renderMe();
   $('#meChip').onclick = openProfile;
+  $('#btnStats').onclick = () => showStats();
+  $('#btnDaily').onclick = openDaily;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
   $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));
   refreshHome();
   // nouvelle version : un petit mot pour savoir que la mise à jour est arrivée
   if (prefs.version !== VERSION) { if (prefs.version) setTimeout(() => toast('Mise à jour installée · version ' + VERSION, 3500), 600); prefs.version = VERSION; savePrefs(); }
   const qp = new URLSearchParams(location.search);
   const jc = qp.get('join');
+  if (qp.has('defi') && !jc) setTimeout(openDaily, 300);
   if (jc) {
     if (myGames().includes(jc.toUpperCase())) joinFlow(jc, true);
     else if (prefs.name) joinFlow(jc);
@@ -2042,12 +2206,6 @@
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(() => { if (prefs.notif) ensurePush(true); }).catch(() => {});
-    // ancienne adresse (/chiffres-croises/) : on retire son service worker et son abonnement aux notifications
-    navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(async (r) => {
-      if (!/\/chiffres-croises\//.test(r.scope)) return;
-      try { const sub = await r.pushManager.getSubscription(); if (sub) { try { await Net.unsubscribePush(sub.endpoint); } catch (e) {} await sub.unsubscribe(); } } catch (e) {}
-      r.unregister();
-    })).catch(() => {});
     // notification touchée alors que le jeu est ouvert : on va directement à la partie
     navigator.serviceWorker.addEventListener('message', (e) => {
       const d = e.data || {};

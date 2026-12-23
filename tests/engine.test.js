@@ -70,3 +70,23 @@ console.log('OK — dizaines et super-bonus');
   assert.ok(best && best.values[0] >= 1 && best.values[0] <= 20, 'valeur automatique trouvée');
   console.log('OK — jokers (' + jokersPlayed + ' posés par les bots)');
 }
+
+// défi du jour : même tirage pour tous, 5 coups, fin sans pénalité
+{
+  const strip = (s) => JSON.stringify([s.targets, s.bag, s.players[0].rack, s.cells]);
+  const seen = new Set();
+  for (let k = 0; k < 60; k++) {
+    const key = new Date(Date.UTC(2026, 11, 23 + k)).toISOString().slice(0, 10);
+    const a = CC.newDaily(key, { name: 'A' }), b = CC.newDaily(key, { name: 'B' });
+    assert.strictEqual(strip(a), strip(b), 'même tirage'); seen.add(strip(a));
+    assert.ok(CC.findMoves(a, 0, { max: 1 }).length, 'premier coup possible');
+    const ids = a.players[0].rack.slice(0, 3).map(t => t.id);
+    assert.strictEqual(strip(CC.exchange(a, 0, ids).state), strip(CC.exchange(b, 0, ids).state), 'même échange');
+  }
+  assert.strictEqual(seen.size, 60, 'tirages différents chaque jour');
+  let s = CC.newDaily('2026-12-23', { name: 'A' });
+  for (let k = 0; k < 5; k++) { assert.strictEqual(s.status, 'playing'); s = CC.pass(s, 0).state; }
+  assert.strictEqual(s.status, 'over'); assert.strictEqual(s.players[0].score, 0);
+  assert.ok(Math.random() !== Math.random());
+  console.log('OK — défi du jour');
+}

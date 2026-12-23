@@ -17,15 +17,15 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.1 · 23 déc. 2026';
+  const VERSION = '2.2 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Bandes années 70, noir'],
+    papier: ['Craie', 'Bandes 70 en mouvement'],
     encre: ['Nuit', 'Sombre et feutré'],
-    beton: ['Brume', 'Gris clair tissé, accent vert'],
-    chantier: ['Soleil', 'Jaune et arcs des années 70'],
+    beton: ['Brume', 'Gris clair, accent vert'],
+    chantier: ['Soleil', 'Jaune sérigraphié'],
     plan: ['Abysse', 'Bleu profond, accent ambre'],
-    mono: ['Graphite', 'Noir, blanc et orange vif'],
+    mono: ['Graphite', 'Noir uni, économe'],
     vice: ['Crépuscule', 'Rose, orange et palmiers']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -36,7 +36,61 @@
     $$('meta[name=theme-color]').forEach(m => { m.content = c; });
     document.documentElement.style.backgroundColor = c;
     themeFavicon();
+    paintBg();
   }
+  /* Fonds sérigraphiés : de grandes masses d'encre rendues point par point, avec un grain aléatoire.
+     Chaque encre : [couleur, densité de base, amplitude, angle, phase]. */
+  const INKS = {
+    papier: [['#fffdf6', .2, .16, 20, 1], ['#b9a98a', .02, .05, 100, 3]],
+    encre: [['#2f7a5a', .02, .5, 62, .4], ['#0c2f22', .03, .62, 118, 3.4], ['#f0b84a', .004, .012, 10, 2]],
+    beton: [['#dfe8e4', .04, .6, 58, .2], ['#7f9995', .02, .42, 122, 3.2], ['#2f8f80', .004, .02, 20, 1]],
+    chantier: [['#ffd970', .03, .6, 66, .6], ['#d98a1c', .02, .46, 115, 3.5], ['#b5401b', .003, .025, 30, 5]],
+    plan: [['#2c6296', .02, .52, 60, .3], ['#0a1d38', .04, .66, 114, 3.3], ['#f4a261', .002, .012, 10, 2]],
+    vice: [['#ff9cc4', .015, .05, 70, .5], ['#1c0b3a', .02, .06, 110, 3.3]]
+  };
+  const RNDS = (() => { const a = new Float32Array(65536); let s = 26; for (let i = 0; i < a.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; a[i] = s / 4294967296; } return a; })();
+  function paintInk(cv, key, w, h, flat) {
+    cv.width = w; cv.height = h;
+    const inks = INKS[key]; if (!inks) return;
+    const x = cv.getContext('2d'), im = x.createImageData(w, h), px = new Uint32Array(im.data.buffer);
+    const R = (i) => RNDS[i & 65535], st = 6, gw = Math.ceil(w / st) + 2, unit = Math.max(w, h * .5);
+    // taches d'encre : bruit lisse à deux échelles
+    const blot = (gx, gy, n, k) => { const a = gx / n, b = gy / n, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = (p, r) => R(p * 131 + r * 7919 + k * 977), su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+      return (q(i, j) * (1 - su) + q(i + 1, j) * su) * (1 - sv) + (q(i, j + 1) * (1 - su) + q(i + 1, j + 1) * su) * sv; };
+    inks.forEach((ink, k) => {
+      const n = parseInt(ink[0].slice(1), 16), c = (255 << 24 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0;
+      const ca = Math.cos(ink[3] * Math.PI / 180), sa = Math.sin(ink[3] * Math.PI / 180);
+      const dens = (gy) => { const row = new Float32Array(gw); for (let g = 0; g < gw; g++) {
+        if (flat) { row[g] = ink[1] + ink[2] * .3; continue; }
+        const X = g * st / unit, Y = gy * st / unit, t = X * ca + Y * sa, s = X * sa - Y * ca;
+        const f = .5 + .5 * Math.sin(t * 4.2 + ink[4] + 1.1 * Math.sin(s * 2.6 + ink[4] * 2));
+        row[g] = (ink[1] + ink[2] * f * f) * (.72 + .36 * blot(g, gy, 9, k) + .24 * blot(g, gy, 2.2, k + 5)); } return row; };
+      let r0 = dens(0), r1 = dens(1), gy = 0;
+      for (let y = 0; y < h; y++) {
+        const j = Math.floor(y / st); if (j !== gy) { gy = j; r0 = r1; r1 = dens(j + 1); }
+        const v = y / st - j; let o = Math.floor(R(y * 97 + k * 4099 + 11) * 65536) + Math.floor(R(y * 31 + k * 53) * 7919);
+        for (let i = 0, p = y * w; i < w; i++, p++) {
+          const g = (i / st) | 0, u = i / st - g, d = (r0[g] * (1 - u) + r0[g + 1] * u) * (1 - v) + (r1[g] * (1 - u) + r1[g + 1] * u) * v;
+          if (RNDS[(o + i) & 65535] < d) px[p] = c;
+        }
+      }
+    });
+    x.putImageData(im, 0, 0);
+  }
+  const bgDone = { k: '', w: 0, h: 0 };
+  function paintBg() {
+    const cv = $('#bgInk'), k = document.documentElement.dataset.theme; if (!cv) return;
+    const w = innerWidth, h = Math.max(innerHeight, screen.width === w ? screen.height : 0);
+    if (bgDone.k === k && bgDone.w === w && bgDone.h >= h) return;
+    const newK = bgDone.k !== k; Object.assign(bgDone, { k, w, h });
+    const s = Math.max(1, (window.devicePixelRatio || 1) / 2);
+    paintInk(cv, k, Math.ceil(w * s), Math.ceil(h * s)); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    if (newK) {
+      if (INKS[k]) { const t = document.createElement('canvas'); paintInk(t, k, 256, 256, true); document.documentElement.style.setProperty('--ink-tile', 'url(' + t.toDataURL() + ')'); }
+      else document.documentElement.style.removeProperty('--ink-tile');
+    }
+  }
+  addEventListener('resize', () => requestAnimationFrame(paintBg));
   // icône d'onglet aux couleurs du thème choisi : couvercle de la boîte + pions
   // icône d'onglet : le jeton « 26 » sur la couleur du thème
   let iconSrc = null;
@@ -2542,10 +2596,15 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      let bg = 'linear-gradient(170deg,' + v('--table-a') + ',' + v('--table-b') + ')';
-      if (k === 'auto') { root.dataset.theme = 'papier'; const a = v('--table-a'); root.dataset.theme = 'encre'; const b2 = v('--table-b'); root.dataset.theme = resolveTheme(k); bg = 'linear-gradient(115deg,' + a + ' 0 50%,' + b2 + ' 50% 100%)'; }
-      if (k !== 'auto') bg = v('--table-pat') + ',' + bg;
-      const sw = h('div', { class: 'sw', style: 'background:' + bg + ';background-size:' + (k === 'auto' ? 'auto' : v('--pat-size') + ',auto') },
+      // vignette : le vrai fond du thème, grain compris
+      const inkUrl = (t) => { const c = document.createElement('canvas'); paintInk(c, t, 260, 110); return 'url(' + c.toDataURL() + ') 0 0/260px 110px'; };
+      const band = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 80'%3E%3Cg fill='none' stroke-width='13'%3E%3Cpath d='M104 -9V20A40 40 0 0 0 144 60H190' stroke='%23f2cd80'/%3E%3Cpath d='M89 -9V20A55 55 0 0 0 144 75H190' stroke='%23ec9d7c'/%3E%3Cpath d='M74 -9V20A70 70 0 0 0 144 90H190' stroke='%239fc2b4'/%3E%3C/g%3E%3C/svg%3E\") 0 0/cover";
+      let bg = v('--table-b');
+      if (k === 'auto') { root.dataset.theme = 'papier'; const a = v('--table-b'); root.dataset.theme = 'encre'; const b2 = v('--table-b'); root.dataset.theme = resolveTheme(k); bg = 'linear-gradient(115deg,' + a + ' 0 50%,' + b2 + ' 50.2% 100%)'; }
+      else if (k === 'papier') bg = inkUrl(k) + ',' + band + ',' + bg;
+      else if (k === 'vice') bg = inkUrl(k) + ',' + v('--table-pat') + ' 50% 78%/cover,' + bg;
+      else if (INKS[k]) bg = inkUrl(k) + ',' + bg;
+      const sw = h('div', { class: 'sw', style: 'background:' + bg },
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
         h('i', { style: 'background:' + v('--rack-a') }),
@@ -2560,17 +2619,32 @@
     root.dataset.theme = prev;
     // style du chevalet, indépendant des couleurs
     const rk = h('div', { class: 'rack-styles' });
+    // le chevalet choisi en grand, y compris ceux qui restent à gagner
+    const lockIco = () => { const e = h('span', { class: 'rk-lock' }); e.innerHTML = LOCK; return e; };
+    const LOCK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const dRack = h('div', { class: 'rack' }, ...[8, 18].map(n => h('span', { class: 'tile' }, String(n)))), dCap = h('p');
+    const demo = h('div', { class: 'rk-demo' }, dRack, dCap);
+    const saved = root.dataset.rack; delete root.dataset.rack;
+    const own = ['--rack-a', '--rack-b', '--rack-ink', '--woodgrain'].map(n => [n, getComputedStyle(root).getPropertyValue(n)]);
+    if (saved) root.dataset.rack = saved;
+    const asTheme = (el, on) => own.forEach(([n, v]) => on ? el.style.setProperty(n, v) : el.style.removeProperty(n));
+    const showDemo = (k, lock) => { demo.dataset.rackPrev = k; asTheme(demo, k === 'theme');
+      dCap.replaceChildren(h('b', null, RACKS[k]), lock ? ' · à gagner avec le succès «\u00a0' + lock.n + '\u00a0» : ' + lock.d : ''); return true; };
+    showDemo(prefs.rack || 'theme');
     // certains styles se gagnent avec les succès
     const styleCard = (box, kind, k, name, on, attrs, sw, pick) => {
       const lock = rewardLock(kind, k);
       if (lock && !achSeen(lock)) return;
       box.append(h('button', Object.assign({ class: 'rkcard' + (on ? ' on' : '') + (lock ? ' locked' : ''), onclick: (e) => {
-        if (lock) { toast('À gagner avec le succès « ' + lock.n + ' » : ' + lock.d, 4200); return; }
+        const rackDemo = kind === 'rack' && showDemo(k, lock);
+        box.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('seen', !!lock && b === e.currentTarget));
+        if (lock) { if (!rackDemo) toast('À gagner avec le succès « ' + lock.n + ' » : ' + lock.d, 4200); return; }
         pick(); savePrefs(); applyRack(); box.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('on', b === e.currentTarget));
-      } }, attrs), sw, h('b', null, name), lock ? h('small', null, 'À gagner') : null));
+      } }, attrs), sw, h('b', null, name), lock ? h('small', null, 'À gagner') : null, lock ? lockIco() : null));
     };
     const three = () => h('span', { class: 'rk-sw' }, h('i'), h('i'), h('i'));
     for (const k in RACKS) styleCard(rk, 'rack', k, RACKS[k], (prefs.rack || 'theme') === k, { 'data-rack-prev': k }, three(), () => { prefs.rack = k; });
+    asTheme(rk.querySelector('[data-rack-prev=theme]'), true);
     const tk = h('div', { class: 'rack-styles' });
     for (const k in TILES) styleCard(tk, 'tiles', k, TILES[k], (prefs.tiles || 'ivoire') === k, {}, h('span', { class: 'tl-sw', 'data-tiles': k }, h('span', { class: 'tile' }, '7'), h('span', { class: 'tile' }, '12')), () => { prefs.tiles = k; });
     // sons : un toucher choisit et fait écouter
@@ -2579,7 +2653,7 @@
       prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
     } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
     const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
-    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
+    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }
   function previewSound() {
     clack(1, 1, true);

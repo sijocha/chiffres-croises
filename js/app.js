@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.0 · 23 déc. 2026';
+  const VERSION = '2.1 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Bandes années 70, noir'],
@@ -721,9 +721,12 @@
   function tvHelp() {
     const addr = (location.host + location.pathname).replace(/\/$/, '');
     modal('Sur la télé', h('div', { class: 'tv-help' },
-      h('p', null, 'La télé ou l’ordinateur montre le plateau et les scores en grand. Chacun garde ses jetons cachés sur son téléphone et joue depuis celui-ci.'),
-      h('ol', null, h('li', null, 'Sur la télé, ouvrez le navigateur à l’adresse ', h('b', null, addr)), h('li', null, 'Choisissez « Écran de télé » en bas de l’accueil.'), h('li', null, 'Tapez le code ', h('b', { class: 'tv-code' }, G.code || ''))),
-      h('p', { class: 'muted' }, 'Avec un ordinateur, vous pouvez aussi lui envoyer le lien direct.')), [{ label: 'Fermer' }, { label: 'Copier le lien', cls: 'primary', keep: true, fn: () => copy(location.origin + location.pathname + '?tv=' + (G.code || '')) }]);
+      h('p', null, 'La télé montre le plateau et les scores. Chacun garde ses jetons sur son téléphone et joue dessus.'),
+      h('ol', null, h('li', null, 'Sur la télé ou l’ordinateur, ouvrez le navigateur à l’adresse ', h('b', null, addr)),
+        h('li', null, 'Choisissez « Écran de télé », en bas de l’accueil.'),
+        h('li', null, 'Tapez le code ', h('b', { class: 'tv-code' }, G.code || '')),
+        h('li', null, G.st && G.st.status === 'lobby' ? 'Les autres flashent le QR code sur la télé, puis l’hôte lance la partie.' : 'Continuez à jouer sur les téléphones.')),
+      h('p', { class: 'muted' }, 'Le lien direct ouvre l’écran de télé sans taper le code.')), [{ label: 'Fermer' }, { label: 'Copier le lien', cls: 'primary', keep: true, fn: () => copy(location.origin + location.pathname + '?tv=' + (G.code || '')) }]);
   }
   function openTv(code) {
     Net.stop(); clearTimeout(G.botTimer);
@@ -748,6 +751,7 @@
     const keys = h('div', { class: 'tv-keys' });
     for (const k of TV_KEYS) keys.append(h('button', { type: 'button', onclick: () => tvType(k) }, k));
     keys.append(h('button', { type: 'button', class: 'wide', onclick: () => tvType('<') }, 'Effacer'));
+    o.classList.add('ask');
     o.replaceChildren(h('h2', null, 'Code de la partie'), h('p', null, 'Il s’affiche sur le téléphone de celui qui a créé la partie.'), h('div', { class: 'tv-slots', id: 'tvSlots' }), h('p', { class: 'tv-msg', role: 'status' }, msg || ''), keys);
     tvSlots(); keys.firstChild.focus();
     document.removeEventListener('keydown', tvKey); document.addEventListener('keydown', tvKey);
@@ -784,6 +788,7 @@
     const prev = G.st; G.st = state;
     if (prev && prev.status === 'over' && state.status === 'playing') G.lastSeenMove = null;
     const o = $('#tvPanel'), lobby = state.status === 'lobby';
+    o.classList.remove('ask');
     $('#tvTable').hidden = lobby;
     if (lobby) {
       o.hidden = false;
@@ -2611,6 +2616,8 @@
   $('#btnStats').onclick = () => showStats();
   $('#btnDaily').onclick = openDaily;
   $('#btnTv').onclick = () => openTv();
+  $('#tvQuit').onclick = $('#tvBack').onclick = goHome;
+  addEventListener('resize', () => { if (G.tv && G.st && G.st.status !== 'lobby' && G.st.players) { sizeBoard(); renderBoard(); } });
   $('#btnLobbyTv').onclick = tvHelp;
   $('#btnPuzzles').onclick = showPuzzles;
   setTimeout(() => checkAch(), 1500);

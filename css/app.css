@@ -877,8 +877,8 @@ html[data-rack=neon] .rack::after{background:#0d0719;box-shadow:inset 0 0 0 2px 
 .rkcard.locked{opacity:1}.rkcard.locked :is(.rk-sw,.tl-sw){filter:grayscale(.75) brightness(.92);opacity:.6}.rkcard.locked b{color:var(--ink-soft)}
 .rkcard small{font:700 11px var(--ui);color:var(--ink-soft);margin-top:-3px}
 .tl-sw{display:flex;gap:5px;justify-content:center;padding:4px 0 6px}.tl-sw .tile{width:36px;height:38px;font-size:18px}
-html[data-tiles=bakelite] :is(.board,.rack,.logo) .tile,.tl-sw[data-tiles=bakelite] .tile{--ivory-hi:#ffd98a;--ivory:#e8a53c;--ivory-lo:#b86d17;--ivory-ink:#3a1a04}
-html[data-tiles=bois] :is(.board,.rack) .tile,.tl-sw[data-tiles=bois] .tile{--ivory-hi:#9a6a42;--ivory:#6e4425;--ivory-lo:#472813;--ivory-ink:#fbe9c9}
+html[data-tiles=bakelite] :is(.board,.rack,.logo,.ex-rack,.jgrid) .tile,html[data-tiles=bakelite] .ghost-tile,.tl-sw[data-tiles=bakelite] .tile{--ivory-hi:#ffd98a;--ivory:#e8a53c;--ivory-lo:#b86d17;--ivory-ink:#3a1a04}
+html[data-tiles=bois] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=bois] .ghost-tile,.tl-sw[data-tiles=bois] .tile{--ivory-hi:#9a6a42;--ivory:#6e4425;--ivory-lo:#472813;--ivory-ink:#fbe9c9}
 /* ---------- Énigmes et succès ---------- */
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duo .btn.big{padding:0 8px 0 9px;gap:10px;font-size:15.5px;rotate:none!important}.duo .btn.big::after{content:none}.duo .btn.big .ico{min-width:42px;padding:0}
@@ -946,8 +946,8 @@ html[data-tiles=bois] :is(.board,.rack) .tile,.tl-sw[data-tiles=bois] .tile{--iv
 .board[data-shape=tree] .cell{--cell:#cfe6cf}.board[data-shape=tree] .cell:nth-child(n+256){--cell:#dcc09a}
 .board[data-shape=pumpkin]{background:radial-gradient(circle at 82% 12%,#ffe9a8 0 22px,transparent 23px),linear-gradient(170deg,#2b1846,#120a20)}
 .board[data-shape=pumpkin] .cell{--cell:#ffd3a1}.board[data-shape=pumpkin] .cell:nth-child(-n+34){--cell:#a9cf8f}
-html[data-tiles=or] :is(.board,.rack) .tile,.tl-sw[data-tiles=or] .tile,html[data-ev=noel] :is(.board,.rack) .tile{--ivory-hi:#fff6c4;--ivory:#f0c948;--ivory-lo:#c08f1c;--ivory-ink:#3d2602}
-html[data-tiles=potiron] :is(.board,.rack) .tile,.tl-sw[data-tiles=potiron] .tile,html[data-ev=halloween] :is(.board,.rack) .tile{--ivory-hi:#ffb35c;--ivory:#ee7a1c;--ivory-lo:#b44c08;--ivory-ink:#241002}
+html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile,html[data-ev=noel] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-ev=noel] .ghost-tile{--ivory-hi:#fff6c4;--ivory:#f0c948;--ivory-lo:#c08f1c;--ivory-ink:#3d2602}
+html[data-tiles=potiron] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=potiron] .ghost-tile,.tl-sw[data-tiles=potiron] .tile,html[data-ev=halloween] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-ev=halloween] .ghost-tile{--ivory-hi:#ffb35c;--ivory:#ee7a1c;--ivory-lo:#b44c08;--ivory-ink:#241002}
 /* ---------- Écran de télé ---------- */
 .share-row{flex-wrap:wrap}
 .tv-help ol{margin:14px 0;padding-left:22px;display:grid;gap:9px;font-weight:700}.tv-help p{margin:0}.tv-help b{word-break:break-word}.tv-code{font:600 21px var(--num);letter-spacing:.1em}
@@ -982,3 +982,64 @@ html.tv .big-score{font-size:11vh}html.tv .react-float{font-size:8vh}
 .tv-panel{z-index:20;background:color-mix(in srgb,var(--table-b) 90%,transparent)}
 .rank li.win .muted{color:inherit;opacity:.8}
 .fall{z-index:0}.home-wrap{position:relative;z-index:1}
+
+/* ---------- Or : lingot frappé, bord biseauté, chiffre gravé, reflet qui passe ---------- */
+html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile,html:is([data-tiles=or],[data-ev=noel]) .ghost-tile,.tl-sw[data-tiles=or] .tile{isolation:isolate;color:#5b3204;text-shadow:0 1px 0 #fff4b8,0 -1px 0 rgba(74,38,0,.75);
+  background:linear-gradient(158deg,#fffbe0 0%,#f7d968 11%,#d69d20 27%,#8a5608 46%,#c58a17 60%,#fbe58a 78%,#b77b12 90%,#6f4305 100%)}
+html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile:not(.sel,.last,.pending,.xsel,.on),html:is([data-tiles=or],[data-ev=noel]) .ghost-tile:not(.sel,.last,.pending,.xsel,.on),.tl-sw[data-tiles=or] .tile:not(.sel,.last,.pending,.xsel,.on){box-shadow:inset 0 1px 0 #fffef0,inset 0 0 0 1px rgba(110,64,4,.6),inset 0 -2px 1px rgba(80,42,0,.55),0 1px 0 #6b4105,0 3px 5px rgba(0,0,0,.45)}
+html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile::before,html:is([data-tiles=or],[data-ev=noel]) .ghost-tile::before,.tl-sw[data-tiles=or] .tile::before{inset:11% 11% 14%;height:auto;z-index:-1;border-radius:22%;
+  background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.95) 47%,rgba(255,255,255,.35) 52%,transparent 61%) 130% 0/260% 100% no-repeat,
+    repeating-linear-gradient(94deg,rgba(255,255,255,.1) 0 1px,rgba(110,64,0,.07) 1px 2.5px),
+    linear-gradient(152deg,#c98f1b 0%,#eec04a 24%,#fff0a6 45%,#f0c348 58%,#cf961f 80%,#f3cf62 100%);
+  box-shadow:0 0 0 1px rgba(104,58,0,.42),0 1px 0 1px rgba(255,247,196,.85),inset 0 1px 2px rgba(110,62,0,.55)}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile::before,.tl-sw[data-tiles=or] .tile::before{animation:goldSweep 6.5s ease-in-out infinite}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(2)::before{animation-delay:0.14s}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(3)::before{animation-delay:0.28s}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(4)::before{animation-delay:0.42s}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(5)::before{animation-delay:0.56s}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(6)::before{animation-delay:0.70s}
+html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(7)::before{animation-delay:0.84s}
+@keyframes goldSweep{0%,62%{background-position:130% 0,0 0,0 0}88%,100%{background-position:-60% 0,0 0,0 0}}
+html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack) .tile.joker{color:#8e1f10}
+
+/* ---------- Fenêtres aux couleurs du thème ---------- */
+[data-theme="vice"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#2b1e4e;--paper:#241944;--paper-lo:#1c1337;--paper-edge:rgba(255,143,198,.24);--ink:#f6efff;--ink-soft:#b3a4da;--line:rgba(255,143,198,.26);--ok-c:#6fe3c6;--bad-c:#ff7a8a;--head:#fff1b0}
+[data-theme="vice"] .sheet{background:radial-gradient(90% 190px at 88% 0,rgba(255,98,120,.42),transparent 72%),radial-gradient(70% 160px at 8% 0,rgba(164,60,200,.4),transparent 72%),var(--grain),linear-gradient(180deg,#1c1236,#0e0a1e)}
+[data-theme="encre"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#23604a;--paper:#1c523e;--paper-lo:#154332;--paper-edge:rgba(244,223,184,.24);--ink:#f7f0dd;--ink-soft:#b9cdb9;--line:rgba(244,223,184,.26);--ok-c:#86dc9c;--bad-c:#ff9a80;--head:#f6cf82}
+[data-theme="encre"] .sheet{background:var(--grain),var(--table-pat) 0 0/var(--pat-size),linear-gradient(180deg,#174a37,#0b2a1e)}
+[data-theme="plan"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#21497a;--paper:#1b3f6c;--paper-lo:#14325a;--paper-edge:rgba(159,208,255,.26);--ink:#eff5fc;--ink-soft:#aec4de;--line:rgba(159,208,255,.26);--ok-c:#7fdcae;--bad-c:#ff9a88;--head:#ffc894}
+[data-theme="plan"] .sheet{background:var(--grain),var(--table-pat) 0 0/var(--pat-size),linear-gradient(180deg,#153660,#0a1b35)}
+[data-theme="mono"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#343434;--paper:#2b2b2b;--paper-lo:#212121;--paper-edge:rgba(255,255,255,.18);--ink:#f6f6f6;--ink-soft:#b0b0b0;--line:rgba(255,255,255,.2);--ok-c:#7fd99a;--bad-c:#ff8a70;--head:#ffffff}
+[data-theme="mono"] .sheet{background:var(--grain),var(--table-pat) 0 0/var(--pat-size),linear-gradient(180deg,#222222,#101010)}
+[data-theme="beton"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#f6faf8;--paper:#e9f0ee;--paper-lo:#d8e3df;--paper-edge:rgba(31,60,58,.22);--ink:#1f2a2a;--ink-soft:#4d5e5c;--line:rgba(31,60,58,.24);--ok-c:#1f7a45;--bad-c:#b3301f;--head:#1b5a52}
+[data-theme="beton"] .sheet{background:var(--grain),var(--table-pat) 0 0/var(--pat-size),linear-gradient(180deg,#dbe5e2,#bccac6)}
+[data-theme="chantier"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#fff6dc;--paper:#ffebb8;--paper-lo:#fbd98c;--paper-edge:rgba(107,58,23,.26);--ink:#2a1708;--ink-soft:#6d4719;--line:rgba(107,58,23,.3);--ok-c:#2c7a35;--bad-c:#b02a12;--head:#7c2a10}
+[data-theme="chantier"] .sheet{background:var(--grain),var(--table-pat) 0 0/var(--pat-size),linear-gradient(180deg,#ffe08a,#f2bf47)}
+.sheet :is(h2,h3,.gs-top b,.pz-ch b,.daily-intro b),.handoff .card h2,.ach-pop b{color:var(--head,inherit)}
+.sheet-head{position:relative}
+/* filet de couleur sous le titre, comme les bandes du couvercle */
+:root:not([data-theme=papier]) .sheet-head{border-bottom:0}
+:root:not([data-theme=papier]) .sheet-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--s3),var(--s2),var(--s1),var(--s4))}
+[data-theme="vice"] .sheet .bot-lv{color:#8df0d6;background:none;box-shadow:inset 0 0 0 1.5px #6fe3c6}
+[data-theme="vice"] .sheet .bot-lv.l-moyen{color:#ffd08a;box-shadow:inset 0 0 0 1.5px #ffb84d}[data-theme="vice"] .sheet .bot-lv.l-expert{color:#ff9cc4;box-shadow:inset 0 0 0 1.5px #ff5f9f}
+[data-theme="vice"] .sheet :is(.ach-bar i,.st-bars .w i){background:linear-gradient(90deg,#ff3d8b,#ff9cb8)}
+:is([data-theme=vice],[data-theme=encre],[data-theme=plan],[data-theme=mono]) .rules details[open] summary{color:var(--accent-hi)}
+:is([data-theme=vice],[data-theme=encre],[data-theme=plan],[data-theme=mono]) .sheet .ok{color:var(--ok-c)}
+.sheet-body{scrollbar-color:color-mix(in srgb,var(--ink) 35%,transparent) transparent;scrollbar-width:thin}
+
+/* ---------- Écran de télé : seulement à l'horizontale ---------- */
+#btnTv{display:none}
+@media (orientation:landscape) and (min-width:800px) and (min-height:460px){#btnTv{display:inline-flex}}
+.tv-turn{display:none}
+@media (orientation:portrait){.tv-turn{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(20px + var(--safe-t)) 28px calc(20px + var(--safe-b));text-align:center;color:var(--on-table);background:color-mix(in srgb,var(--table-b) 94%,transparent)}}
+.tv-turn svg{width:92px;height:92px}.tv-turn h2{margin:0;font:900 30px/1.1 var(--title);text-wrap:balance}.tv-turn p{margin:0;max-width:330px;font:600 16px/1.45 var(--ui);text-wrap:pretty}.tv-turn .btn{min-width:220px;height:50px}
+.tv-slots{max-width:100%}.tv-slots span{width:min(clamp(44px,10vh,120px),15vw)}
+.tv-quit{position:absolute;left:2vw;top:2.4vh;z-index:21}
+@media (orientation:landscape) and (max-height:470px){
+  .tv-panel.ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto auto auto;align-content:center;column-gap:4vw;row-gap:10px;padding:14px calc(4vw + env(safe-area-inset-right)) 14px calc(4vw + env(safe-area-inset-left))}
+  .tv-panel.ask>*{grid-column:1}.tv-panel.ask .tv-keys{grid-column:2;grid-row:1/5;width:100%;gap:6px;align-self:center}.tv-panel.ask .tv-slots span{width:min(46px,8vw)}
+}
+/* sur le plateau, l'or est plus simple : le chiffre doit se lire d'un coup d'œil */
+html:is([data-tiles=or],[data-ev=noel]) .board .tile{color:#3f2000;text-shadow:0 1px 0 rgba(255,248,205,.9)}
+html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;border-radius:18%;background:linear-gradient(150deg,#f0c550 0%,#fff3b4 42%,#ffe388 58%,#edbf45 100%);box-shadow:inset 0 0 0 .5px rgba(120,70,0,.35)}
+@media (orientation:portrait){.tv-turn{background:linear-gradient(170deg,var(--table-a),var(--table-b))}}

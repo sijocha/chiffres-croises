@@ -26,13 +26,8 @@
   <section id="home" class="screen active">
     <div class="home-wrap">
       <div class="hero">
-        <i class="cn c1"></i><i class="cn c2"></i><i class="cn c3"></i><i class="cn c4"></i>
-                <div class="logo-grid" aria-hidden="true">
-          <span class="lt">12</span><span class="lt">3</span><span class="lt o">29</span>
-          <span class="lt e"></span><span class="lt e"></span><span class="lt">8</span>
-          <span class="lt e"></span><span class="lt e"></span><span class="lt">7</span>
-        </div>
-        <h1>Somme<br><span>Toute</span></h1>
+        <!-- chaque ligne du logo fait 26, comme le jeton de l'icône -->
+        <h1 class="logo" aria-label="Somme Toute"><span class="lrow" aria-hidden="true"><i class="lt" style="--i:0">S<b>5</b></i><i class="lt hot" style="--i:1">O<b>4</b></i><i class="lt" style="--i:2">M<b>6</b></i><i class="lt" style="--i:3">M<b>6</b></i><i class="lt hot" style="--i:4">E<b>5</b></i></span><span class="lrow" aria-hidden="true"><i class="lt" style="--i:5">T<b>7</b></i><i class="lt hot" style="--i:6">O<b>4</b></i><i class="lt" style="--i:7">U<b>3</b></i><i class="lt" style="--i:8">T<b>7</b></i><i class="lt hot" style="--i:9">E<b>5</b></i></span></h1>
         <p>Posez vos jetons, croisez les lignes, touchez la cible.</p>
         <div class="ruler"><span><b>3</b> cibles</span><span><b>1–20</b> jetons</span><span><b>1–4</b> joueurs</span><span><b>9</b> plateaux</span></div>
       </div>
@@ -102,7 +97,7 @@
           <label class="opt"><span><b>Jokers ★</b><small>Deux jetons étoile qui remplacent n’importe quel chiffre de 1 à 20</small></span><input type="checkbox" id="optJokers"></label>
           <label class="opt sub" id="optJokerAutoRow" hidden><span><b>Valeur automatique du joker</b><small>Le jeu choisit la valeur qui rapporte le plus. Sinon, vous la choisissez à la pose.</small></span><input type="checkbox" id="optJokerAuto"></label>
           <label class="opt"><span><b>Hardcore</b><small>Aucune aide : ni somme, ni score, ni raison du refus, ni indice</small></span><input type="checkbox" id="optHardcore"></label>
-          <div class="opt"><span><b>Chrono par tour</b><small>Temps écoulé = tour passé</small></span><select id="optTimer"><option value="0">Sans</option><option value="45">45 s</option><option value="90">1 min 30</option><option value="180">3 min</option></select></div>
+          <div class="opt"><span><b>Chrono par tour</b><small>Temps écoulé = tour passé</small></span><span id="optTimer"></span></div>
         </div>
       </div>
     </div>

@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.5.1 · 21 déc. 2026';
+  const VERSION = '1.6 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Clair et net'],
@@ -140,8 +140,32 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(); });
 
   // Symboles des joueurs (SVG, rendu identique partout)
-  const ICO = {"close": "<path d=\"m6.5 6.5 11 11m0-11-11 11\"/>", "back": "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
+  const ICO = {"down": "<path d=\"m6 9.5 6 6 6-6\"/>", "check": "<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>", "close": "<path d=\"m6.5 6.5 11 11m0-11-11 11\"/>", "back": "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
   function ico(n, sz = 18) { const t = document.createElement('template'); t.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" aria-hidden="true">' + ICO[n] + '</svg>'; return t.content.firstChild; }
+  // liste déroulante aux couleurs du jeu : options = [valeur, libellé, précision]
+  function picker(label, value, options, onpick) {
+    const txt = h('span', null, (options.find(o => o[0] === value) || options[0])[1]);
+    const btn = h('button', { type: 'button', class: 'sel', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': label + ' : ' + txt.textContent }, txt, ico('down'));
+    btn.onclick = () => {
+      const pop = h('div', { class: 'sel-pop', popover: 'auto', role: 'listbox', 'aria-label': label });
+      options.forEach(([v, t, d]) => pop.append(h('button', { type: 'button', role: 'option', 'aria-selected': v === value ? 'true' : 'false', onclick: () => {
+        value = v; txt.textContent = t; btn.setAttribute('aria-label', label + ' : ' + t); pop.hidePopover(); onpick(v);
+      } }, h('span', null, t, d ? h('small', null, d) : null), v === value ? ico('check') : null)));
+      document.body.append(pop);
+      pop.addEventListener('toggle', (e) => { if (e.newState === 'closed') { btn.setAttribute('aria-expanded', 'false'); pop.remove(); } });
+      pop.showPopover();
+      btn.setAttribute('aria-expanded', 'true');
+      // sous le bouton, ou au-dessus s'il manque de place
+      const r = btn.getBoundingClientRect(), w = Math.max(r.width, pop.offsetWidth), ph = pop.offsetHeight;
+      const up = r.bottom + 6 + ph > innerHeight - 10 && r.top - 6 - ph > 10;
+      pop.classList.toggle('up', up);
+      pop.style.width = w + 'px';
+      pop.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
+      pop.style.top = (up ? r.top - 6 - ph : Math.min(r.bottom + 6, innerHeight - ph - 10)) + 'px';
+      const on = pop.querySelector('[aria-selected=true]'); if (on) on.focus({ preventScroll: true });
+    };
+    return btn;
+  }
   const SYM_PATHS = {
     rond: '<circle cx="12" cy="12" r="9"/>',
     triangle: '<path d="M12 3 22 20H2z"/>',
@@ -439,8 +463,7 @@
       })));
       if (p.bot) {
         row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
-        const sel = h('select', { 'aria-label': 'Niveau du bot', onchange: (e) => { p.bot = e.target.value; } },
-          ...[['facile', 'Facile'], ['moyen', 'Moyen'], ['expert', 'Fort']].map(([l, t]) => h('option', { value: l, selected: p.bot === l }, t)));
+        const sel = picker('Niveau du bot', p.bot, [['facile', 'Facile', 'Laisse passer des coups'], ['moyen', 'Moyen', 'Un adversaire régulier'], ['expert', 'Fort', 'Cherche le meilleur coup']], (v) => { p.bot = v; });
         row.append(sel);
       } else {
         row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
@@ -484,7 +507,7 @@
     $('#optSecretSpinTxt').textContent = s.mode === 'tournantes' ? 'En Tournantes, il change de dizaine à chaque tour' : 'Une fois réalisé, il passe à la dizaine suivante';
     $('#optHints').checked = !!s.hints;
     $('#optExchange').checked = s.exchangeMax > 3;
-    $('#optTimer').value = String(s.timer || 0);
+    $('#optTimer').replaceChildren(picker('Chrono par tour', s.timer || 0, [[0, 'Sans'], [45, '45 s'], [90, '1 min 30'], [180, '3 min']], (v) => { S.settings.timer = v; }));
     $('#optNeutral').checked = !!s.neutral;
     $('#optJokers').checked = !!s.jokers;
     $('#optJokerAutoRow').hidden = !s.jokers;
@@ -498,7 +521,6 @@
   $('#optSecretSpin').onchange = (e) => { S.settings.secretSpin = e.target.checked; };
   $('#optHints').onchange = (e) => { S.settings.hints = e.target.checked; };
   $('#optExchange').onchange = (e) => { S.settings.exchangeMax = e.target.checked ? 7 : 3; };
-  $('#optTimer').onchange = (e) => { S.settings.timer = +e.target.value; };
   $('#optNeutral').onchange = (e) => { S.settings.neutral = e.target.checked; };
   $('#optJokers').onchange = (e) => { S.settings.jokers = e.target.checked; renderSetup(); };
   $('#optJokerAuto').onchange = (e) => { S.settings.jokerAuto = e.target.checked; };
@@ -943,12 +965,16 @@
     syncZoomMap();
   }
   // en zoom : bords du plateau en fondu + mini-carte qui montre la partie visible
+  let mapT;
   function syncZoomMap() {
     const area = $('#boardArea'), sc = $('#boardScroll'), map = $('#zoomMap');
     const z = G.zoom > 1.05;
     area.classList.toggle('zoomed', z);
     map.hidden = !z;
-    if (!z) return;
+    clearTimeout(mapT);
+    if (!z) { map.classList.remove('show'); return; }
+    map.classList.add('show');
+    mapT = setTimeout(() => map.classList.remove('show'), 600);
     const b = $('#board'), W = b.offsetWidth, H = b.offsetHeight; if (!W) return;
     const ox = b.offsetLeft, oy = b.offsetTop;
     const x = Math.max(0, (sc.scrollLeft - ox) / W), y = Math.max(0, (sc.scrollTop - oy) / H);
@@ -1538,6 +1564,7 @@
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showQr, 230); } }, 'Afficher le QR code · ' + G.code),
       h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie'));
     list.append(...[
+      h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showSettings, 230); } }, 'Paramètres de la partie'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showLog(); } }, 'Historique des coups'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(() => startTutorial(), 250); } }, 'Revoir la visite guidée'),
@@ -1554,6 +1581,26 @@
     } }, 'Abandonner'));
     modal('Menu', list);
   };
+  function showSettings() {
+    const s = G.st.settings, B = CC.BOARDS[s.board], R = CC.RANGES[s.range];
+    const cv = h('canvas', { width: 120, height: 120 }); drawPreview(cv, s.board);
+    const dl = h('dl', { class: 'gs' });
+    const row = (k, v, off) => dl.append(h('div', { class: off ? 'off' : '' }, h('dt', null, k), h('dd', null, v)));
+    const opt = (k, on, v) => row(k, on ? (v || 'Oui') : 'Non', !on);
+    row('Cibles', R.name + ' · ' + R.bands.map(b => b[0] + '–' + b[1]).join(', '));
+    row('Jetons', R.tiles + ' · ' + s.rack + ' en main');
+    if (s.mode === 'duel') row('Score à atteindre', s.goal + ' pts');
+    row('Chrono par tour', s.timer ? (s.timer === 90 ? '1 min 30' : s.timer >= 60 ? s.timer / 60 + ' min' : s.timer + ' s') : 'Sans', !s.timer);
+    row('Échange', s.exchangeMax > 3 ? 'Tous ses jetons' : '1 à ' + s.exchangeMax + ' jetons');
+    opt('Cibles secrètes', s.secret, s.secretSpin ? 'Oui, tournantes' : 'Oui');
+    opt('Jokers', s.jokers, s.jokerAuto && !s.hardcore ? '2, valeur automatique' : '2, valeur au choix');
+    opt('Indices', s.hints && !s.hardcore);
+    opt('Pions neutres', s.neutral);
+    opt('Hardcore', s.hardcore);
+    const bots = G.st.players.filter(p => p.bot);
+    if (bots.length) row(bots.length > 1 ? 'Bots' : 'Bot', bots.map(p => p.name + ' (' + ({ facile: 'facile', moyen: 'moyen', expert: 'fort' }[p.bot] || p.bot) + ')').join(', '));
+    modal('Paramètres', h('div', null, h('div', { class: 'gs-top' }, cv, h('div', null, h('b', null, B.name), h('small', null, 'Mode ' + CC.MODES[s.mode].name + '. ' + CC.MODES[s.mode].desc))), dl), [{ label: 'Fermer' }]);
+  }
   function leaveGame() { goHome(); }
 
   // ---------- Chat de la partie (messages effacés à la fin de la partie) ----------
@@ -1734,13 +1781,34 @@
     modal('Plein écran', h('div', { class: 'rules' }, h('p', null, 'Sur iPhone, le jeu passe en plein écran une fois ajouté à l’écran d’accueil :'),
       h('ul', null, h('li', null, 'dans Safari, touchez Partager (le carré avec une flèche) ;'), h('li', null, 'choisissez « Sur l’écran d’accueil » ;'), h('li', null, 'ouvrez Somme Toute depuis sa nouvelle icône.'))), [{ label: 'Compris', cls: 'primary' }]);
   }
+  let fsLeaving = false;
   async function toggleFullscreen() {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); prefs.fullscreen = true; savePrefs(); }
-    } catch (e) { toast('Le plein écran n’est pas disponible ici.'); }
+      if (document.fullscreenElement) { fsLeaving = true; prefs.fsWant = false; savePrefs(); await document.exitFullscreen(); }
+      else { prefs.fsWant = true; savePrefs(); await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); }
+    } catch (e) { fsLeaving = false; toast('Le plein écran n’est pas disponible ici.'); }
   }
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && prefs.fullscreen) { prefs.fullscreen = false; savePrefs(); } });
+  // Le navigateur quitte le plein écran dès qu'on change d'appli, et n'y revient que sur un toucher :
+  // on le redemande donc au premier toucher (appli installée, ou plein écran déjà choisi dans le menu).
+  const installed = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  function restoreFullscreen() {
+    if (!document.fullscreenEnabled || document.fullscreenElement || prefs.fsWant === false) return;
+    if (!installed() && prefs.fsWant !== true) return;
+    if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return;
+    // appli déjà ouverte en plein écran par le téléphone : rien à faire, sauf si une barre reste visible
+    if (matchMedia('(display-mode: fullscreen)').matches && screen.height - innerHeight < 20) return;
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  addEventListener('click', restoreFullscreen);
+  // en plein écran, Android utilise le geste « retour » pour en sortir : on fait aussi le retour demandé
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) return;
+    if (fsLeaving) { fsLeaving = false; return; }
+    setTimeout(() => {
+      if (document.visibilityState !== 'visible' || !document.hasFocus() || document.fullscreenElement) return;
+      if (dlg.open) closeModal(); else if (curScreen !== 'home') history.back();
+    }, 350);
+  });
   function showLog() {
     const ul = h('ul', { class: 'log' });
     G.st.log.slice().reverse().forEach(l => ul.append(h('li', null, l.msg)));

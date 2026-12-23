@@ -36,7 +36,8 @@
         <div class="mygames" id="myGames" hidden></div>
         <div class="me-row"><button class="me-chip" id="meChip" aria-label="Mon profil"></button>
           <button class="me-stats" id="btnStats"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Stats</button></div>
-        <button class="btn big" id="btnDaily"><span class="ico" id="dailyDay">1</span><span>Défi du jour<small id="dailySub"></small></span></button>
+        <div class="duo"><button class="btn big" id="btnDaily"><span class="ico" id="dailyDay">1</span><span>Défi du jour<small id="dailySub"></small></span></button>
+          <button class="btn big" id="btnPuzzles"><span class="ico">?</span><span>Énigmes<small id="puzzleSub"></small></span></button></div>
         <span class="lbl">Jouer</span>
         <button class="btn big" data-go="solo"><span class="ico">BOTS</span><span>Contre des bots</span></button>
         <button class="btn big" data-go="local"><span class="ico">2–4</span><span>À plusieurs sur ce téléphone</span></button>
@@ -187,6 +188,7 @@
 <script src="vendor/supabase-2.119.0.js"></script>
 <script src="vendor/qrcode-2.0.4.js"></script>
 <script src="js/engine.js?v=dev"></script>
+<script src="js/puzzles.js?v=dev"></script>
 <script src="js/net.js?v=dev"></script>
 <script src="js/app.js?v=dev"></script>
 </body>

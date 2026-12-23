@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.8 · 23 déc. 2026';
+  const VERSION = '1.9 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Bandes années 70, noir'],
@@ -340,7 +340,7 @@
   function viewerIdx() {
     const st = G.st; if (!st || !st.players) return null;
     if (G.kind === 'online') { const i = st.players.findIndex(p => p.id === PID); return i < 0 ? null : i; }
-    if (G.kind === 'daily') return 0;
+    if (G.kind === 'daily' || G.kind === 'puzzle') return 0;
     if (G.kind === 'solo') return st.players.findIndex(p => !p.bot);
     // local : celui dont c'est le tour (s'il est humain), sinon le dernier humain affiché
     if (!st.players[st.turn].bot) return st.turn;
@@ -355,6 +355,7 @@
     if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
     else b.hidden = true;
     renderDaily();
+    renderPuzzles();
     renderMyGames();
     const sb = $('#btnSound');
     sb.classList.toggle('muted', !prefs.sound);
@@ -1090,7 +1091,11 @@
     const vi = viewerIdx();
     // scores
     const sc = $('#scores'); sc.innerHTML = '';
+    const pz = G.kind === 'puzzle';
+    $('#bagCount').style.display = pz ? 'none' : '';
+    if (pz) sc.append(h('div', { class: 'pz-goal' }, h('span', null, 'Énigme ' + G.pz), h('b', null, 'Objectif ' + PZ[G.pz - 1].m + ' pts')));
     st.players.forEach((p, i) => {
+      if (pz) return;
       const chip = h('div', { class: 'pchip' + (st.turn === i && st.status === 'playing' ? ' turn' : '') },
         avatar(p), h('div', { class: 'pbox' }, h('div', { class: 'pn' }, h('span', null, p.name + (i === vi && G.kind !== 'local' && p.name.toLowerCase() !== 'vous' ? ' · vous' : ''))), h('div', { class: 'ps' }, p.score)));
       chip.onclick = () => showPlayerLog(i);
@@ -1208,6 +1213,7 @@
   }
   // toucher la barre d'info réaffiche le dernier coup
   $('#infoText').addEventListener('click', () => {
+    if (G.ghostBack && G.kind === 'puzzle') { startPuzzle(G.pz); return; }
     if (G.ghostBack && G.st && G.st.status === 'over') { G.ghostBack = false; showEnd(true); return; }
     if (!G.st || G.st.status !== 'playing' || G.pending.length || !G.st.lastMove) return;
     const t = lastMoveText(); if (!t) return;
@@ -1282,6 +1288,7 @@
       const lm = st.log[st.log.length - 1];
       const ann = mine && st.turnNo > 0 && !G.hidden ? announceLast() : null;
       if (ann) info.append(h('span', { class: 'last-ann' }, ann));
+      else if (mine && G.kind === 'puzzle') info.append(h('span', null, 'Un seul coup : trouvez le meilleur'));
       else if (mine) info.append(h('span', null, (st.turnNo === 0 && !st.tiles.some(Boolean)) ? 'À vous ! Posez une combinaison sur la case ★' : 'À vous de jouer !' ));
       else if (G.kind === 'online' || cur.bot) info.append(h('span', { class: 'muted' }, (lm && st.turnNo > 0 ? lm.msg + ' · ' : '') + 'Au tour de ' + cur.name));
       else info.append(h('span', { class: 'muted' }, lm ? lm.msg : ''));
@@ -1292,6 +1299,7 @@
     play.append('Jouer', ev && ev.ok ? h('small', null, '+' + ev.score + ' pts') : '');
     $('#btnRecall').hidden = !G.pending.length;
     $('#btnShuffle').hidden = !!G.pending.length;
+    $('#btnExchange').hidden = $('#btnPass').hidden = G.kind === 'puzzle';
     $('#btnExchange').disabled = !mine || st.bag.length === 0 || G.busy;
     $('#btnPass').disabled = !mine || G.busy;
     const hintsLeft = 3 - (G.hintsUsed[vi] || 0);
@@ -1503,13 +1511,14 @@
       G.busy = true; renderControls();
       const ok = await safePush(newState);
       G.busy = false;
-      if (ok) { G.st = newState; }
+      if (ok) { G.st = newState; moveAch(newState); }
       nextOnline();
       return;
     }
     G.st = newState;
+    moveAch(newState);
     saveLocal();
-    if (newState.status === 'over' && G.kind !== 'daily') store.del('cc_save');
+    if (newState.status === 'over' && G.kind !== 'daily' && G.kind !== 'puzzle') store.del('cc_save');
     animateLast();
     nextStep();
   }
@@ -1586,7 +1595,7 @@
         : h('button', { class: 'btn', onclick: () => { closeModal(); goFullscreen(); } }, 'Passer en plein écran'),
       h('button', { class: 'btn', onclick: () => { prefs.zoomBtn = !prefs.zoomBtn; savePrefs(); syncZoomBtn(); closeModal(); toast(prefs.zoomBtn ? 'Bouton zoom affiché sur le plateau' : 'Bouton zoom masqué : pincez ou touchez deux fois le plateau'); } }, prefs.zoomBtn ? 'Masquer le bouton zoom' : 'Afficher un bouton zoom sur le plateau'),
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil')].filter(Boolean));
-    if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local' && G.kind !== 'daily') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
+    if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local' && G.kind !== 'daily' && G.kind !== 'puzzle') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
       closeModal();
       modal('Abandonner ?', h('p', null, 'La partie se terminera et vous serez classé dernier.'), [{ label: 'Non' }, { label: 'Abandonner', cls: 'primary', fn: () => commit(CC.resign(G.st, viewerIdx()).state) }]);
     } }, 'Abandonner'));
@@ -1598,7 +1607,8 @@
     const dl = h('dl', { class: 'gs' });
     const row = (k, v, off) => dl.append(h('div', { class: off ? 'off' : '' }, h('dt', null, k), h('dd', null, v)));
     const opt = (k, on, v) => row(k, on ? (v || 'Oui') : 'Non', !on);
-    if (s.maxTurns) row('Défi du jour', 'n° ' + CC.dailyInfo(dayKey()).no + ' · ' + s.maxTurns + ' coups');
+    if (G.kind === 'puzzle') row('Énigme', 'n° ' + G.pz);
+    if (G.kind === 'daily') row('Défi du jour', 'n° ' + CC.dailyInfo(dayKey()).no + ' · ' + s.maxTurns + ' coups');
     row('Cibles', R.name + ' · ' + R.bands.map(b => b[0] + '–' + b[1]).join(', '));
     row('Jetons', R.tiles + ' · ' + s.rack + ' en main');
     if (s.mode === 'duel') row('Score à atteindre', s.goal + ' pts');
@@ -1871,6 +1881,7 @@
     if (!G.ended) recordGame();
     G.ended = true;
     if (G.kind === 'daily') { showDailyResult(); return; }
+    if (G.kind === 'puzzle') { showPuzzleResult(); return; }
     if (G.ghost) { G.ghost = null; renderBoard(); }
     const stE = G.st;
     if (stE.endReason === 'passes' && !G.missed) { computeMissed().then(() => { if (G.st === stE && Object.keys(G.missed || {}).length) showEnd(true); }); }
@@ -1909,7 +1920,7 @@
   function saveDaily() {
     const old = store.get('cc_daily', null) || {}, over = G.st.status === 'over';
     const d = { key: G.dailyKey, st: G.st, ref: old.key === G.dailyKey ? old.ref : null };
-    if (over) { d.done = true; d.score = G.st.players[0].score; d.pts = dailyTurns(G.st); const H = dailyHist(); if (!H[d.key]) { H[d.key] = { s: d.score }; store.set('cc_dailyHist', H); } }
+    if (over) { d.done = true; d.score = G.st.players[0].score; d.pts = dailyTurns(G.st); const H = dailyHist(); if (!H[d.key]) { H[d.key] = { s: d.score }; store.set('cc_dailyHist', H); setTimeout(checkAch, 1200); } }
     store.set('cc_daily', d);
   }
   // score du bot Fort sur le même tirage, calculé en arrière-plan puis gardé
@@ -1921,7 +1932,7 @@
     const p = ai('daily', key).then(ref => {
       refBusy = null;
       const c = store.get('cc_daily', null); if (c && c.key === key) { c.ref = ref; store.set('cc_daily', c); }
-      const H = dailyHist(); if (H[key]) { H[key].r = ref; store.set('cc_dailyHist', H); }
+      const H = dailyHist(); if (H[key]) { H[key].r = ref; store.set('cc_dailyHist', H); checkAch(); }
       return ref;
     });
     refBusy = { key, p };
@@ -1930,8 +1941,8 @@
   function renderDaily() {
     const d = getDaily(), inf = CC.dailyInfo(dayKey()), n = dailyStreak();
     $('#dailyDay').textContent = String(new Date().getDate());
-    $('#dailySub').textContent = d && d.done ? d.score + ' pts · ' + (n > 1 ? n + ' jours de suite' : 'à demain !')
-      : d ? 'En cours · coup ' + (d.st.turnNo + 1) + ' sur ' + CC.DAILY_TURNS : 'Plateau ' + CC.BOARDS[inf.board].name + ' · ' + CC.DAILY_TURNS + ' coups';
+    $('#dailySub').textContent = d && d.done ? d.score + ' pts' + (n > 1 ? ' · ' + n + ' jours' : ' · fait ✓')
+      : d ? 'Coup ' + (d.st.turnNo + 1) + ' sur ' + CC.DAILY_TURNS : CC.BOARDS[inf.board].name + ' · ' + CC.DAILY_TURNS + ' coups';
     $('#btnDaily').classList.toggle('done', !!(d && d.done));
   }
   function openDaily() {
@@ -1971,6 +1982,178 @@
     copy(text + '\n' + url);
   }
 
+  // ---------- Énigmes : un coup à trouver ----------
+  const PZ = window.CC_PUZZLES || [];
+  const CHAPTERS = ['Échauffement', 'Malin', 'Coriace', 'Casse-tête'];
+  const pzSave = () => store.get('cc_puz', {});
+  const pzStars = (n) => (pzSave()[n] || {}).s || 0;
+  const pzDone = () => Object.values(pzSave()).filter(x => x.s).length;
+  // on peut toujours laisser jusqu'à deux énigmes de côté
+  const pzOpen = (n) => n <= pzDone() + 3;
+  function starRow(s) { const r = h('span', { class: 'stars', 'aria-label': s + ' étoile' + (s > 1 ? 's' : '') + ' sur 3' }); r.innerHTML = [1, 2, 3].map(k => '<svg viewBox="0 0 24 24" class="' + (k <= s ? 'on' : '') + '"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.200l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.8z"/></svg>').join(''); return r; }
+  function renderPuzzles() {
+    const n = pzDone(), S = pzSave(), st = Object.values(S).reduce((a, x) => a + (x.s || 0), 0);
+    $('#puzzleSub').textContent = n ? n + ' sur ' + PZ.length + ' · ' + st + ' ★' : PZ.length + ' à résoudre';
+  }
+  function showPuzzles() {
+    const box = h('div', { class: 'pz-list' }, h('p', { class: 'muted' }, 'Un plateau, 6 jetons, un seul coup : trouvez celui qui rapporte le plus.'));
+    let next = null;
+    for (let c = 0; c * 15 < PZ.length; c++) {
+      const g = h('div', { class: 'pz-grid' }); let got = 0;
+      for (let n = c * 15 + 1; n <= Math.min(PZ.length, c * 15 + 15); n++) {
+        const s = pzStars(n), open = pzOpen(n); got += s;
+        if (open && !s && !next) next = n;
+        g.append(h('button', { class: (s ? 'done' : '') + (open ? '' : ' locked') + (next === n ? ' next' : ''), 'aria-label': 'Énigme ' + n + (open ? '' : ', verrouillée'), onclick: () => { if (!open) { toast('Résolvez d’abord les énigmes précédentes.'); return; } closeModal(); startPuzzle(n); } }, h('b', null, String(n)), s ? starRow(s) : null));
+      }
+      box.append(h('div', { class: 'pz-ch' }, h('b', null, CHAPTERS[c] || 'Suite'), h('span', null, got + ' / 45 ★')), g);
+    }
+    modal('Énigmes', box, next ? [{ label: pzDone() ? 'Continuer · n° ' + next : 'Commencer', cls: 'primary', fn: () => startPuzzle(next) }] : []);
+    const el = box.querySelector('.next'); if (el && next > 15) el.scrollIntoView({ block: 'center' });
+  }
+  function puzzleState(n) {
+    const p = PZ[n - 1];
+    const st = CC.newGame({ board: p.b, range: p.r, hints: false, maxTurns: 1 }, [{ name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol }, { name: 'Autre' }]);
+    st.turn = 0; st.targets = p.t.slice(); st.bag = []; st.log = [{ t: 'start', msg: 'Énigme ' + n }];
+    p.g.split(' ').forEach((x) => { const [i, v, q] = x.split('.').map(Number); st.tiles[i] = { v, p: q, t: -1 }; });
+    st.players[0].rack = p.h.map((v, k) => ({ id: n * 100 + k, v }));
+    return st;
+  }
+  function startPuzzle(n) {
+    Net.stop(); clearTimeout(G.botTimer);
+    Object.assign(G, { kind: 'puzzle', pz: n, st: puzzleState(n), code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostBack: false, lastHuman: undefined, hidden: false });
+    enterGame(); nextStep();
+  }
+  function showPuzzleResult() {
+    const n = G.pz, max = PZ[n - 1].m, pts = G.st.players[0].score, S = pzSave(), old = S[n] || {};
+    let s = pts >= max ? 3 : pts >= max * .75 ? 2 : pts >= max * .5 ? 1 : 0;
+    if (old.see) s = Math.min(s, 1);
+    if (s > (old.s || 0)) { S[n] = Object.assign(old, { s, d: old.d || dayKey() }); store.set('cc_puz', S); checkAch(); }
+    if (s === 3) sfx.bingo(); else if (s) sfx.score(); else sfx.back();
+    const nx = [n + 1, n + 2, n + 3].find(k => k <= PZ.length && pzOpen(k) && !pzStars(k)) || (n < PZ.length && pzOpen(n + 1) ? n + 1 : null);
+    const body = h('div', { class: 'daily-end' }, h('div', { class: 'pz-stars' }, starRow(s)),
+      h('div', { class: 'de-score' }, h('b', null, String(pts)), h('span', null, 'pts sur ' + max)),
+      h('p', null, pts >= max ? (old.see ? 'C’est bien ce coup-là !' : 'Meilleur coup trouvé !') : s ? 'Bien joué, mais il y a encore mieux.' : 'Il y a beaucoup mieux à trouver.'),
+      pts >= max ? null : h('button', { class: 'link pz-sol', onclick: () => showSolution(n) }, 'Voir la solution'));
+    const btns = [{ label: 'Énigmes', keep: true, fn: showPuzzles }];
+    if (pts < max) btns.push({ label: 'Réessayer', cls: s ? '' : 'primary', fn: () => startPuzzle(n) });
+    if (nx && (s || pzStars(n))) btns.push({ label: 'Suivante', cls: 'primary', fn: () => startPuzzle(nx) });
+    modal('Énigme ' + n, body, btns);
+  }
+  function showSolution(n) {
+    const S = pzSave(); S[n] = Object.assign(S[n] || {}, { see: 1 }); store.set('cc_puz', S);
+    closeModal(); startPuzzle(n);
+    G.st.status = 'over'; G.ended = true; G.ghostBack = true;
+    G.ghost = new Map(PZ[n - 1].s.map(([i, v]) => [i, { v }]));
+    render();
+    const info = $('#infoText'); info.innerHTML = ''; info.append(h('span', { class: 'ok' }, 'Solution : +' + PZ[n - 1].m + ' · toucher ici pour rejouer'));
+  }
+
+  // ---------- Succès ----------
+  // d : [actuel, objectif] ; r : récompense [type, clé]
+  const MED = { cup: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 4.800M16 5h3.500c0 3-1.200 4.500-3.700 4.800M12 13v4M8.500 20h7M10 17h4v3h-4z', star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.900l-5.300 2.800 1.100-5.900L3.500 9.700l5.900-.8z', fire: 'M12 3c1 4 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2.500 1.500-3.500 2-5.500 1.500.5 2.300 1.500 2.500 3C12.500 9 12.500 6 12 3z', bolt: 'M13 3 5.500 13.500H11L10 21l8-11h-5.500z', target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', cross: 'M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z', map: 'M4 6.500 9.500 4l5 2.500L20 4v13.500L14.500 20l-5-2.500L4 20zM9.500 4v13.500M14.500 6.500V20', cal: 'M5 6h14v14H5zM5 10.500h14M9 3.500V7M15 3.500V7', q: 'M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.200-1.500 2.300M12 18.500h.01', crown: 'M4 8l4 4 4-7 4 7 4-4-1.500 10h-13z', people: 'M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-3.500 2.500-5.500 5.500-5.500S14 15.500 14 19M15.500 11a2.500 2.500 0 1 0 0-5M17 13.500c2.500.3 4 2.300 4 5.500' };
+  const CATS = ['Parties', 'Coups', 'Exploration', 'Défi du jour', 'Énigmes'];
+  const ACH = [
+    { id: 'p1', c: 0, i: 'star', t: 1, n: 'Premier pas', d: 'Terminer une partie', f: D => [D.L.length, 1] },
+    { id: 'v1', c: 0, i: 'cup', t: 1, n: 'Première victoire', d: 'Gagner une partie', f: D => [D.W.length, 1], r: ['rack', 'liege'] },
+    { id: 'v10', c: 0, i: 'cup', t: 2, n: 'Habitué', d: 'Gagner 10 parties', f: D => [D.W.length, 10], r: ['rack', 'skai'] },
+    { id: 'v50', c: 0, i: 'crown', t: 3, n: 'Maître de la table', d: 'Gagner 50 parties', f: D => [D.W.length, 50] },
+    { id: 's3', c: 0, i: 'fire', t: 1, n: 'Sur la lancée', d: 'Gagner 3 parties de suite', f: D => [D.run, 3] },
+    { id: 's7', c: 0, i: 'fire', t: 3, n: 'Intouchable', d: 'Gagner 7 parties de suite', f: D => [D.run, 7] },
+    { id: 'bf', c: 0, i: 'bolt', t: 2, n: 'Tombeur de bot', d: 'Battre un bot Fort', f: D => [D.W.filter(g => g.lv === 'expert').length, 1], r: ['rack', 'chrome'] },
+    { id: 'bfo', c: 0, i: 'crown', t: 3, n: 'La boîte de 1975', d: 'Battre un bot Fort sur le plateau Original', f: D => [D.W.filter(g => g.lv === 'expert' && g.b === 'original').length, 1], r: ['rack', 'velours'] },
+    { id: 'hc', c: 0, i: 'bolt', t: 2, n: 'Sans filet', d: 'Gagner une partie en Hardcore', f: D => [D.W.filter(g => g.hc).length, 1] },
+    { id: 'on', c: 0, i: 'people', t: 1, n: 'Entre amis', d: 'Gagner une partie en ligne', f: D => [D.W.filter(g => g.k === 'online').length, 1] },
+    { id: 'q4', c: 0, i: 'people', t: 2, n: 'Seul contre tous', d: 'Gagner une partie à 4 joueurs', f: D => [D.W.filter(g => g.np >= 4).length, 1] },
+    { id: 'sb', c: 1, i: 'star', t: 2, n: 'Table rase', d: 'Poser ses 6 jetons d’un coup', f: D => [D.sb, 1], r: ['tiles', 'bakelite'] },
+    { id: 'c100', c: 1, i: 'bolt', t: 1, n: 'Centurion', d: 'Marquer 100 points en un coup', f: D => [D.bp, 100] },
+    { id: 'c200', c: 1, i: 'bolt', t: 3, n: 'Coup de tonnerre', d: 'Marquer 200 points en un coup', f: D => [D.bp, 200] },
+    { id: 'x3', c: 1, i: 'cross', t: 2, n: 'Carrefour', d: 'Former 3 lignes en un seul coup', f: D => [D.mv.runs, 3] },
+    { id: 'm4', c: 1, i: 'cross', t: 2, n: 'Effet multiplicateur', d: 'Multiplier une ligne par 4 ou plus', f: D => [D.mult, 4] },
+    { id: 't3', c: 1, i: 'target', t: 1, n: 'Trois sur trois', d: 'Toucher les trois dizaines dans la même partie', f: D => [Math.max(0, ...D.L.map(g => g.hit || 0)), 3] },
+    { id: 's500', c: 1, i: 'crown', t: 2, n: 'Demi-millier', d: 'Marquer 500 points dans une partie', f: D => [Math.max(0, ...D.L.map(g => g.s)), 500] },
+    { id: 'b9', c: 2, i: 'map', t: 2, n: 'Explorateur', d: 'Terminer une partie sur chacun des 9 plateaux', f: D => [new Set(D.L.map(g => g.b).filter(b => CC.BOARDS[b] && !CC.BOARDS[b].hidden)).size, 9], r: ['tiles', 'bois'] },
+    { id: 'm3', c: 2, i: 'map', t: 2, n: 'Tout-terrain', d: 'Gagner dans chacun des 3 modes de jeu', f: D => [new Set(D.W.map(g => g.md).filter(Boolean)).size, 3] },
+    { id: 'd1', c: 3, i: 'cal', t: 1, n: 'Rendez-vous', d: 'Terminer un défi du jour', f: D => [D.H.length, 1] },
+    { id: 'd7', c: 3, i: 'fire', t: 2, n: 'Une semaine pleine', d: 'Faire le défi 7 jours de suite', f: () => [dailyStreak(), 7] },
+    { id: 'db', c: 3, i: 'cup', t: 3, n: 'Plus fort que Fort', d: 'Égaler ou battre le bot Fort au défi du jour', f: D => [D.H.filter(x => x[1].r && x[1].s >= x[1].r).length, 1] },
+    { id: 'e10', c: 4, i: 'q', t: 1, n: 'Curieux', d: 'Résoudre 10 énigmes', f: D => [D.P.filter(x => x.s).length, 10], r: ['rack', 'formica'] },
+    { id: 'e30', c: 4, i: 'q', t: 3, n: 'Œil de lynx', d: 'Obtenir 3 étoiles à 30 énigmes', f: D => [D.P.filter(x => x.s === 3).length, 30], r: ['rack', 'neon'] },
+    { id: 'e60', c: 4, i: 'crown', t: 3, n: 'Plus rien à résoudre', d: 'Résoudre les ' + PZ.length + ' énigmes', f: D => [D.P.filter(x => x.s).length, PZ.length] }
+  ];
+  // défis du mois : trois tirés de cette liste, les mêmes pour tout le monde
+  const MONTHLY = [
+    { id: 'w', i: 'cup', n: 'Gagner 8 parties', f: D => [D.W.length, 8] },
+    { id: 'g', i: 'star', n: 'Terminer 15 parties', f: D => [D.L.length, 15] },
+    { id: 'd', i: 'cal', n: 'Faire 7 défis du jour', f: D => [D.H.length, 7] },
+    { id: 'f', i: 'bolt', n: 'Battre 3 fois un bot Fort', f: D => [D.W.filter(g => g.lv === 'expert').length, 3] },
+    { id: 'e', i: 'q', n: 'Résoudre 10 nouvelles énigmes', f: D => [D.P.filter(x => x.s).length, 10], ok: (k) => PZ.length - Object.values(pzSave()).filter(x => x.s && !(x.d || '').startsWith(k)).length >= 10 },
+    { id: 's', i: 'star', n: 'Réussir 2 super-bonus', f: D => [D.L.reduce((a, g) => a + g.sb, 0), 2] },
+    { id: 'c', i: 'bolt', n: 'Marquer 100 points d’un coup dans 3 parties', f: D => [D.L.filter(g => g.bp >= 100).length, 3] },
+    { id: 'b', i: 'map', n: 'Jouer sur 5 plateaux différents', f: D => [new Set(D.L.map(g => g.b)).size, 5] },
+    { id: 't', i: 'target', n: 'Toucher les trois dizaines dans 5 parties', f: D => [D.L.filter(g => g.hit >= 3).length, 5] }
+  ];
+  const monthKey = () => dayKey().slice(0, 7);
+  function monthly() { const k = monthKey(); return CC.shuffle(MONTHLY.slice(), CC.seeded('mois:' + k)).filter(m => !m.ok || m.ok(k)).slice(0, 3); }
+  const NOMOVE = { runs: 0, mult: 0, pts: 0, k: 0 };
+  function achData(mv, month) {
+    let L = store.get('cc_stats', []), H = Object.entries(dailyHist()), P = Object.values(pzSave());
+    if (month) { L = L.filter(g => dayKey(new Date(g.d)).startsWith(month)); H = H.filter(x => x[0].startsWith(month)); P = P.filter(x => (x.d || '').startsWith(month)); }
+    mv = mv || NOMOVE;
+    let run = 0, best = 0; L.forEach(g => { run = g.w ? run + 1 : 0; best = Math.max(best, run); });
+    return { L, W: L.filter(g => g.w), H, P, mv, run: best, sb: L.reduce((a, g) => a + g.sb, 0) + (mv.k >= 6 ? 1 : 0), bp: Math.max(mv.pts, 0, ...L.map(g => g.bp)),
+      mult: Math.max(mv.mult, 0, ...L.map(g => Math.max(0, ...g.bs.map(x => +(String(x).split('×')[1] || '').replace('★', '') || 0)))) };
+  }
+  const gotAch = () => store.get('cc_ach', {});
+  function checkAch(mv) {
+    const got = gotAch(), D = achData(mv && mv.pts !== undefined ? mv : null), news = [];
+    for (const a of ACH) if (!got[a.id]) { const [c, g] = a.f(D); if (c >= g) { got[a.id] = Date.now(); news.push(a); } }
+    const k = monthKey(), M = achData(null, k);
+    for (const m of monthly()) { const id = 'm:' + k + ':' + m.id; if (!got[id]) { const [c, g] = m.f(M); if (c >= g) { got[id] = Date.now(); news.push({ n: m.n, i: m.i, t: 3, month: true }); } } }
+    if (news.length) { store.set('cc_ach', got); news.forEach(a => achQ.push(a)); nextAch(); }
+  }
+  // après un coup du joueur (bots, en ligne, défi) : les succès tombent tout de suite
+  function moveAch(st) {
+    const lm = st.lastMove;
+    if (!lm || lm.kind !== 'play' || lm.p !== viewerIdx() || !['solo', 'online', 'daily'].includes(G.kind)) return;
+    const e = st.log.filter(x => x.t === 'play' && x.p === lm.p).pop(); if (!e || !e.sums) return;
+    checkAch({ pts: e.pts || 0, k: e.k || 0, runs: e.sums.length, mult: Math.max(0, ...e.sums.map(x => +(String(x).split('×')[1] || '').replace('★', '') || 0)) });
+  }
+  function medalEl(a, on) { const m = h('span', { class: 'med t' + a.t + (on ? '' : ' off'), 'aria-hidden': 'true' }); m.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="' + MED[a.i] + '"/></svg>'; return m; }
+  const rewardName = (r) => r[0] === 'rack' ? 'chevalet ' + RACKS[r[1]] : 'pions ' + TILES[r[1]];
+  function rewardLock(kind, key) { const a = ACH.find(x => x.r && x.r[0] === kind && x.r[1] === key); return a && !gotAch()[a.id] ? a : null; }
+  const achQ = []; let achOn = false;
+  function nextAch() {
+    if (achOn || !achQ.length) return;
+    achOn = true;
+    const a = achQ.shift();
+    const el = h('div', { class: 'ach-pop', popover: 'manual', role: 'status' }, medalEl(a, true), h('div', null, h('small', null, a.month ? 'Défi du mois réussi' : 'Succès débloqué'), h('b', null, a.n), a.r ? h('span', null, 'Gagné : ' + rewardName(a.r)) : null));
+    document.body.append(el);
+    try { el.showPopover(); } catch (e) {}
+    beep([659, 880, 1175], 0.1);
+    let done = false;
+    const end = () => { if (done) return; done = true; el.classList.add('out'); setTimeout(() => { el.remove(); achOn = false; nextAch(); }, 260); };
+    el.onclick = end; setTimeout(end, a.r ? 4200 : 3200);
+  }
+  function statTabs(on) { return h('div', { class: 'chips st-tabs', role: 'tablist' }, ...['Statistiques', 'Succès'].map((t, k) => h('button', { class: 'chip' + (k === on ? ' on' : ''), role: 'tab', 'aria-selected': k === on ? 'true' : 'false', onclick: () => k ? showAch() : showStats() }, t))); }
+  function showAch() {
+    const got = gotAch(), D = achData(), k = monthKey(), M = achData(null, k), n = ACH.filter(a => got[a.id]).length;
+    const bar = (c, g) => h('span', { class: 'ach-bar' }, h('i', { style: 'width:' + Math.min(100, c / g * 100) + '%' }));
+    const months = Object.keys(got).filter(x => x.startsWith('m:')).length;
+    const box = h('div', { class: 'stats' }, statTabs(1),
+      h('div', { class: 'pz-ch' }, h('b', null, 'Défis du mois'), h('span', null, new Date().toLocaleDateString('fr-FR', { month: 'long' }))));
+    monthly().forEach(m => { const id = 'm:' + k + ':' + m.id, [c0, g] = m.f(M), c = got[id] ? g : Math.min(c0, g); box.append(h('div', { class: 'ach' + (got[id] ? ' got' : '') }, medalEl({ i: m.i, t: 3 }, !!got[id]), h('div', null, h('b', null, m.n), bar(c, g)), h('em', null, got[id] ? '✓' : c + ' / ' + g))); });
+    if (months) box.append(h('p', { class: 'muted st-leg' }, months + ' défi' + (months > 1 ? 's' : '') + ' du mois réussi' + (months > 1 ? 's' : '') + ' au total'));
+    box.append(h('div', { class: 'pz-ch' }, h('b', null, 'Succès'), h('span', null, n + ' sur ' + ACH.length)));
+    CATS.forEach((cat, c) => {
+      box.append(h('span', { class: 'lbl' }, cat));
+      ACH.filter(a => a.c === c).forEach(a => {
+        const on = !!got[a.id], [cur, goal] = a.f(D), v = Math.min(cur, goal);
+        box.append(h('div', { class: 'ach' + (on ? ' got' : '') }, medalEl(a, on), h('div', null, h('b', null, a.n), h('small', null, a.d), a.r ? h('small', { class: 'rw' }, (on ? 'Gagné : ' : 'À gagner : ') + rewardName(a.r)) : null, !on && goal > 1 ? bar(v, goal) : null), h('em', null, on ? '✓' : goal > 1 ? v + ' / ' + goal : '')));
+      });
+    });
+    modal('Succès', box);
+  }
+
   // ---------- Statistiques (gardées sur ce téléphone) ----------
   // une ligne par partie terminée contre des bots ou en ligne
   function recordGame() {
@@ -1984,14 +2167,16 @@
     const bots = st.players.filter(p => p.bot).map(p => p.bot);
     const lv = bots.includes('expert') ? 'expert' : bots.includes('moyen') ? 'moyen' : bots.length ? 'facile' : null;
     L.push({ id: sig, d: Date.now(), k: G.kind, lv, b: st.settings.board, w: !me.resigned && st.winners.includes(vi) ? 1 : 0,
-      s: me.resigned ? plays.reduce((a, e) => a + (e.pts || 0), 0) : me.score, n: plays.length, bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
+      s: me.resigned ? plays.reduce((a, e) => a + (e.pts || 0), 0) : me.score, n: plays.length, md: st.settings.mode, hc: st.settings.hardcore ? 1 : 0, np: st.players.length,
+      hit: st.bands.filter(b => plays.some(e => (e.sums || []).some(x => parseInt(x, 10) >= b[0] && parseInt(x, 10) <= b[1]))).length, bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
     store.set('cc_stats', L.slice(-1000));
+    checkAch();
   }
   function showStats(filter) {
     filter = filter || 'tout';
     const all = store.get('cc_stats', []), L = all.filter(g => filter === 'tout' || g.k === filter);
     const chips = h('div', { class: 'chips row3 st-f' }, ...[['tout', 'Tout'], ['solo', 'Bots'], ['online', 'En ligne']].map(([k, t]) => h('button', { class: 'chip' + (k === filter ? ' on' : ''), 'aria-pressed': k === filter ? 'true' : 'false', onclick: () => showStats(k) }, t)));
-    const box = h('div', { class: 'stats' }, chips);
+    const box = h('div', { class: 'stats' }, statTabs(0), chips);
     if (!L.length) box.append(h('p', { class: 'st-empty' }, all.length ? 'Pas encore de partie terminée ici.' : 'Vos parties contre les bots et en ligne seront comptées à partir de maintenant.'));
     else {
       const wins = L.filter(g => g.w).length, sum = L.reduce((a, g) => a + g.s, 0), top = L.reduce((m, g) => g.s > m.s ? g : m), bp = L.reduce((m, g) => g.bp > m.bp ? g : m);
@@ -2118,6 +2303,14 @@
 <li>Vous pouvez mener <b>plusieurs parties en ligne</b> à la fois : elles s’affichent sur l’accueil, celles où c’est votre tour en premier.</li>
 </ul>
 </details>
+<details name="regles"><summary><span class="no">11</span>Défi, énigmes et succès</summary>
+<ul>
+<li><b>Défi du jour</b> : le plus de points en 5 coups. Tout le monde a le même tirage, et un seul essai par jour.</li>
+<li><b>Énigmes</b> : un plateau déjà rempli, 6 jetons, un seul coup. Il faut trouver celui qui rapporte le plus. Vous pouvez recommencer autant que vous voulez.</li>
+<li><b>Étoiles</b> : 3 pour le meilleur coup, 2 à partir des trois quarts de l’objectif, 1 à partir de la moitié. Si vous regardez la solution, l’énigme rapporte 1 étoile au plus.</li>
+<li><b>Succès</b> : gagnés pour toujours, ils débloquent des chevalets et des pions. Trois <b>défis du mois</b> changent le 1er de chaque mois.</li>
+</ul>
+</details>
 <details name="regles"><summary><span class="no">i</span>À propos</summary>
 <p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
 <p>Adaptation libre et non officielle.</p>
@@ -2149,16 +2342,25 @@
     root.dataset.theme = prev;
     // style du chevalet, indépendant des couleurs
     const rk = h('div', { class: 'rack-styles' });
-    for (const k in RACKS) rk.append(h('button', { class: 'rkcard' + ((prefs.rack || 'theme') === k ? ' on' : ''), 'data-rack-prev': k, onclick: (e) => {
-      prefs.rack = k; savePrefs(); applyRack(); rk.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('on', b === e.currentTarget));
-    } }, h('span', { class: 'rk-sw' }, h('i'), h('i'), h('i')), h('b', null, RACKS[k])));
+    // certains styles se gagnent avec les succès
+    const styleCard = (box, kind, k, name, on, attrs, sw, pick) => {
+      const lock = rewardLock(kind, k);
+      box.append(h('button', Object.assign({ class: 'rkcard' + (on ? ' on' : '') + (lock ? ' locked' : ''), onclick: (e) => {
+        if (lock) { toast('À gagner avec le succès « ' + lock.n + ' » : ' + lock.d, 4200); return; }
+        pick(); savePrefs(); applyRack(); box.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('on', b === e.currentTarget));
+      } }, attrs), sw, h('b', null, name), lock ? h('small', null, 'À gagner') : null));
+    };
+    const three = () => h('span', { class: 'rk-sw' }, h('i'), h('i'), h('i'));
+    for (const k in RACKS) styleCard(rk, 'rack', k, RACKS[k], (prefs.rack || 'theme') === k, { 'data-rack-prev': k }, three(), () => { prefs.rack = k; });
+    const tk = h('div', { class: 'rack-styles' });
+    for (const k in TILES) styleCard(tk, 'tiles', k, TILES[k], (prefs.tiles || 'ivoire') === k, {}, h('span', { class: 'tl-sw', 'data-tiles': k }, h('span', { class: 'tile' }, '7'), h('span', { class: 'tile' }, '12')), () => { prefs.tiles = k; });
     // sons : un toucher choisit et fait écouter
     const sl = h('div', { class: 'sound-list' });
     for (const k in SOUNDS) sl.append(h('button', { class: 'sdcard' + ((prefs.sounds || 'plastique') === k ? ' on' : ''), onclick: (e) => {
       prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
     } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
     const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
-    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), rk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
+    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }
   function previewSound() {
     clack(1, 1, true);
@@ -2166,8 +2368,11 @@
     setTimeout(() => clack(.8, .94, true), 300);
     setTimeout(() => beep([523, 659, 784], 0.1, null, true), 560);
   }
-  const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton' };
-  function applyRack() { const r = prefs.rack && prefs.rack !== 'theme' ? prefs.rack : ''; if (r) document.documentElement.dataset.rack = r; else delete document.documentElement.dataset.rack; }
+  const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
+    liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
+  const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer' };
+  function applyRack() { const r = prefs.rack && prefs.rack !== 'theme' ? prefs.rack : ''; if (r) document.documentElement.dataset.rack = r; else delete document.documentElement.dataset.rack;
+    const t = prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : ''; if (t) document.documentElement.dataset.tiles = t; else delete document.documentElement.dataset.tiles; }
   applyRack();
 
   // ---------- Installation sur l'écran d'accueil ----------
@@ -2191,6 +2396,8 @@
   $('#meChip').onclick = openProfile;
   $('#btnStats').onclick = () => showStats();
   $('#btnDaily').onclick = openDaily;
+  $('#btnPuzzles').onclick = showPuzzles;
+  setTimeout(() => checkAch(), 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
   $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));
   refreshHome();

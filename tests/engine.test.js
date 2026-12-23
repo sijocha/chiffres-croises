@@ -90,3 +90,22 @@ console.log('OK — dizaines et super-bonus');
   assert.ok(Math.random() !== Math.random());
   console.log('OK — défi du jour');
 }
+
+// énigmes : la solution enregistrée est jouable, vaut l'objectif, et aucun coup ne fait mieux
+{
+  const P = require('../js/puzzles.js');
+  assert.strictEqual(P.length, 60);
+  P.forEach((p, n) => {
+    const st = CC.newGame({ board: p.b, range: p.r, maxTurns: 1 }, [{ name: 'A' }, { name: 'B' }]);
+    st.turn = 0; st.targets = p.t; st.bag = [];
+    p.g.split(' ').forEach(x => { const [i, v, q] = x.split('.').map(Number); st.tiles[i] = { v, p: q, t: -1 }; });
+    st.players[0].rack = p.h.map((v, k) => ({ id: k, v }));
+    const free = st.players[0].rack.slice();
+    const pl = p.s.map(([i, v]) => { const k = free.findIndex(t => t.v === v); return { i, v, id: free.splice(k, 1)[0].id }; });
+    const r = CC.play(st, 0, pl);
+    assert.ok(r.ok, 'énigme ' + (n + 1) + ' : ' + r.error);
+    assert.strictEqual(r.state.players[0].score, p.m); assert.strictEqual(r.state.status, 'over');
+    assert.strictEqual(CC.findMoves(st, 0, { max: 1e6, ms: 60000 })[0].score, p.m, 'meilleur coup');
+  });
+  console.log('OK — énigmes');
+}

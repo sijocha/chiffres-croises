@@ -17,13 +17,13 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.6.1 · 23 déc. 2026';
+  const VERSION = '1.7 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Clair et net'],
+    papier: ['Craie', 'Blanc cassé, accents noirs'],
     encre: ['Nuit', 'Sombre et feutré'],
-    beton: ['Brume', 'Gris doux, accent vert'],
-    chantier: ['Soleil', 'Jaune franc, contraste fort'],
+    beton: ['Brume', 'Gris clair tissé, accent vert'],
+    chantier: ['Soleil', 'Jaune et arcs des années 70'],
     plan: ['Abysse', 'Bleu profond, accent ambre'],
     mono: ['Graphite', 'Noir, blanc et orange vif']
   };
@@ -31,7 +31,7 @@
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
-    const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim() || '#b07a45';
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim() || '#e6e0d3';
     $$('meta[name=theme-color]').forEach(m => { m.content = c; });
     document.documentElement.style.backgroundColor = c;
     themeFavicon();
@@ -1973,7 +1973,8 @@
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
       let bg = 'linear-gradient(170deg,' + v('--table-a') + ',' + v('--table-b') + ')';
       if (k === 'auto') { root.dataset.theme = 'papier'; const a = v('--table-a'); root.dataset.theme = 'encre'; const b2 = v('--table-b'); root.dataset.theme = resolveTheme(k); bg = 'linear-gradient(115deg,' + a + ' 0 50%,' + b2 + ' 50% 100%)'; }
-      const sw = h('div', { class: 'sw', style: 'background:' + bg },
+      if (k !== 'auto') bg = v('--table-pat') + ',' + bg;
+      const sw = h('div', { class: 'sw', style: 'background:' + bg + ';background-size:' + (k === 'auto' ? 'auto' : v('--pat-size') + ',auto') },
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
         h('i', { style: 'background:' + v('--rack-a') }),

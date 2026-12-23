@@ -9,6 +9,9 @@
     original:  { name: 'Original', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons comme la boîte Laffont' },
     express:   { name: 'Express', size: 11, shape: 'square', tiles: 50, desc: '11×11, une partie en 10 minutes' },
     coeur:     { name: 'Cœur', size: 17, shape: 'heart', tiles: 75, desc: 'Deux lobes et une pointe, départ au cœur' },
+    // plateaux de saison, proposés seulement pendant l'événement
+    sapin:     { name: 'Sapin', size: 17, shape: 'tree', tiles: 65, desc: 'Trois étages de branches et un tronc', hidden: true, season: 'noel' },
+    citrouille:{ name: 'Citrouille', size: 17, shape: 'pumpkin', tiles: 70, desc: 'Des yeux et un grand sourire à contourner', hidden: true, season: 'halloween' },
     // ancien plateau, gardé pour les parties en cours (plus proposé)
     diamant:   { name: 'Diamant', size: 15, shape: 'diamond', tiles: 70, desc: 'Coins coupés, lignes plus courtes', hidden: true },
     croix:     { name: 'Croix', size: 15, shape: 'cross', tiles: 70, desc: 'Quatre bras, un centre très disputé' },
@@ -47,6 +50,46 @@
     '.######........',
     '..#######......',
     '.....####......'
+  ];
+
+  // Plateaux de saison : # = case jouable
+  const SAPIN_17 = [
+    '........#........',
+    '.......###.......',
+    '......#####......',
+    '.....#######.....',
+    '....#########....',
+    '...###########...',
+    '......#####......',
+    '.....#######.....',
+    '....#########....',
+    '...###########...',
+    '..#############..',
+    '.....#######.....',
+    '....#########....',
+    '...###########...',
+    '.###############.',
+    '.......###.......',
+    '.......###.......'
+  ];
+  const CITROUILLE_17 = [
+    '........##.......',
+    '.......###.......',
+    '......#####......',
+    '...###########...',
+    '..#############..',
+    '.###.#######.###.',
+    '.##...#####...##.',
+    '#################',
+    '#################',
+    '#################',
+    '#################',
+    '###.#########.###',
+    '.##..#.#.#.#..##.',
+    '.###.........###.',
+    '..#############..',
+    '...###########...',
+    '......#####......'
   ];
 
   // Silhouette du plateau Cœur (17×17) : # = case jouable
@@ -151,6 +194,8 @@
         let blocked = false;
         if (def.shape === 'diamond') blocked = dx + dy > c + Math.floor(c / 2) + 1;
         if (def.shape === 'heart') blocked = HEART_17[r][col] !== '#';
+        if (def.shape === 'tree') blocked = SAPIN_17[r][col] !== '#';
+        if (def.shape === 'pumpkin') blocked = CITROUILLE_17[r][col] !== '#';
         if (def.shape === 'golf') blocked = GOLF_15[r][col] === '#';
         if (def.shape === 'spiral') blocked = SPIRAL_15.has(r * n + col);
         if (def.shape === 'hourglass') blocked = dx > dy + 2;
@@ -170,6 +215,14 @@
       const P = { R3: [[0, 4], [5, 0], [16, 8]], R2: [[2, 6], [5, 5], [9, 2], [11, 5], [14, 7]], P10: [[1, 3], [3, 8], [6, 2], [8, 5], [10, 8], [13, 6]] };
       for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
       for (const t in P) for (const [r, col] of P[t]) { cells[r * n + col] = t; cells[r * n + (n - 1 - col)] = t; }
+    }
+    // Sapin : une étoile ×3 au sommet et des boules sur les branches ; Citrouille : bonus autour du visage
+    if (def.shape === 'tree' || def.shape === 'pumpkin') {
+      const P = def.shape === 'tree'
+        ? { R3: [[0, 8], [5, 3], [10, 2], [14, 1]], R2: [[4, 6], [9, 4], [11, 6], [13, 4], [7, 7]], P10: [[2, 7], [3, 5], [5, 6], [8, 5], [10, 6], [12, 5], [12, 8], [14, 5], [16, 8]] }
+        : { R3: [[8, 0], [3, 5], [15, 6]], R2: [[4, 7], [8, 3], [10, 6], [14, 5], [10, 2]], P10: [[2, 8], [5, 2], [7, 7], [9, 5], [11, 8], [11, 1], [15, 8], [1, 8]] };
+      for (let i = 0; i < cells.length; i++) if (cells[i] !== 'X' && cells[i] !== 'S') cells[i] = '';
+      for (const t in P) for (const [r, col] of P[t]) for (const k of [r * n + col, r * n + (n - 1 - col)]) if (cells[k] === '') cells[k] = t;
     }
     // Golf : un « drapeau » ×3 au bord de chaque trou, +10 sur les allées
     if (def.shape === 'golf') {
@@ -257,7 +310,7 @@
       usedC.push(color); usedS.push(symbol);
       const pl = {
         id: p.id || uid(8), name: p.name || ('Joueur ' + (i + 1)),
-        bot: p.bot || null, color, symbol, score: 0, rack: []
+        bot: p.bot || null, who: p.who || null, color, symbol, score: 0, rack: []
       };
       if (s.secret) {
         // carte secrète : une dizaine au hasard, valeur différente des cibles publiques
@@ -693,9 +746,37 @@
       return { type: 'pass' };
     }
     let m;
-    if (level === 'expert') m = moves[0];
-    else if (level === 'facile') m = moves[Math.floor(moves.length * (0.4 + RND() * 0.6))] || moves[moves.length - 1];
-    else m = moves[Math.floor(Math.min(moves.length - 1, moves.length * RND() * 0.35))];
+    const who = st.players[pIdx].who, near = (list, k) => list[Math.min(list.length - 1, Math.floor(list.length * k))];
+    if (who === 'armand') {
+      // le prudent : peu de jetons à la fois, jamais les gros coups
+      const small = moves.filter(x => x.placements.length <= 2);
+      m = near(small.length ? small : moves, 0.25 + RND() * 0.5);
+    } else if (who === 'arielle') {
+      // la rêveuse : aime les longues lignes, peu importe les points
+      const len = Math.max(...moves.map(x => x.placements.length));
+      m = near(moves.filter(x => x.placements.length >= len - 1), 0.35 + RND() * 0.6);
+    } else if (who === 'gisele') {
+      // la gourmande : court après les cases ×2 et ×3
+      const mult = (x) => Math.max(1, ...x.ev.runs.map(r => r.mult)), pool = [];
+      for (let k = 0; k < 14; k++) pool.push(near(moves, RND() * 0.5));
+      m = pool.sort((x, y) => mult(y) - mult(x) || y.score - x.score)[0];
+    } else if (who === 'colette') {
+      // la stratège : gros score, mais sans ouvrir une case ×3 ou ×2 à l'adversaire
+      const n = st.size;
+      const open = (x) => {
+        const mine = new Set(x.placements.map(q => q.i)), seen = new Set(); let risk = 0;
+        for (const q of x.placements) for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let d = 1; d <= 3; d++) {
+          const i = at(st, Math.floor(q.i / n) + dr * d, q.i % n + dc * d);
+          if (i === undefined || mine.has(i) || seen.has(i) || st.tiles[i]) continue;
+          seen.add(i);
+          if (st.cells[i] === 'R3') risk += 24 / d; else if (st.cells[i] === 'R2') risk += 10 / d;
+        }
+        return risk;
+      };
+      m = moves.slice(0, 40).map(x => ({ x, v: x.score - open(x) })).sort((p, q) => q.v - p.v)[0].x;
+    } else if (level === 'expert') m = moves[0];
+    else if (level === 'facile') m = near(moves, 0.4 + RND() * 0.6);
+    else m = near(moves, RND() * 0.35);
     return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id, v: x.v })) };
   }
 
@@ -748,7 +829,22 @@
     return st.players[0].score;
   }
 
-  const api = { seeded: seedRnd, withSeed, DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
+  // ---------- Bots : un nom, un caractère, un niveau ----------
+  const BOTS = {
+    armand: { name: 'Armand', level: 'facile', trait: 'le prudent', desc: 'Joue petit, un ou deux jetons à la fois. Ne prend jamais de risque.', color: '#2f6fd6', symbol: 'carre' },
+    arielle: { name: 'Arielle', level: 'facile', trait: 'la rêveuse', desc: 'Adore les longues lignes, et oublie parfois de compter les points.', color: '#0f9bab', symbol: 'etoile' },
+    patrice: { name: 'Patrice', level: 'moyen', trait: 'le régulier', desc: 'Toujours un coup correct. Il ne s’énerve jamais.', color: '#12a150', symbol: 'triangle' },
+    gisele: { name: 'Gisèle', level: 'moyen', trait: 'la gourmande', desc: 'Voit une case ×3 et ne pense plus qu’à elle.', color: '#e0457b', symbol: 'coeur' },
+    bertrand: { name: 'Bertrand', level: 'expert', trait: 'le calculateur', desc: 'Trouve le coup qui rapporte le plus. Et il vous le fait savoir.', color: '#7b4dd6', symbol: 'hexagone' },
+    colette: { name: 'Colette', level: 'expert', trait: 'la stratège', desc: 'Marque gros sans jamais vous laisser une belle case.', color: '#4a4a4a', symbol: 'losange' }
+  };
+  // événement en cours à une date donnée
+  function season(d) {
+    d = d || new Date(); const k = (d.getMonth() + 1) * 100 + d.getDate();
+    return k >= 1201 || k <= 106 ? 'noel' : k >= 1017 && k <= 1102 ? 'halloween' : null;
+  }
+
+  const api = { BOTS, season, seeded: seedRnd, withSeed, DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
     buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;

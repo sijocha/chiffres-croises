@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '1.9 · 23 déc. 2026';
+  const VERSION = '2.0 · 23 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Bandes années 70, noir'],
@@ -70,7 +70,7 @@
   }
   // ---------- Écrans + historique : le geste retour reste dans l'appli ----------
   let curScreen = 'home';
-  function showScreen(id) { curScreen = id; $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (id === 'game' && G.st && G.st.players) { sizeBoard(); render(); } }
+  function showScreen(id) { curScreen = id; $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if ((id === 'game' || id === 'tv') && G.st && G.st.status !== 'lobby' && G.st.players) { sizeBoard(); render(); } }
   const hasVT = typeof document.startViewTransition === 'function';
   if (hasVT) document.documentElement.classList.add('vt');
   function transition(update, dir) {
@@ -96,6 +96,8 @@
   }
   function goBack() { if (depth() > 0) history.back(); else goHome(); }
   function leaveCleanup() {
+    delete document.documentElement.dataset.ev;
+    if (G.tv) tvOff();
     clearTimeout(G.botTimer);
     if (G.kind === 'online') Net.stop();
     document.title = 'Somme Toute';
@@ -105,6 +107,8 @@
     let to = target;
     if ((to === 'game' && !(G.st && G.st.players && G.st.status !== 'lobby')) || (to === 'lobby' && !(G.kind === 'online' && G.code))) to = 'home';
     if (to === 'setup' && !S.kind) to = 'home';
+    if (to === 'tv' && !G.tv) to = 'home';
+    if (curScreen === 'tv' && to !== 'tv') leaveCleanup();
     if ((curScreen === 'game' || curScreen === 'lobby') && to !== 'game' && to !== 'lobby') leaveCleanup();
     if (to === 'home') { try { history.replaceState({ screen: 'home', depth: depth() }, '', location.pathname); } catch (er) {} refreshHome(); }
     if (dlg.open) dlg.close();
@@ -338,7 +342,7 @@
   };
 
   function viewerIdx() {
-    const st = G.st; if (!st || !st.players) return null;
+    const st = G.st; if (!st || !st.players || G.tv) return null;
     if (G.kind === 'online') { const i = st.players.findIndex(p => p.id === PID); return i < 0 ? null : i; }
     if (G.kind === 'daily' || G.kind === 'puzzle') return 0;
     if (G.kind === 'solo') return st.players.findIndex(p => !p.bot);
@@ -356,6 +360,7 @@
     else b.hidden = true;
     renderDaily();
     renderPuzzles();
+    renderSeason();
     renderMyGames();
     const sb = $('#btnSound');
     sb.classList.toggle('muted', !prefs.sound);
@@ -424,21 +429,34 @@
   function openSetup(kind) {
     S.kind = kind;
     S.settings = Object.assign({}, CC.DEFAULT_SETTINGS, store.get('cc_lastSettings', {}), { rack: 6 });
-    if (!CC.BOARDS[S.settings.board] || CC.BOARDS[S.settings.board].hidden) S.settings.board = S.settings.board === 'diamant' ? 'coeur' : 'classique';
+    if (!CC.BOARDS[S.settings.board] || (CC.BOARDS[S.settings.board].hidden && CC.BOARDS[S.settings.board].season !== CC.season())) S.settings.board = S.settings.board === 'diamant' ? 'coeur' : 'classique';
     $('#setupTitle').textContent = kind === 'solo' ? 'Contre des bots' : kind === 'local' ? 'Partie à plusieurs' : 'Partie en ligne';
     $('#btnStart').textContent = kind === 'online' ? 'Créer la partie et inviter' : 'Commencer';
     $('#fPlayers').hidden = kind === 'online';
     $('#fMyName').hidden = kind !== 'online';
     $('#myName').value = prefs.name || '';
     const me = { color: prefs.color || CC.PLAYER_COLORS[0], symbol: prefs.symbol || CC.SYMBOLS[0] };
-    if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), { name: 'Bot Armand', bot: 'moyen' }];
+    if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), botPlayer(prefs.lastBot && CC.BOTS[prefs.lastBot] ? prefs.lastBot : 'armand')];
     if (kind === 'local') S.players = [Object.assign({ name: prefs.name || 'Joueur 1' }, me), { name: 'Joueur 2' }];
     S.me = me;
     fillIdentities();
     renderSetup();
     go('setup');
   }
-  const BOT_NAMES = ['Bot Armand', 'Bot Patrice', 'Bot Bertrand', 'Bot Arielle'];
+  const botPlayer = (id) => { const B = CC.BOTS[id]; return { name: B.name, bot: B.level, who: id, color: B.color, symbol: B.symbol }; };
+  const LEVELS = { facile: 'Facile', moyen: 'Moyen', expert: 'Fort' };
+  // galerie des adversaires : une fiche par bot
+  function pickBot(current, taken, onpick) {
+    const list = h('div', { class: 'bot-list' });
+    const beaten = new Set(store.get('cc_stats', []).filter(g => g.w).flatMap(g => g.wh || []));
+    for (const id in CC.BOTS) {
+      const B = CC.BOTS[id], used = taken.includes(id) && id !== current;
+      list.append(h('button', { class: 'botcard' + (id === current ? ' on' : ''), disabled: used, onclick: () => { closeModal(); onpick(id); } }, avatar(B),
+        h('span', null, h('b', null, B.name + ', ' + B.trait), h('small', null, used ? 'Déjà à la table.' : B.desc)),
+        h('span', { class: 'bot-lv l-' + B.level }, LEVELS[B.level], beaten.has(id) ? h('small', null, 'battu ✓') : null)));
+    }
+    modal('Votre adversaire', list);
+  }
   // donne à chaque joueur une couleur et un symbole libres
   function fillIdentities() {
     const uc = [], us = [];
@@ -466,9 +484,12 @@
         renderSetup();
       })));
       if (p.bot) {
-        row.append(h('input', { value: p.name, maxlength: 16, oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
-        const sel = picker('Niveau du bot', p.bot, [['facile', 'Facile', 'Laisse passer des coups'], ['moyen', 'Moyen', 'Un adversaire régulier'], ['expert', 'Fort', 'Cherche le meilleur coup']], (v) => { p.bot = v; });
-        row.append(sel);
+        const B = CC.BOTS[p.who] || CC.BOTS.armand;
+        row.append(h('button', { class: 'botpick', type: 'button', 'aria-label': 'Changer d’adversaire', onclick: () => pickBot(p.who, S.players.map(q => q.who).filter(Boolean), (id) => {
+          const N = botPlayer(id), o = S.players.filter(q => q !== p);
+          if (o.some(q => q.color === N.color)) delete N.color; if (o.some(q => q.symbol === N.symbol)) delete N.symbol;
+          p.color = p.symbol = undefined; Object.assign(p, N); prefs.lastBot = id; savePrefs(); fillIdentities(); renderSetup();
+        }) }, h('span', null, h('b', null, B.name), h('small', null, B.trait)), h('em', { class: 'bot-lv l-' + B.level }, LEVELS[B.level]), ico('down')));
       } else {
         row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
       }
@@ -481,8 +502,8 @@
     $('#btnAddBot').hidden = full;
     $('#btnAddPlayer').onclick = () => { S.players.push({ name: 'Joueur ' + (S.players.filter(q => !q.bot).length + 1) }); fillIdentities(); renderSetup(); };
     $('#btnAddBot').onclick = () => {
-      const used = S.players.map(q => q.name);
-      S.players.push({ name: BOT_NAMES.find(n => !used.includes(n)) || 'Bot', bot: 'moyen' });
+      const used = S.players.map(q => q.who);
+      S.players.push(botPlayer(['patrice', 'arielle', 'gisele', 'armand', 'bertrand', 'colette'].find(n => !used.includes(n))));
       fillIdentities(); renderSetup();
     };
     // modes
@@ -496,10 +517,10 @@
     const bc = $('#boardCards'); bc.innerHTML = '';
     for (const k in CC.BOARDS) {
       const B = CC.BOARDS[k];
-      if (B.hidden) continue;
+      if (B.hidden && !(B.season && B.season === CC.season())) continue;
       const cv = h('canvas', { width: 120, height: 120 });
       drawPreview(cv, k);
-      bc.append(h('button', { class: 'bcard' + (s.board === k ? ' on' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
+      bc[B.season ? 'prepend' : 'append'](h('button', { class: 'bcard' + (s.board === k ? ' on' : '') + (B.season ? ' ev' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
     }
     const rc = $('#rangeChips'); rc.innerHTML = '';
     for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles))); }
@@ -558,7 +579,7 @@
       $('#btnStart').disabled = false;
       return;
     }
-    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Bot' : 'Joueur ' + (i + 1)), bot: p.bot || null, color: p.color, symbol: p.symbol }));
+    const players = S.players.map((p, i) => ({ name: (p.name || '').trim().slice(0, 16) || (p.bot ? 'Bot' : 'Joueur ' + (i + 1)), bot: p.bot || null, who: p.who || null, color: p.color, symbol: p.symbol }));
     if (S.kind === 'solo' && players[0].name !== 'Vous') { prefs.name = players[0].name; savePrefs(); }
     const st = CC.newGame(s, players);
     startLocal(S.kind, st);
@@ -572,6 +593,7 @@
     G.lastHuman = undefined;
     enterGame();
     saveLocal();
+    botHello();
     nextStep();
   }
   function resumeLocal(save) {
@@ -678,6 +700,7 @@
     else { enterGame({ url }); nextOnline(true); }
   }
   function onRemote(state) {
+    if (G.tv) { tvState(state); return; }
     const prev = G.st;
     G.st = state;
     remoteNotice(prev, state);
@@ -693,6 +716,110 @@
     } else G.pending = [];
     nextOnline();
   }
+  // ---------- Écran de télé : le plateau en grand, les téléphones servent de chevalets ----------
+  const TV_KEYS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function tvHelp() {
+    const addr = (location.host + location.pathname).replace(/\/$/, '');
+    modal('Sur la télé', h('div', { class: 'tv-help' },
+      h('p', null, 'La télé ou l’ordinateur montre le plateau et les scores en grand. Chacun garde ses jetons cachés sur son téléphone et joue depuis celui-ci.'),
+      h('ol', null, h('li', null, 'Sur la télé, ouvrez le navigateur à l’adresse ', h('b', null, addr)), h('li', null, 'Choisissez « Écran de télé » en bas de l’accueil.'), h('li', null, 'Tapez le code ', h('b', { class: 'tv-code' }, G.code || ''))),
+      h('p', { class: 'muted' }, 'Avec un ordinateur, vous pouvez aussi lui envoyer le lien direct.')), [{ label: 'Fermer' }, { label: 'Copier le lien', cls: 'primary', keep: true, fn: () => copy(location.origin + location.pathname + '?tv=' + (G.code || '')) }]);
+  }
+  function openTv(code) {
+    Net.stop(); clearTimeout(G.botTimer);
+    Object.assign(G, { tv: true, kind: 'online', st: null, code: null, pending: [], order: [], selected: null, missed: null, ghost: null, ended: false, busy: false, hidden: false, zoom: 1, lastSeenMove: null, hiddenCells: null });
+    document.documentElement.classList.add('tv');
+    $('#tvBoard').append($('#boardArea'));
+    go('tv', { url: location.pathname + '?tv' + (code ? '=' + code : '') });
+    G.tvTimer = setInterval(tvClock, 500);
+    keepAwake(true);
+    if (code) tvJoin(code); else tvAsk('');
+  }
+  function tvOff() {
+    G.tv = false; clearInterval(G.tvTimer); keepAwake(false);
+    document.documentElement.classList.remove('tv');
+    $('#game').insertBefore($('#boardArea'), $('#info'));
+    document.removeEventListener('keydown', tvKey);
+  }
+  let tvTyped = '';
+  function tvAsk(msg) {
+    tvTyped = '';
+    const o = $('#tvPanel'); o.hidden = false; $('#tvTable').hidden = true;
+    const keys = h('div', { class: 'tv-keys' });
+    for (const k of TV_KEYS) keys.append(h('button', { type: 'button', onclick: () => tvType(k) }, k));
+    keys.append(h('button', { type: 'button', class: 'wide', onclick: () => tvType('<') }, 'Effacer'));
+    o.replaceChildren(h('h2', null, 'Code de la partie'), h('p', null, 'Il s’affiche sur le téléphone de celui qui a créé la partie.'), h('div', { class: 'tv-slots', id: 'tvSlots' }), h('p', { class: 'tv-msg', role: 'status' }, msg || ''), keys);
+    tvSlots(); keys.firstChild.focus();
+    document.removeEventListener('keydown', tvKey); document.addEventListener('keydown', tvKey);
+  }
+  function tvSlots() { $('#tvSlots').replaceChildren(...[0, 1, 2, 3, 4].map(i => h('span', { class: tvTyped[i] ? 'on' : '' }, tvTyped[i] || ''))); }
+  function tvType(k) {
+    if (k === '<') tvTyped = tvTyped.slice(0, -1); else if (tvTyped.length < 5) tvTyped += k;
+    clack(.6, 1.1); tvSlots();
+    if (tvTyped.length === 5) tvJoin(tvTyped);
+  }
+  function tvKey(e) {
+    if (curScreen !== 'tv' || !$('#tvSlots') || $('#tvPanel').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toUpperCase();
+    if (e.key === 'Backspace') { e.preventDefault(); tvType('<'); return; }
+    if (k.length === 1 && TV_KEYS.includes(k)) { e.preventDefault(); tvType(k); return; }
+    // télécommande : les flèches se déplacent dans le clavier
+    const B = [...document.querySelectorAll('.tv-keys button')], i = B.indexOf(document.activeElement), d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8 }[e.key];
+    if (d && i >= 0) { e.preventDefault(); B[Math.max(0, Math.min(B.length - 1, i + d))].focus(); }
+  }
+  async function tvJoin(code) {
+    code = String(code).toUpperCase();
+    try {
+      const g = await Net.get(code);
+      if (!G.tv) return;
+      if (!g) { tvAsk('Aucune partie avec le code ' + code + '.'); return; }
+      document.removeEventListener('keydown', tvKey);
+      G.code = code; G.lastSeenMove = g.state.lastMove ? g.state.lastMove.turnNo : null;
+      try { history.replaceState(history.state, '', location.pathname + '?tv=' + code); } catch (e) {}
+      Net.watch(code, g.version, onRemote);
+      tvState(g.state);
+    } catch (e) { if (G.tv) tvAsk('Connexion impossible : vérifiez le réseau de la télé.'); }
+  }
+  function tvState(state) {
+    const prev = G.st; G.st = state;
+    if (prev && prev.status === 'over' && state.status === 'playing') G.lastSeenMove = null;
+    const o = $('#tvPanel'), lobby = state.status === 'lobby';
+    $('#tvTable').hidden = lobby;
+    if (lobby) {
+      o.hidden = false;
+      o.replaceChildren(h('h2', null, 'Rejoignez la partie'), h('div', { class: 'tv-lobby' }, h('div', { class: 'tv-qr' }, qrSvg(inviteLink(G.code))),
+        h('div', null, h('p', null, 'Flashez avec votre téléphone, ou entrez le code'), h('div', { class: 'tv-slots' }, ...[...G.code].map(c => h('span', { class: 'on' }, c))),
+          h('ul', { class: 'tv-pl' }, ...state.players.map(p => h('li', null, avatar(p), p.name))), h('p', { class: 'tv-msg' }, state.players.length < 2 ? 'En attente des joueurs…' : 'L’hôte peut lancer la partie.'))));
+      return;
+    }
+    o.hidden = true;
+    if (!prev || prev.status === 'lobby' || !prev.players || prev.size !== state.size) sizeBoard();
+    animateLast(); render(); tvSide();
+    if (state.status === 'over') setTimeout(() => { if (G.tv && G.st === state) tvEnd(); }, Math.max(1200, (G.animUntil || 0) - Date.now()));
+  }
+  function tvSide() {
+    const st = G.st, lm = st.lastMove;
+    $('#tvTargets').replaceChildren(...st.targets.map((t, i) => h('div', { class: 'tcard' }, h('small', null, st.bands[i] ? st.bands[i].join('–') : ''), String(t))));
+    $('#tvScores').replaceChildren(...st.players.map((p, i) => h('div', { class: 'tvp' + (st.turn === i && st.status === 'playing' ? ' turn' : ''), style: '--pc:' + p.color }, avatar(p), h('span', null, p.name, h('small', null, st.turn === i && st.status === 'playing' ? 'À vous de jouer' : p.rack.length + ' jeton' + (p.rack.length > 1 ? 's' : ''))), h('b', null, String(p.score)))));
+    $('#tvLast').textContent = lm && st.turnNo ? st.log.filter(e => e.p === lm.p).slice(-1).map(e => e.msg)[0] || '' : 'La partie commence !';
+    $('#tvBag').textContent = st.bag.length + ' jeton' + (st.bag.length > 1 ? 's' : '') + ' dans la pioche · code ' + G.code;
+    tvClock();
+  }
+  function tvClock() {
+    const st = G.st, el = $('#tvTimer'); if (!G.tv || !st || !st.settings || !st.settings.timer || st.status !== 'playing') { el.hidden = true; return; }
+    const left = Math.max(0, Math.ceil(st.settings.timer - (Date.now() - st.turnStarted) / 1000));
+    el.hidden = false; el.textContent = left + ' s'; el.classList.toggle('low', left <= 10);
+  }
+  function tvEnd() {
+    const st = G.st, o = $('#tvPanel');
+    const L = st.players.map((p, i) => Object.assign({ i }, p)).sort((a, b) => b.score - a.score);
+    o.hidden = false;
+    o.replaceChildren(h('h2', null, st.winners.map(i => st.players[i].name).join(' et ') + (st.winners.length > 1 ? ' gagnent !' : ' gagne !')),
+      h('ol', { class: 'tv-rank' }, ...L.map(p => h('li', { class: st.winners.includes(p.i) ? 'win' : '' }, avatar(p), h('span', null, p.name), h('b', null, (p.score <= -9999 ? 'abandon' : p.score + ' pts'))))),
+      h('p', { class: 'tv-msg' }, 'Pour rejouer, touchez « Revanche » sur un téléphone.'), h('button', { class: 'btn', onclick: () => { o.hidden = true; } }, 'Revoir le plateau'));
+    sfx.bingo();
+  }
+
   // ---------- Notifications : un coup joué par un autre joueur, un ami qui rejoint ----------
   async function notify(title, body) {
     if (!prefs.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -931,7 +1058,7 @@
   }
 
   function sizeBoard() {
-    if (!G.st || curScreen !== 'game') return;
+    if (!G.st || (curScreen !== 'game' && curScreen !== 'tv')) return;
     const area = $('#boardArea'), n = G.st.size;
     const w = area.clientWidth - 28, hgt = area.clientHeight - 42; // place laissée à l’ombre du plateau
     if (w <= 0 || hgt <= 0) return;
@@ -1131,6 +1258,8 @@
     const st = G.st, b = $('#board'); if (!st) return;
     const bdef = CC.BOARDS[st.settings.board] || {};
     b.dataset.shape = bdef.shape || '';
+    // jetons de fête sur les plateaux de saison
+    if (bdef.season) document.documentElement.dataset.ev = bdef.season; else delete document.documentElement.dataset.ev;
     if (bdef.holes) {
       const cs = parseFloat(b.style.getPropertyValue('--cs')) || 20, step = cs + 2, R = (bdef.holeR + .3) * step;
       b.style.setProperty('--holes', bdef.holes.map(([r, c]) => `radial-gradient(circle ${R}px at ${9 + c * step + cs / 2}px ${9 + r * step + cs / 2}px,#0b120d ${R * .55}px,#1d2a20 ${R - 3}px,#e7dcc0 ${R - 2}px,#c9b98f ${R}px,transparent ${R + .5}px)`).join(','));
@@ -1520,7 +1649,47 @@
     saveLocal();
     if (newState.status === 'over' && G.kind !== 'daily' && G.kind !== 'puzzle') store.del('cc_save');
     animateLast();
+    botTalk(newState);
     nextStep();
+  }
+
+  // ---------- Répliques des bots ----------
+  const TALK = {
+    armand: { start: ['Doucement, on a tout le temps.', 'Une petite partie tranquille ?'], own: ['Oh ! C’est moi qui ai fait ça ?', 'J’ai presque honte.'], you: ['Ouh là, vous jouez gros !', 'Moi, je n’aurais jamais osé.', 'Quel sang-froid…'], pass: ['Je préfère attendre.', 'Dans le doute, je passe.'], win: 'Petit à petit, on y arrive !', lose: 'Bien joué. J’ai joué trop petit, comme toujours.' },
+    arielle: { start: ['On joue à quoi, déjà ?', 'J’aime bien ces couleurs.'], own: ['Tiens, ça rapporte autant ?', 'Je voulais juste une jolie ligne !'], you: ['Oh, c’est joli chez vous !', 'Pardon, je regardais ailleurs…', 'Magnifique !'], pass: ['Hum… je rêvais.', 'Mes jetons ne s’entendent pas.'], win: 'J’ai gagné ? Mais c’est merveilleux !', lose: 'Bravo ! Moi, j’ai surtout aimé mes lignes.' },
+    patrice: { start: ['Bonne partie.', 'Que le meilleur gagne.'], own: ['Voilà. Propre.', 'Le compte est bon.'], you: ['Pas mal, celle-là !', 'Bien vu. Vraiment.', 'Je note.'], pass: ['Rien à signaler.', 'Je passe, ça arrive.'], win: 'La régularité, il n’y a que ça de vrai.', lose: 'Belle partie. On remet ça quand vous voulez.' },
+    gisele: { start: ['Pas touche aux cases rouges !', 'J’ai faim de points.'], own: ['Miam, un multiplicateur !', 'Et je me ressers !', 'Un régal.'], you: ['Hé ! C’était MA case !', 'Vous auriez pu m’en laisser…', 'Gourmand !'], pass: ['Rien à se mettre sous la dent.', 'Je garde l’appétit.'], win: 'Un festin ! Merci pour les points.', lose: 'J’ai eu les yeux plus gros que le ventre.' },
+    bertrand: { start: ['J’ai déjà calculé la fin.', 'Vous commencez avec 12 % de chances.'], own: ['Optimal, évidemment.', 'Il n’y avait pas mieux. J’ai vérifié.', 'Élémentaire.'], you: ['Impossible… je recompte.', 'Statistiquement, c’est de la chance.', 'Hmm. Correct.'], pass: ['Le calcul est formel : je passe.', 'Aucune solution. Aucune.'], win: 'Résultat conforme aux prévisions.', lose: 'Il y a une erreur quelque part. Forcément.' },
+    colette: { start: ['À vous de tomber dans le piège.', 'Je vous observe.'], own: ['Et rien pour vous derrière.', 'J’attendais ce moment.', 'Échec… et presque mat.'], you: ['Tiens, vous l’avez vue, celle-là.', 'Joli. Ça ne se reproduira pas.', 'Vous progressez.'], pass: ['Reculer pour mieux sauter.', 'Patience…'], win: 'Tout s’est passé comme prévu.', lose: 'Chapeau. Je ne perds pas souvent.' }
+  };
+  const anyOf = (a) => a[Math.floor(Math.random() * a.length)];
+  function say(pIdx, text, wait) {
+    const st = G.st;
+    setTimeout(() => {
+      if (curScreen !== 'game' || !G.st || !G.st.players[pIdx] || G.st.status !== 'playing' || dlg.open) return;
+      const chip = $('#scores').children[pIdx]; if (!chip) return;
+      document.querySelectorAll('.bot-say').forEach(e => e.remove());
+      const r = chip.getBoundingClientRect(), x = Math.max(10, Math.min(r.left, innerWidth - 230));
+      const el = h('div', { class: 'bot-say', role: 'status', style: 'left:' + x + 'px;top:' + (r.bottom + 9) + 'px;--ax:' + Math.max(16, r.left + 26 - x) + 'px' }, text);
+      el.onclick = () => el.remove();
+      document.body.append(el); setTimeout(() => el.classList.add('out'), 3300); setTimeout(() => el.remove(), 3600);
+    }, wait || 0);
+  }
+  function botTalk(st) {
+    if (prefs.quiet || (G.kind !== 'solo' && G.kind !== 'local') || st.status !== 'playing') return;
+    const lm = st.lastMove; if (!lm) return;
+    const wait = Math.max(0, (G.animUntil || 0) - Date.now()) + 250, p = st.players[lm.p], T = p.bot && TALK[p.who];
+    const last = G.talkTurn == null ? -9 : G.talkTurn, big = lm.kind === 'play' && (lm.bingo || lm.score >= 80);
+    if (st.turnNo - last < 2 && !(big && lm.score >= 130)) return;
+    const go = (i, t) => { G.talkTurn = st.turnNo; say(i, t, wait); };
+    if (T) { if (big && Math.random() < .75) go(lm.p, anyOf(T.own)); else if (lm.kind !== 'play' && Math.random() < .7) go(lm.p, anyOf(T.pass)); }
+    else if (!p.bot && big) { const B = st.players.map((q, i) => q.bot && TALK[q.who] ? i : -1).filter(i => i >= 0); if (B.length) { const i = anyOf(B); go(i, anyOf(TALK[st.players[i].who].you)); } }
+  }
+  function botHello() {
+    const st = G.st; G.talkTurn = null;
+    if (prefs.quiet || st.turnNo !== 0 || (G.kind !== 'solo' && G.kind !== 'local')) return;
+    const B = st.players.map((q, i) => q.bot && TALK[q.who] ? i : -1).filter(i => i >= 0);
+    if (B.length) { const i = anyOf(B); say(i, anyOf(TALK[st.players[i].who].start), 700); }
   }
 
   function animateLast() {
@@ -1582,13 +1751,15 @@
     const list = h('div', { class: 'menu-list' });
     if (G.kind === 'online') list.append(
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showQr, 230); } }, 'Afficher le QR code · ' + G.code),
-      h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie'));
+      h('button', { class: 'btn', onclick: () => { closeModal(); copy(inviteLink(G.code)); } }, 'Copier le lien de la partie'),
+      h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(tvHelp, 230); } }, 'Afficher sur une télé'));
     list.append(...[
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(showSettings, 230); } }, 'Paramètres de la partie'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showLog(); } }, 'Historique des coups'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showRules(); } }, 'Règles du jeu'),
       h('button', { class: 'btn', onclick: () => { closeModal(); setTimeout(() => startTutorial(), 250); } }, 'Revoir la visite guidée'),
       h('button', { class: 'btn', onclick: () => { closeModal(); showThemes(); } }, 'Thème'),
+      G.kind !== 'online' && G.st.players.some(p => p.bot && TALK[p.who]) ? h('button', { class: 'btn', onclick: () => { prefs.quiet = !prefs.quiet; savePrefs(); closeModal(); toast(prefs.quiet ? 'Les bots se taisent' : 'Les bots parlent à nouveau'); } }, prefs.quiet ? 'Laisser parler les bots' : 'Faire taire les bots') : null,
       h('button', { class: 'btn', onclick: () => { prefs.sound = !prefs.sound; savePrefs(); closeModal(); toast(prefs.sound ? 'Son activé' : 'Son coupé'); } }, prefs.sound ? 'Couper le son' : 'Activer le son'),
       ('Notification' in window || G.kind === 'online') ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleNotifs(); } }, prefs.notif ? 'Désactiver les notifications' : 'Activer les notifications de coups') : null,
       isFullscreen() ? (document.fullscreenElement ? h('button', { class: 'btn', onclick: () => { closeModal(); toggleFullscreen(); } }, 'Quitter le plein écran') : null)
@@ -1620,7 +1791,7 @@
     opt('Pions neutres', s.neutral);
     opt('Hardcore', s.hardcore);
     const bots = G.st.players.filter(p => p.bot);
-    if (bots.length) row(bots.length > 1 ? 'Bots' : 'Bot', bots.map(p => p.name + ' (' + ({ facile: 'facile', moyen: 'moyen', expert: 'fort' }[p.bot] || p.bot) + ')').join(', '));
+    if (bots.length) row(bots.length > 1 ? 'Bots' : 'Bot', bots.map(p => p.name + (CC.BOTS[p.who] ? ', ' + CC.BOTS[p.who].trait : '') + ' (' + ({ facile: 'facile', moyen: 'moyen', expert: 'fort' }[p.bot] || p.bot) + ')').join(', '));
     modal('Paramètres', h('div', null, h('div', { class: 'gs-top' }, cv, h('div', null, h('b', null, B.name), h('small', null, 'Mode ' + CC.MODES[s.mode].name + '. ' + CC.MODES[s.mode].desc))), dl), [{ label: 'Fermer' }]);
   }
   function leaveGame() { goHome(); }
@@ -1709,7 +1880,7 @@
   const REACTIONS = ['👏', '😮', '😅', '🔥', '😂', '🤔', '😎', '🙈', '😇', '😬', '❤️', '😭'];
   let lastReact = 0;
   function showReaction(pIdx, emoji) {
-    const chip = $('#scores').children[pIdx];
+    const chip = $(G.tv ? '#tvScores' : '#scores').children[pIdx];
     const r = chip ? chip.getBoundingClientRect() : { left: innerWidth / 2 - 20, bottom: 80, width: 40 };
     const el = h('div', { class: 'react-float', style: 'left:' + (r.left + r.width / 2) + 'px;top:' + (r.bottom - 6) + 'px' }, emoji);
     document.body.append(el);
@@ -1901,8 +2072,35 @@
         h('button', { class: 'btn small', onclick: () => showMissed(+i) }, 'Voir')));
     }
     else if (st.endReason === 'passes') miss.append(h('p', { class: 'muted' }, 'Recherche des coups manqués…'));
-    modal(title, h('div', null, ol, st.endReason === 'passes' ? h('span', { class: 'lbl' }, 'Le coup qui vous a échappé') : null, st.endReason === 'passes' ? miss : null), btns);
+    // le mot de la fin d'un bot
+    const tb = !prefs.quiet && (G.kind === 'solo' || G.kind === 'local') ? st.players.filter(p => p.bot && TALK[p.who]) : [];
+    const talker = tb.find(p => st.winners.includes(st.players.indexOf(p))) || tb[0];
+    const quote = talker ? h('div', { class: 'bot-quote' }, avatar(talker), h('p', null, '« ' + TALK[talker.who][st.winners.includes(st.players.indexOf(talker)) ? 'win' : 'lose'] + ' »')) : null;
+    modal(title, h('div', null, ol, quote, st.endReason === 'passes' ? h('span', { class: 'lbl' }, 'Le coup qui vous a échappé') : null, st.endReason === 'passes' ? miss : null), btns);
   }
+  // ---------- Événements de saison ----------
+  const SEASONS = {
+    noel: { board: 'sapin', em: '🎄', title: 'Plateau Sapin', won: 'Jetons en or gagnés ✓', todo: 'Gagnez-y une partie : jetons en or', until: 'jusqu’au 6 janvier' },
+    halloween: { board: 'citrouille', em: '🎃', title: 'Plateau Citrouille', won: 'Jetons potiron gagnés ✓', todo: 'Gagnez-y une partie : jetons potiron', until: 'jusqu’au 2 novembre' }
+  };
+  function renderSeason() {
+    const k = CC.season(), E = SEASONS[k], b = $('#btnSeason'), f = $('#fall');
+    b.hidden = !E;
+    if (!E) { f.innerHTML = ''; return; }
+    b.replaceChildren(h('span', { class: 'ico' }, E.em), h('span', null, E.title + ' · ' + E.until, h('small', null, gotAch()[k === 'noel' ? 'noel' : 'hallo'] ? E.won : E.todo)));
+    b.onclick = () => { openSetup('solo'); S.settings.board = E.board; renderSetup(); };
+    // neige de Noël, ou chauves-souris, sur l'accueil seulement
+    if (f.dataset.k === k && f.children.length) return;
+    f.dataset.k = k; f.innerHTML = '';
+    const n = k === 'noel' ? 26 : 7;
+    for (let i = 0; i < n; i++) {
+      const z = 3 + Math.random() * 5, el = h('i', { style: k === 'noel' ? `left:${(Math.random() * 100).toFixed(1)}%;width:${z.toFixed(1)}px;height:${z.toFixed(1)}px;animation-duration:${(9 + Math.random() * 9).toFixed(1)}s;animation-delay:-${(Math.random() * 18).toFixed(1)}s;--sw:${(Math.random() * 60 - 30).toFixed(0)}px`
+        : `top:${(8 + Math.random() * 60).toFixed(0)}%;animation-duration:${(12 + Math.random() * 12).toFixed(0)}s;animation-delay:-${(Math.random() * 20).toFixed(0)}s;scale:${(.6 + Math.random() * .7).toFixed(2)}` });
+      if (k !== 'noel') el.innerHTML = '<svg viewBox="0 0 48 20" width="40"><path fill="currentColor" d="M24 6l2-4 2 4c6-5 13-5 19-2-4 2-5 6-5 9-4-3-8-2-10 1-3-2-6-1-8 5-2-6-5-7-8-5-2-3-6-4-10-1 0-3-1-7-5-9 6-3 13-3 19 2l2-4z"/></svg>';
+      f.append(el);
+    }
+  }
+
   // ---------- Défi du jour ----------
   // un seul essai par jour ; le tirage dépend de la date du téléphone
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -2051,7 +2249,7 @@
   // ---------- Succès ----------
   // d : [actuel, objectif] ; r : récompense [type, clé]
   const MED = { cup: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4.500c0 3 1.200 4.500 3.700 4.800M16 5h3.500c0 3-1.200 4.500-3.700 4.800M12 13v4M8.500 20h7M10 17h4v3h-4z', star: 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.900l-5.300 2.800 1.100-5.900L3.500 9.700l5.900-.8z', fire: 'M12 3c1 4 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2.500 1.500-3.500 2-5.500 1.500.5 2.300 1.500 2.500 3C12.500 9 12.500 6 12 3z', bolt: 'M13 3 5.500 13.500H11L10 21l8-11h-5.500z', target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', cross: 'M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z', map: 'M4 6.500 9.500 4l5 2.500L20 4v13.500L14.500 20l-5-2.500L4 20zM9.500 4v13.500M14.500 6.500V20', cal: 'M5 6h14v14H5zM5 10.500h14M9 3.500V7M15 3.500V7', q: 'M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.200-1.500 2.300M12 18.500h.01', crown: 'M4 8l4 4 4-7 4 7 4-4-1.500 10h-13z', people: 'M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 19c0-3.500 2.500-5.500 5.500-5.500S14 15.500 14 19M15.500 11a2.500 2.500 0 1 0 0-5M17 13.500c2.500.3 4 2.300 4 5.500' };
-  const CATS = ['Parties', 'Coups', 'Exploration', 'Défi du jour', 'Énigmes'];
+  const CATS = ['Parties', 'Coups', 'Exploration', 'Défi du jour', 'Énigmes', 'Événements'];
   const ACH = [
     { id: 'p1', c: 0, i: 'star', t: 1, n: 'Premier pas', d: 'Terminer une partie', f: D => [D.L.length, 1] },
     { id: 'v1', c: 0, i: 'cup', t: 1, n: 'Première victoire', d: 'Gagner une partie', f: D => [D.W.length, 1], r: ['rack', 'liege'] },
@@ -2078,8 +2276,13 @@
     { id: 'db', c: 3, i: 'cup', t: 3, n: 'Plus fort que Fort', d: 'Égaler ou battre le bot Fort au défi du jour', f: D => [D.H.filter(x => x[1].r && x[1].s >= x[1].r).length, 1] },
     { id: 'e10', c: 4, i: 'q', t: 1, n: 'Curieux', d: 'Résoudre 10 énigmes', f: D => [D.P.filter(x => x.s).length, 10], r: ['rack', 'formica'] },
     { id: 'e30', c: 4, i: 'q', t: 3, n: 'Œil de lynx', d: 'Obtenir 3 étoiles à 30 énigmes', f: D => [D.P.filter(x => x.s === 3).length, 30], r: ['rack', 'neon'] },
-    { id: 'e60', c: 4, i: 'crown', t: 3, n: 'Plus rien à résoudre', d: 'Résoudre les ' + PZ.length + ' énigmes', f: D => [D.P.filter(x => x.s).length, PZ.length] }
+    { id: 'e60', c: 4, i: 'crown', t: 3, n: 'Plus rien à résoudre', d: 'Résoudre les ' + PZ.length + ' énigmes', f: D => [D.P.filter(x => x.s).length, PZ.length] },
+    { id: 'b6', c: 0, i: 'people', t: 3, n: 'Tour de table', d: 'Battre les six bots', f: D => [new Set(D.W.flatMap(g => g.wh || [])).size, 6] },
+    { id: 'noel', c: 5, i: 'star', t: 3, season: 'noel', n: 'Sous le sapin', d: 'Gagner une partie sur le plateau Sapin, du 1er décembre au 6 janvier', f: D => [D.W.filter(g => g.b === 'sapin' && CC.season(new Date(g.d)) === 'noel').length, 1], r: ['tiles', 'or'] },
+    { id: 'hallo', c: 5, i: 'fire', t: 3, season: 'halloween', n: 'Même pas peur', d: 'Gagner une partie sur le plateau Citrouille, du 17 octobre au 2 novembre', f: D => [D.W.filter(g => g.b === 'citrouille' && CC.season(new Date(g.d)) === 'halloween').length, 1], r: ['tiles', 'potiron'] }
   ];
+  // un succès de saison ne s'affiche que pendant son événement, ou une fois gagné
+  const achSeen = (a) => !a.season || a.season === CC.season() || !!gotAch()[a.id];
   // défis du mois : trois tirés de cette liste, les mêmes pour tout le monde
   const MONTHLY = [
     { id: 'w', i: 'cup', n: 'Gagner 8 parties', f: D => [D.W.length, 8] },
@@ -2136,17 +2339,18 @@
   }
   function statTabs(on) { return h('div', { class: 'chips st-tabs', role: 'tablist' }, ...['Statistiques', 'Succès'].map((t, k) => h('button', { class: 'chip' + (k === on ? ' on' : ''), role: 'tab', 'aria-selected': k === on ? 'true' : 'false', onclick: () => k ? showAch() : showStats() }, t))); }
   function showAch() {
-    const got = gotAch(), D = achData(), k = monthKey(), M = achData(null, k), n = ACH.filter(a => got[a.id]).length;
+    const got = gotAch(), D = achData(), k = monthKey(), M = achData(null, k), V = ACH.filter(achSeen), n = V.filter(a => got[a.id]).length;
     const bar = (c, g) => h('span', { class: 'ach-bar' }, h('i', { style: 'width:' + Math.min(100, c / g * 100) + '%' }));
     const months = Object.keys(got).filter(x => x.startsWith('m:')).length;
     const box = h('div', { class: 'stats' }, statTabs(1),
       h('div', { class: 'pz-ch' }, h('b', null, 'Défis du mois'), h('span', null, new Date().toLocaleDateString('fr-FR', { month: 'long' }))));
     monthly().forEach(m => { const id = 'm:' + k + ':' + m.id, [c0, g] = m.f(M), c = got[id] ? g : Math.min(c0, g); box.append(h('div', { class: 'ach' + (got[id] ? ' got' : '') }, medalEl({ i: m.i, t: 3 }, !!got[id]), h('div', null, h('b', null, m.n), bar(c, g)), h('em', null, got[id] ? '✓' : c + ' / ' + g))); });
     if (months) box.append(h('p', { class: 'muted st-leg' }, months + ' défi' + (months > 1 ? 's' : '') + ' du mois réussi' + (months > 1 ? 's' : '') + ' au total'));
-    box.append(h('div', { class: 'pz-ch' }, h('b', null, 'Succès'), h('span', null, n + ' sur ' + ACH.length)));
+    box.append(h('div', { class: 'pz-ch' }, h('b', null, 'Succès'), h('span', null, n + ' sur ' + V.length)));
     CATS.forEach((cat, c) => {
+      if (!V.some(a => a.c === c)) return;
       box.append(h('span', { class: 'lbl' }, cat));
-      ACH.filter(a => a.c === c).forEach(a => {
+      V.filter(a => a.c === c).forEach(a => {
         const on = !!got[a.id], [cur, goal] = a.f(D), v = Math.min(cur, goal);
         box.append(h('div', { class: 'ach' + (on ? ' got' : '') }, medalEl(a, on), h('div', null, h('b', null, a.n), h('small', null, a.d), a.r ? h('small', { class: 'rw' }, (on ? 'Gagné : ' : 'À gagner : ') + rewardName(a.r)) : null, !on && goal > 1 ? bar(v, goal) : null), h('em', null, on ? '✓' : goal > 1 ? v + ' / ' + goal : '')));
       });
@@ -2168,7 +2372,7 @@
     const lv = bots.includes('expert') ? 'expert' : bots.includes('moyen') ? 'moyen' : bots.length ? 'facile' : null;
     L.push({ id: sig, d: Date.now(), k: G.kind, lv, b: st.settings.board, w: !me.resigned && st.winners.includes(vi) ? 1 : 0,
       s: me.resigned ? plays.reduce((a, e) => a + (e.pts || 0), 0) : me.score, n: plays.length, md: st.settings.mode, hc: st.settings.hardcore ? 1 : 0, np: st.players.length,
-      hit: st.bands.filter(b => plays.some(e => (e.sums || []).some(x => parseInt(x, 10) >= b[0] && parseInt(x, 10) <= b[1]))).length, bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
+      hit: st.bands.filter(b => plays.some(e => (e.sums || []).some(x => parseInt(x, 10) >= b[0] && parseInt(x, 10) <= b[1]))).length, wh: st.players.filter(p => p.bot && p.who).map(p => p.who), bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
     store.set('cc_stats', L.slice(-1000));
     checkAch();
   }
@@ -2195,6 +2399,8 @@
         h('p', { class: 'muted st-leg' }, '✓ et couleur pleine : partie gagnée'));
       const lv = [['facile', 'Bot Facile'], ['moyen', 'Bot Moyen'], ['expert', 'Bot Fort'], [null, 'En ligne']].map(([k, t]) => [t, L.filter(g => k ? g.k === 'solo' && g.lv === k : g.k === 'online')]).filter(r => r[1].length);
       const sb = L.reduce((a, g) => a + g.sb, 0);
+      const vs = Object.keys(CC.BOTS).map(id => [CC.BOTS[id], L.filter(g => (g.wh || []).includes(id))]).filter(x => x[1].length);
+      if (vs.length) box.append(h('span', { class: 'lbl' }, 'Contre chaque bot'), h('div', { class: 'vs' }, ...vs.map(([B, a]) => h('div', null, avatar(B), h('b', null, B.name), h('small', null, a.filter(g => g.w).length + ' / ' + a.length)))));
       box.append(h('dl', { class: 'gs' }, ...lv.map(([t, a]) => { const w = a.filter(g => g.w).length; return h('div', null, h('dt', null, t), h('dd', null, w + ' gagnée' + (w > 1 ? 's' : '') + ' sur ' + a.length)); }),
         h('div', null, h('dt', null, 'Super-bonus (6 jetons d’un coup)'), h('dd', null, String(sb)))));
     }
@@ -2210,7 +2416,7 @@
 
   function rematch() {
     const st = G.st;
-    const players = st.players.map(p => ({ id: p.id, name: p.name, bot: p.bot }));
+    const players = st.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, who: p.who, color: p.color, symbol: p.symbol }));
     const ns = CC.newGame(st.settings, players);
     G.missed = null; G.ghost = null;
     if (G.kind === 'online') { ns.host = st.host; G.hintsUsed = {}; store.set('cc_hints_' + G.code, {}); G.ended = false; commit(ns); }
@@ -2311,6 +2517,13 @@
 <li><b>Succès</b> : gagnés pour toujours, ils débloquent des chevalets et des pions. Trois <b>défis du mois</b> changent le 1er de chaque mois.</li>
 </ul>
 </details>
+<details name="regles"><summary><span class="no">12</span>Les bots et la télé</summary>
+<ul>
+<li><b>Six bots</b>, chacun son caractère : Armand et Arielle sont faciles, Patrice et Gisèle moyens, Bertrand et Colette redoutables. Ils commentent la partie ; le menu permet de les faire taire.</li>
+<li><b>Écran de télé</b> : en ligne, une télé ou un ordinateur peut montrer le plateau et les scores en grand pendant que chacun joue depuis son téléphone. Menu de la partie, « Afficher sur une télé ».</li>
+<li><b>Événements</b> : à Noël et à Halloween, un plateau spécial apparaît, avec des jetons à gagner.</li>
+</ul>
+</details>
 <details name="regles"><summary><span class="no">i</span>À propos</summary>
 <p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
 <p>Adaptation libre et non officielle.</p>
@@ -2345,6 +2558,7 @@
     // certains styles se gagnent avec les succès
     const styleCard = (box, kind, k, name, on, attrs, sw, pick) => {
       const lock = rewardLock(kind, k);
+      if (lock && !achSeen(lock)) return;
       box.append(h('button', Object.assign({ class: 'rkcard' + (on ? ' on' : '') + (lock ? ' locked' : ''), onclick: (e) => {
         if (lock) { toast('À gagner avec le succès « ' + lock.n + ' » : ' + lock.d, 4200); return; }
         pick(); savePrefs(); applyRack(); box.querySelectorAll('.rkcard').forEach(b => b.classList.toggle('on', b === e.currentTarget));
@@ -2370,7 +2584,7 @@
   }
   const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
-  const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer' };
+  const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer', or: 'Or', potiron: 'Potiron' };
   function applyRack() { const r = prefs.rack && prefs.rack !== 'theme' ? prefs.rack : ''; if (r) document.documentElement.dataset.rack = r; else delete document.documentElement.dataset.rack;
     const t = prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : ''; if (t) document.documentElement.dataset.tiles = t; else delete document.documentElement.dataset.tiles; }
   applyRack();
@@ -2396,6 +2610,8 @@
   $('#meChip').onclick = openProfile;
   $('#btnStats').onclick = () => showStats();
   $('#btnDaily').onclick = openDaily;
+  $('#btnTv').onclick = () => openTv();
+  $('#btnLobbyTv').onclick = tvHelp;
   $('#btnPuzzles').onclick = showPuzzles;
   setTimeout(() => checkAch(), 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
@@ -2405,6 +2621,7 @@
   if (prefs.version !== VERSION) { if (prefs.version) setTimeout(() => toast('Mise à jour installée · version ' + VERSION, 3500), 600); prefs.version = VERSION; savePrefs(); }
   const qp = new URLSearchParams(location.search);
   const jc = qp.get('join');
+  if (qp.has('tv')) setTimeout(() => openTv(qp.get('tv')), 60);
   if (qp.has('defi') && !jc) setTimeout(openDaily, 300);
   if (jc) {
     if (myGames().includes(jc.toUpperCase())) joinFlow(jc, true);

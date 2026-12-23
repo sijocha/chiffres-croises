@@ -109,3 +109,23 @@ console.log('OK — dizaines et super-bonus');
   });
   console.log('OK — énigmes');
 }
+
+// bots à caractère : parties complètes sur les plateaux de saison, sans coup refusé
+{
+  for (const board of ['sapin', 'citrouille', 'classique']) {
+    const ids = Object.keys(CC.BOTS);
+    for (let g = 0; g < 3; g++) {
+      let s = CC.newGame({ board }, [0, 1].map(k => ({ name: ids[g * 2 + k], who: ids[g * 2 + k], bot: CC.BOTS[ids[g * 2 + k]].level })));
+      assert.strictEqual(s.cells[s.center], 'S'); assert.strictEqual(s.players[0].who, ids[g * 2]);
+      let guard = 0;
+      while (s.status === 'playing' && guard++ < 300) {
+        const m = CC.botMove(s, s.turn);
+        const r = m.type === 'play' ? CC.play(s, s.turn, m.placements) : m.type === 'exchange' ? CC.exchange(s, s.turn, m.ids) : CC.pass(s, s.turn);
+        assert.ok(r.ok, r.error); s = r.state;
+      }
+      assert.strictEqual(s.status, 'over');
+    }
+  }
+  assert.strictEqual(CC.season(new Date(2026, 11, 25)), 'noel'); assert.strictEqual(CC.season(new Date(2027, 0, 7)), null); assert.strictEqual(CC.season(new Date(2026, 9, 31)), 'halloween');
+  console.log('OK — bots à caractère et saisons');
+}

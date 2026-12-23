@@ -1013,6 +1013,10 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 
 /* ---------- Fond : uni, avec le grain du papier ---------- */
 #bg{position:fixed;inset:0;pointer-events:none;background:var(--grain)}
+/* matières photographiées (tools/import-matiere.py) */
+[data-theme="encre"]{--mat:url(../art/encre.webp)}
+[data-theme="encre"] #bg{background:var(--mat) 50% 0/cover}
+[data-theme="encre"] .sheet{background:linear-gradient(rgba(5,40,26,.42),rgba(5,40,26,.42)),var(--mat) 50% 0/max(100%,475px) auto,#123f2e}
 [data-theme="mono"] :is(#bg,.fall){display:none}
 .menu .btn.big:nth-of-type(n){rotate:none}
 

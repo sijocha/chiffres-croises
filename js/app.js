@@ -17,16 +17,16 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.4 · 24 déc. 2026';
+  const VERSION = '2.5 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Montagnes, soleil corail'],
-    encre: ['Nuit', 'Forêt au clair de lune'],
-    beton: ['Brume', 'Collines dans la brume'],
-    chantier: ['Soleil', 'Dunes et soleil rouge'],
-    plan: ['Abysse', 'Houle et lune ambrée'],
+    papier: ['Craie', 'Crème, corail et vert'],
+    encre: ['Nuit', 'Vert profond, orange'],
+    beton: ['Brume', 'Gris clair, vert canard'],
+    chantier: ['Soleil', 'Moutarde, brique et brun'],
+    plan: ['Abysse', 'Bleu nuit, ambre'],
     mono: ['Graphite', 'Noir uni, économe'],
-    vice: ['Crépuscule', 'Coucher de soleil, palmiers']
+    vice: ['Crépuscule', 'Violet, rose et orange']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }

@@ -1020,9 +1020,8 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 [data-theme="plan"]{--art:url(../art/plan.webp);--art-t:url(../art/plan-titre.webp)}
 [data-theme="vice"]{--art:url(../art/vice.webp);--art-t:url(../art/vice-titre.webp)}
 [data-theme="mono"] :is(#bg,.fall){display:none}
-/* accueil : le dessin est sur la boîte, la page reste un papier nu */
-body:has(:is(#home,#setup,#lobby,#puzzles).active) #bg{background-size:auto 250%;background-position:50% 0}
-body:has(:is(#home,#setup,#lobby,#puzzles).active):is([data-theme="vice"] *) #bg{background:none}
+/* accueil et réglages : papier nu, la composition est sur la boîte et en partie */
+body:has(:is(#home,#setup,#lobby).active) #bg{background:var(--grain)}
 @media (min-aspect-ratio:1/1){#bg{background-image:var(--art-t)}}
 /* la phrase du tour est imprimée sur une étiquette de papier, lisible sur le dessin */
 #infoText:not(:empty){padding:4px 13px;border-radius:8px;color:var(--on-table);background:var(--table-b);text-shadow:none!important;text-wrap:balance}

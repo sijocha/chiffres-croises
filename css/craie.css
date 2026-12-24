@@ -26,6 +26,8 @@
 /* écrans de réglage : beaucoup de texte, les lignes restent en retrait */
 #lines{transition:opacity .4s}
 body:has(:is(#setup,#lobby).active) #lines{opacity:.22}
+/* en partie : fond uni, rien ne bouge derrière le plateau */
+body:has(:is(#game,#tv).active) #lines{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 
 /* ---------- Boutons : contour franc, remplissage depuis le doigt ---------- */
 html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--cream);--bgc:var(--paper);rotate:none;text-shadow:none;

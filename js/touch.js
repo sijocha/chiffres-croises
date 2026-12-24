@@ -67,8 +67,23 @@
     l.addEventListener('click', () => { if (!on()) return; l.dataset.c = NEXT[l.dataset.c]; l.classList.add('tap'); setTimeout(() => l.classList.remove('tap'), 130); if (navigator.vibrate) navigator.vibrate(6); });
   });
 
-  // les lignes ne tournent que si on les voit
-  const sync = () => { if (!lines) return; (on() && !document.hidden && !still.matches) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
+  // les lignes ne tournent que si on les voit : jamais pendant une partie
+  const playing = () => ['game', 'tv'].some(i => document.getElementById(i).classList.contains('active'));
+  const sync = () => { if (!lines) return; (on() && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  document.addEventListener('visibilitychange', sync); still.addEventListener('change', sync); sync();
+  document.addEventListener('visibilitychange', sync); still.addEventListener('change', sync);
+
+  // mise à jour toute seule : une appli rouverte depuis l'arrière-plan garde l'ancienne version, on la recharge depuis l'accueil
+  const mine = (/app\.js\?v=([\w-]+)/.exec((document.querySelector('script[src*="js/app.js"]') || {}).src) || [])[1];
+  let fresh = false, asked = 0;
+  const apply = () => { if (fresh && document.getElementById('home').classList.contains('active') && !document.querySelector('dialog[open]') && !cur) { fresh = false; location.reload(); } };
+  async function check() {
+    if (!mine || mine === 'dev' || document.hidden || Date.now() - asked < 60000) return;
+    asked = Date.now();
+    try { const t = await (await fetch('index.html', { cache: 'no-store' })).text(), v = (/app\.js\?v=([\w-]+)/.exec(t) || [])[1]; if (v && v !== mine) { fresh = true; apply(); } } catch (e) { /* hors ligne */ }
+  }
+  document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); addEventListener('focus', check);
+  const seen = new MutationObserver(() => { sync(); apply(); });
+  for (const i of ['home', 'game', 'tv']) seen.observe(document.getElementById(i), { attributes: true, attributeFilter: ['class'] });
+  sync(); check();
 })();

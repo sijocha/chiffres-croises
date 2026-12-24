@@ -1059,3 +1059,4 @@ html[data-rack=nuit],[data-rack-prev=nuit]{--rk:var(--rack-a);--rk-img:none;--rk
 ::-webkit-scrollbar{display:none}
 
 .add-row .btn[hidden]{display:none}
+@media (max-width:380px){.me-row .me-chip .me-n{font-size:15px}.me-row .me-chip{gap:9px;padding-right:10px}}

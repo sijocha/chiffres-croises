@@ -12,12 +12,12 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
-  if (!['auto','papier','encre','beton','chantier','plan','mono','vice'].includes(prefs.theme)) prefs.theme = 'auto';
+  if (!['auto','papier','encre','beton','chantier','plan','mono','vice','synth'].includes(prefs.theme)) prefs.theme = 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '2.9 · 24 déc. 2026';
+  const VERSION = '3.0 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Crème et corail'],
@@ -26,12 +26,13 @@
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
     mono: ['Graphite', 'Noir uni, économe'],
-    vice: ['Crépuscule', 'Violet et rose vif']
+    vice: ['Crépuscule', 'Nuit néon, rose et cyan'],
+    synth: ['Synthé', 'Noir, magenta et cobalt']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
-  const THEME_RACK = { papier: 'chene', encre: 'noyer', beton: 'chrome', chantier: 'noyer', plan: 'chrome', vice: 'laiton', mono: 'ardoise' };
+  const THEME_RACK = { papier: 'chene', encre: 'noyer', beton: 'chrome', chantier: 'noyer', plan: 'chrome', vice: 'nuit', synth: 'nuit', mono: 'ardoise' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
@@ -2546,7 +2547,7 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const COL = { papier: '#f2ead8', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#3b1a6b', mono: '#000' }, bg = COL[k === 'auto' ? 'papier' : k];
+      const COL = { papier: '#f2ead8', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#0b0f2b', synth: '#06070a', mono: '#000' }, bg = COL[k === 'auto' ? 'papier' : k];
       const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),

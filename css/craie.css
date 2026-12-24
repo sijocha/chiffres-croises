@@ -8,7 +8,7 @@
 @property --h{syntax:"<length>";inherits:false;initial-value:0px}
 :is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]){
   --title:"Inter",system-ui,sans-serif;--ui:"Inter",system-ui,sans-serif;--num:"Inter",system-ui,sans-serif;
-  --tr:2.5px;--r-sm:11px;--r-md:13px;--grain:none;--lift:0 0 transparent;--lift-hi:0 0 transparent;--table-pat:none;--pat-size:auto;--vig:transparent;--table-tex:none;
+  --tr:2.5px;--r-sm:13px;--r-md:13px;--r-lg:18px;--grain:none;--lift:0 0 transparent;--lift-hi:0 0 transparent;--table-pat:none;--pat-size:auto;--vig:transparent;--table-tex:none;
   --accent:var(--red);--accent-hi:var(--red);--accent-ink:var(--on-1);--ok-c:var(--blue);--bad-c:var(--red);--r2:var(--yel);--r3:var(--red);--p10:var(--blue);--premInk:var(--on-3);
   --s1:var(--yel);--s2:var(--red);--s3:var(--blue);--s4:var(--k);
 }
@@ -240,3 +240,17 @@ html[data-theme="aube"] :is(.hero,.opts,.lobby-settings,.lobby-players){backgrou
 html[data-theme="aube"] .me-stats{--bgc:var(--blue)}html[data-theme="aube"] #home .mg.mine{--bgc:#ececdc;box-shadow:inset 0 0 0 var(--tr) var(--yel)}
 html[data-theme="aube"] #btnSeason{--bgc:var(--sea)}
 html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .legend.ls{color:var(--on-k)!important}html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .legend.l2{color:var(--on-3)!important}html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .legend.l3{color:var(--on-1)!important}html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .legend.l10{color:var(--on-2)!important}html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .legend{box-shadow:none}
+
+/* ---------- Rayons : une seule échelle ----------
+   13 px pour tout ce qui se touche, 18 px pour les grandes boîtes, 9 px pour les petites pastilles,
+   et un cinquième du côté pour tout jeton, carte ou case, quelle que soit sa taille. */
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.hero,.code,.peek>div),html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .hero::before,.peek>div{border-radius:18px}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.btn.big .ico,.rules .no,.bot-lv,.qr-img,.info .ok,.info .bad,#infoText:not(:empty)){border-radius:9px}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .cell,html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .cell .tile{border-radius:calc(var(--cs) * .2)}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.rack .tile,.ghost-tile,.ex-rack .tile,.jgrid .tile){border-radius:11px}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .lt{border-radius:12px}html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.dturns i,.pz-grid button){border-radius:12px}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.tile,.ghost-tile)::before{border-radius:inherit!important}
+/* sous un jeton posé, la case s'efface : sa couleur ne dépasse plus dans les coins */
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .cell:has(>.tile:not(.pending,.ghost,.hid)){background:none;box-shadow:none}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .pz-goal{box-shadow:inset 0 0 0 var(--tr) var(--o)}
+html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .gtop .iconbtn{margin-bottom:4px}

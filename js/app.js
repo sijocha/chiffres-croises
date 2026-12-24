@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.2 · 24 déc. 2026';
+  const VERSION = '4.3 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -559,12 +559,14 @@
   window.ccPreview = (cv, key) => drawPreview(cv, key);
   function drawPreview(cv, key) {
     const b = CC.buildCells(key), n = b.size, ctx = cv.getContext('2d');
-    const W = cv.width, s = W / n;
-    ctx.fillStyle = cssVar('--frame'); ctx.fillRect(0, 0, W, W);
+    const W = cv.width, s = W / n, soft = !!ctx.roundRect && ['papier', 'vice', 'aube'].includes(document.documentElement.dataset.theme);
+    ctx.fillStyle = cssVar(soft ? '--paper' : '--frame'); ctx.fillRect(0, 0, W, W);
+    const line = cssVar('--cell-line'); ctx.lineWidth = Math.max(0.6, s * 0.04);
     const col = { '': cssVar('--cell'), R2: cssVar('--r2'), R3: cssVar('--r3'), P10: cssVar('--p10'), S: cssVar('--start'), X: cssVar('--blocked') };
     for (let i = 0; i < n * n; i++) {
       ctx.fillStyle = col[b.cells[i]] || col[''];
-      ctx.fillRect((i % n) * s + 0.6, Math.floor(i / n) * s + 0.6, s - 1.2, s - 1.2);
+      const x = (i % n) * s + 0.6, y = Math.floor(i / n) * s + 0.6, c = s - 1.2;
+      if (soft) { ctx.beginPath(); ctx.roundRect(x, y, c, c, c * 0.2); ctx.fill(); if (!b.cells[i]) { ctx.strokeStyle = line; ctx.stroke(); } } else ctx.fillRect(x, y, c, c);
     }
   }
 

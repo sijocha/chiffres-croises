@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.0 · 24 déc. 2026';
+  const VERSION = '4.1 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -2553,7 +2553,7 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#0b0f2b 20%,#4a1762 62%,#ff5c86 115%)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
+      const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#33195a,#b83f7c 62%,#2a1338 64%)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
       const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),

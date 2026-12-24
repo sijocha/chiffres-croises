@@ -1,7 +1,7 @@
 /* Sensations au toucher : un bouton maintenu se remplit depuis le doigt et le suit ; les lettres du titre changent de couleur. */
 (() => {
   'use strict';
-  const root = document.documentElement, on = () => root.dataset.theme === 'papier';
+  const root = document.documentElement, on = () => ['papier', 'vice', 'aube'].includes(root.dataset.theme);
   const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel,.rules summary';
   // boutons qui font avancer : l'action part quand le bouton est plein, pas quand le doigt se lève
   const GO = '#home .btn.big,#btnStart,#btnLaunch,#btnReady,.play,.mg-open,dialog .btn.primary';
@@ -130,7 +130,7 @@
 
   // les lignes ne tournent que si on les voit : jamais pendant une partie
   const playing = () => ['game', 'tv'].some(i => document.getElementById(i).classList.contains('active'));
-  const sync = () => { if (!lines) return; (on() && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
+  const sync = () => { if (!lines) return; (on() && root.dataset.theme !== 'aube' && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   document.addEventListener('visibilitychange', sync); still.addEventListener('change', sync);
 

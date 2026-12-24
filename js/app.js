@@ -12,26 +12,26 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
-  if (!['auto','papier','encre','beton','chantier','plan','vice','synth'].includes(prefs.theme)) prefs.theme = prefs.theme === 'mono' ? 'synth' : 'auto';
+  if (!['auto','papier','aube','encre','chantier','plan','vice','synth'].includes(prefs.theme)) prefs.theme = ({ mono: 'synth', beton: 'aube' })[prefs.theme] || 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.9 · 24 déc. 2026';
+  const VERSION = '4.0 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
+    aube: ['Aube', 'Orange, grenat et bleu d’eau'],
     encre: ['Nuit', 'Vert profond, orange'],
-    beton: ['Brume', 'Gris clair, vert canard'],
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
-    vice: ['Crépuscule', 'Nuit néon, rose et cyan'],
+    vice: ['Crépuscule', 'Néons, palmiers et baie'],
     synth: ['Synthé', 'Noir, magenta et cobalt']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
-  const THEME_RACK = { papier: 'trait', encre: 'noyer', beton: 'chrome', chantier: 'noyer', plan: 'chrome', vice: 'nuit', synth: 'nuit' };
+  const THEME_RACK = { papier: 'trait', encre: 'noyer', chantier: 'noyer', plan: 'chrome', vice: 'trait', aube: 'trait', synth: 'nuit' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
@@ -2463,7 +2463,7 @@
 <details name="regles"><summary><span class="no">3</span>Jouer un coup</summary>
 <ul>
 <li>Posez un ou plusieurs jetons <b>sur une même ligne ou une même colonne</b>, sans laisser de trou.</li>
-<li>Le premier coup couvre la case centrale <span class="legend" style="background:var(--start)">★</span> et aligne au moins 2 jetons.</li>
+<li>Le premier coup couvre la case centrale <span class="legend ls" style="background:var(--start)">★</span> et aligne au moins 2 jetons.</li>
 <li>Ensuite, vos jetons doivent <b>toucher</b> des jetons déjà posés.</li>
 <li>Tous les alignements de 2 jetons ou plus que vous créez ou prolongez, en ligne comme en colonne, doivent tomber sur une cible. Sinon le coup est refusé.</li>
 <li>Vous reprenez ensuite dans la pioche de quoi revenir à 6 jetons.</li>
@@ -2472,8 +2472,8 @@
 <details name="regles"><summary><span class="no">4</span>Compter les points</summary>
 <ul>
 <li>Chaque combinaison rapporte <b>la valeur de la cible + le nombre de jetons</b> qui la composent.</li>
-<li><span class="legend" style="background:var(--r2);color:var(--ink)">×2</span> et <span class="legend" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case, si vous y posez un jeton.</li>
-<li><span class="legend" style="background:var(--p10)">+10</span> ajoute 10 points.</li>
+<li><span class="legend l2" style="background:var(--r2);color:var(--ink)">×2</span> et <span class="legend l3" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case, si vous y posez un jeton.</li>
+<li><span class="legend l10" style="background:var(--p10)">+10</span> ajoute 10 points.</li>
 <li>Un coup qui forme plusieurs combinaisons les additionne toutes.</li>
 <li><b>Super-bonus</b> : +10 si vous posez vos 6 jetons en un seul coup.</li>
 </ul>
@@ -2553,7 +2553,7 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const COL = { papier: '#f7f0e1', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#0b0f2b', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
+      const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#0b0f2b 20%,#4a1762 62%,#ff5c86 115%)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
       const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
@@ -2613,7 +2613,7 @@
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
   const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer', or: 'Or', potiron: 'Potiron' };
   // sapin dessiné, dans le style des autres icônes
-  function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" fill="#1d4636"/><path d="M10.700 19.500h2.600V23h-2.600z" fill="#8a5a2b"/></svg>'; return e; }
+  function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" style="fill:var(--tree,#1d4636)"/><path d="M10.700 19.500h2.600V23h-2.600z" style="fill:var(--trunk,#8a5a2b)"/></svg>'; return e; }
   function applyRack() { document.documentElement.dataset.rack = rackMat(prefs.rack);
     const t = prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : ''; if (t) document.documentElement.dataset.tiles = t; else delete document.documentElement.dataset.tiles; }
   applyRack();

@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.5 · 24 déc. 2026';
+  const VERSION = '3.6 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -524,7 +524,7 @@
       if (B.hidden && !(B.season && B.season === CC.season())) continue;
       const cv = h('canvas', { width: 120, height: 120 });
       drawPreview(cv, k);
-      bc[B.season ? 'prepend' : 'append'](h('button', { class: 'bcard' + (s.board === k ? ' on' : '') + (B.season ? ' ev' : ''), onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
+      bc[B.season ? 'prepend' : 'append'](h('button', { class: 'bcard' + (s.board === k ? ' on' : '') + (B.season ? ' ev' : ''), 'data-board': k, 'data-name': B.name, onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
     }
     const rc = $('#rangeChips'); rc.innerHTML = '';
     for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles))); }
@@ -556,6 +556,7 @@
   $('#optHardcore').onchange = (e) => { S.settings.hardcore = e.target.checked; if (e.target.checked) S.settings.hints = false; renderSetup(); };
 
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  window.ccPreview = (cv, key) => drawPreview(cv, key);
   function drawPreview(cv, key) {
     const b = CC.buildCells(key), n = b.size, ctx = cv.getContext('2d');
     const W = cv.width, s = W / n;

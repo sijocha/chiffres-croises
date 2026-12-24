@@ -30,12 +30,12 @@ body:has(:is(#setup,#lobby).active) #lines{opacity:.22}
 body:has(:is(#game,#tv).active) #lines{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 
 /* ---------- Boutons : contour franc, remplissage depuis le doigt ---------- */
-html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--cream);--bgc:var(--paper);rotate:none;text-shadow:none;
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--cream);--bgc:var(--paper);rotate:none;text-shadow:none;
   background:radial-gradient(circle at var(--px,50%) var(--py,50%),color-mix(in srgb,var(--f) 84%,#fff) calc(var(--h) - .7px),transparent var(--h)),radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);
-  box-shadow:inset 0 0 0 var(--tr) var(--k);transition:--r .28s cubic-bezier(.3,0,.6,1),--h .15s,color .16s,scale .2s,translate .15s}
-html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press{--r:var(--rm,400px);--h:30px;color:var(--of);scale:.985;transform:none;transition:--r .52s cubic-bezier(.25,.75,.35,1),--h .3s .1s,color .14s .07s,scale .2s}
-html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press :is(small,b,span:not(.ico,.pi,.rk-lock,.bot-lv,.tile,.rk-sw,.tl-sw,.tl-sw *)){color:inherit;transition:color .14s .07s}
-html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary):active{transform:none}
+  box-shadow:inset 0 0 0 var(--tr) var(--k);transition:--h .15s,color .16s,scale .2s,translate .15s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel:where(:not(.tile)),:where(.rules) summary).press{--h:30px;color:var(--of);scale:.985;transform:none;transition:--h .3s .1s,color .14s .07s,scale .2s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel:where(:not(.tile)),:where(.rules) summary).press :is(small,b,span:not(.ico,.pi,.rk-lock,.bot-lv,.tile,.rk-sw,.tl-sw,.tl-sw *)){color:inherit;transition:color .14s .07s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel:where(:not(.tile)),:where(.rules) summary):active{transform:none}
 html[data-theme="papier"] :is(.btn.primary,.btn.accent,.play:not(:disabled),.chip.on){--bgc:var(--red);--f:var(--k);color:var(--accent-ink);box-shadow:none;transform:none}
 html[data-theme="papier"] .btn.ghost-ink{box-shadow:none}
 html[data-theme="papier"] .play:disabled{color:var(--faint);box-shadow:inset 0 0 0 var(--tr) #c9c1b0}
@@ -101,5 +101,13 @@ html[data-theme="papier"] :is(input:not([type=checkbox],[type=range]),select,tex
 html[data-theme="papier"] .opt input[type=checkbox]{background:var(--paper);box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .opt input[type=checkbox]::after{top:7px;left:7px;width:16px;height:16px;background:var(--k);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked{background:var(--blue);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked::after{left:27px;background:var(--cream)}
 html[data-theme="papier"] :is(.opts,.lobby-players,.rank li,.st-t,.card){box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules details{box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules summary{box-shadow:none;border-radius:var(--r-md)}html[data-theme="papier"] .rules .no{background:var(--k);color:var(--cream);box-shadow:none}
 html[data-theme="papier"] .bot-lv{border-radius:7px;background:var(--blue)}html[data-theme="papier"] .bot-lv.l-moyen{background:var(--yel);color:var(--k)}html[data-theme="papier"] .bot-lv.l-expert{background:var(--red)}
-@media (prefers-reduced-motion:reduce){html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){transition:color .1s}}
+@media (prefers-reduced-motion:reduce){html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel:where(:not(.tile)),:where(.rules) summary){transition:color .1s}}
 html[data-theme="papier"] #btnDaily small{font-size:clamp(11px,3vw,12px)}
+
+html[data-theme="papier"] .prow .rm{--f:var(--red);color:var(--k)}html[data-theme="papier"] .prow .rm.press{color:var(--cream)}
+/* plateau agrandi pendant l'appui */
+.peek{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;pointer-events:none;background:rgba(247,240,225,0);transition:background .26s}
+.peek.open{background:rgba(247,240,225,.86)}
+.peek>div{display:grid;gap:4px;width:min(88vw,440px);padding:14px 14px 18px;border-radius:20px;text-align:center;color:#20232b;background:#f7f0e1;box-shadow:inset 0 0 0 3px #20232b;opacity:0;transform:translate(var(--fx),var(--fy)) scale(var(--fs));transition:transform .3s cubic-bezier(.2,.9,.25,1),opacity .16s}
+.peek.open>div{opacity:1;transform:none}
+.peek canvas{width:100%;aspect-ratio:1;border-radius:11px;display:block;margin-bottom:8px}.peek b{font:800 23px/1.15 var(--title);letter-spacing:-.02em}.peek span{font:600 14px/1.4 var(--ui);color:#575963}

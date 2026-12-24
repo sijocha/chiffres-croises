@@ -506,9 +506,11 @@ html.vt .screen.active{animation:none}
 .pill:active{transform:translateY(2px)}
 .pill .pi{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 15px var(--num);color:var(--ivory-ink);
   background:radial-gradient(120% 90% at 30% 20%,var(--ivory-hi),var(--ivory) 55%,var(--ivory-lo));box-shadow:inset 0 1px 0 var(--shine,#fff),inset 0 -2px 0 rgba(120,90,40,.3),0 1px 2px rgba(0,0,0,.25)}
-.add-row{display:flex;gap:8px;padding:0 126px 0 52px;margin:0}
-.add-row .btn{flex:1;height:44px;min-width:0;padding:0 10px;border-radius:var(--r-sm);font-size:15px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--on-table) 35%,transparent)}
-.add-row .btn[hidden]{display:none}
+.add-row{display:flex;gap:8px;padding:0 0 0 52px;margin:0}
+/* deux boutons côte à côte : toute la largeur, pour que les textes tiennent */
+.add-row:has(#btnAddPlayer:not([hidden])):has(#btnAddBot:not([hidden])){padding-left:0}
+.add-row .btn{flex:0 1 auto;height:44px;min-width:0;padding:0 10px;border-radius:var(--r-sm);font-size:15px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--on-table) 35%,transparent)}
+
 @media (max-width:360px){.add-row{padding-right:0}}
 /* règles : chapitres repliables, texte non sélectionnable */
 dialog,.rules,.rules *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -656,6 +658,7 @@ svg.ico{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;s
 .act:disabled .ico{opacity:.55}
 .iconbtn .ico{width:22px;height:22px}
 .react-btn .ico{width:22px;height:22px}
+.add-row:has(#btnAddPlayer:not([hidden])):has(#btnAddBot:not([hidden])) .btn{flex:1 1 0;padding:0 8px;font-size:clamp(12.5px,3.55vw,14.5px)}
 .add-row .btn{display:flex;align-items:center;justify-content:center;gap:6px}
 .add-row .ico{width:16px;height:16px;stroke-width:2.6}
 .chat-btn .ico{width:24px;height:24px}
@@ -1081,3 +1084,5 @@ html[data-rack=nuit],[data-rack-prev=nuit]{--rk:var(--rack-a);--rk-img:none;--rk
 /* pas de zoom de page à deux doigts (celui du plateau reste), pas de barre de défilement */
 :where(*){touch-action:pan-x pan-y;scrollbar-width:none}
 ::-webkit-scrollbar{display:none}
+
+.add-row .btn[hidden]{display:none}

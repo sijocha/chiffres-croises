@@ -123,3 +123,11 @@ html[data-theme="papier"] .lobby-settings{rotate:none;box-shadow:none;border:var
 html[data-theme="papier"] .btn.big.primary:disabled{opacity:1;color:var(--faint);--bgc:var(--paper);box-shadow:inset 0 0 0 var(--tr) #c9c1b0}
 html[data-theme="papier"] .rank li{rotate:none}html[data-theme="papier"] .rank li.win{background:var(--red);box-shadow:none}html[data-theme="papier"] .handoff[open] .card{rotate:none}
 html[data-theme="papier"] :is(.toast,.bot-say,.coach-bubble,.ach-pop){background:var(--paper);box-shadow:none;border:var(--tr) solid var(--k)}html[data-theme="papier"] .ach-pop{border-color:var(--yel)}html[data-theme="papier"] .bot-say::before{top:-9px;background:var(--paper);box-shadow:none;border:solid var(--k);border-width:var(--tr) 0 0 var(--tr)}
+
+/* ajout de joueurs, défi du jour, énigmes, visite guidée */
+html[data-theme="papier"] .dturns i{border-radius:8px;font-weight:800;color:var(--k);box-shadow:inset 0 0 0 2px #c9c1b0}html[data-theme="papier"] .dturns i.now{box-shadow:inset 0 0 0 2.5px var(--red)}
+html[data-theme="papier"] .dturns i.done{color:#f8f3e6;background:var(--red);box-shadow:none}html[data-theme="papier"] .dturns i.done:nth-child(5n+2){background:var(--blue)}html[data-theme="papier"] .dturns i.done:nth-child(5n+3){background:var(--yel);color:var(--k)}html[data-theme="papier"] .dturns i.done:nth-child(5n+4){background:var(--k)}html[data-theme="papier"] .dturns i.done:nth-child(5n){background:var(--red)}
+html[data-theme="papier"] .dturns.big i{border-radius:12px}
+html[data-theme="papier"] .pz-grid button{background:var(--paper);color:var(--k);box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .pz-grid b{font-weight:800}html[data-theme="papier"] .pz-grid .next{background:var(--red);color:#f8f3e6;box-shadow:none}html[data-theme="papier"] .pz-grid .locked{opacity:1;color:var(--faint);background:none;box-shadow:inset 0 0 0 2px #d6cdb9}
+html[data-theme="papier"] .coach-spot{box-shadow:0 0 0 3px var(--yel),0 0 0 9999px rgba(20,21,26,.7)}
+html[data-theme="papier"] .board[data-shape=spiral] .cell.X{background:var(--k);box-shadow:none}

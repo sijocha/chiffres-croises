@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.8 · 24 déc. 2026';
+  const VERSION = '3.9 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -1957,6 +1957,8 @@
         r = { left: L, top: T, right: R, bottom: B, width: R - L, height: B - T };
       }
       const pad = s.pad || 6;
+      // le cadre reste entier à l'écran : jamais coupé sur les côtés
+      { const L = Math.max(r.left, pad + 8), R = Math.min(r.right, innerWidth - pad - 8); r = { left: L, right: R, top: r.top, bottom: r.bottom, width: R - L, height: r.height }; }
       const rad = (parseFloat(getComputedStyle(kids[0] || el).borderRadius) || 10) + pad;
       Object.assign(spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px', borderRadius: Math.min(rad, 28) + 'px' });
       bubble.innerHTML = '';
@@ -1998,25 +2000,26 @@
     if (!document.fullscreenEnabled || document.fullscreenElement || prefs.fsWant === false) return;
     if (!installed() && prefs.fsWant !== true) return;
     if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return;
-    // appli installée : le téléphone l'ouvre déjà en plein écran. Le redemander ferait revenir le message du
-    // navigateur (« Faites glisser votre doigt… »), notamment quand le clavier réduit la fenêtre.
-    if (matchMedia('(display-mode: fullscreen)').matches) return;
     // clavier ouvert ou fenêtre affichée : ce n'est pas le moment
-    if (dlg.open || (window.visualViewport && screen.height - visualViewport.height > 220)) return;
+    const gap = screen.height - innerHeight;
+    if (dlg.open || gap > 220) return;
+    // appli installée, déjà ouverte en plein écran par le téléphone : on ne redemande rien, sinon le message du
+    // navigateur revient. Seule exception : des bandes restent visibles alors que fixTopGap a déjà tout essayé.
+    if (matchMedia('(display-mode: fullscreen)').matches && (gap < 20 || gapBusy)) return;
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   }
   addEventListener('click', restoreFullscreen);
   // Android laisse parfois une bande vide en haut à l'ouverture, jusqu'à ce qu'on tire la barre de notifications.
   // Changer un instant le réglage « viewport-fit » lui fait recalculer la fenêtre sans rien toucher.
-  let gapT;
+  var gapT, gapBusy = false;
   function fixTopGap(tries) {
-    clearTimeout(gapT);
+    clearTimeout(gapT); gapBusy = true;
     gapT = setTimeout(() => {
-      if (document.hidden || document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches || screen.height - innerHeight < 20) return;
+      if (document.hidden || document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches || screen.height - innerHeight < 20) { gapBusy = false; return; }
       const mv = $('meta[name=viewport]'), c = mv.content;
-      if (!c.includes('viewport-fit=cover')) return;
+      if (!c.includes('viewport-fit=cover')) { gapBusy = false; return; }
       mv.content = c.replace('viewport-fit=cover', 'viewport-fit=auto');
-      setTimeout(() => { mv.content = c; if (tries > 1) fixTopGap(tries - 1); }, 150);
+      setTimeout(() => { mv.content = c; if (tries > 1) fixTopGap(tries - 1); else gapBusy = false; }, 150);
     }, 500);
   }
   fixTopGap(3);

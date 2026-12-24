@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.3 · 24 déc. 2026';
+  const VERSION = '4.4 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -92,11 +92,13 @@
     if (curScreen === id) return;
     transition(() => showScreen(id), opts.replace ? 'none' : 'forward');
   }
+  // quitter une énigme, par le bouton ou le geste retour, ramène à la liste (sauf « Retour à l’accueil » du menu)
+  function fromPuzzle() { const y = curScreen === 'game' && G.kind === 'puzzle' && !G.toHome; G.toHome = false; return y; }
   // retour à l'accueil, en remontant l'historique pour que le geste retour reste cohérent
   function goHome() {
     const d = depth();
     if (d > 0) history.go(-d);
-    else { leaveCleanup(); transition(() => showScreen('home'), 'backward'); refreshHome(); }
+    else { const list = fromPuzzle(); leaveCleanup(); transition(() => showScreen('home'), 'backward'); refreshHome(); if (list) showPuzzles(); }
   }
   function goBack() { if (depth() > 0) history.back(); else goHome(); }
   function leaveCleanup() {
@@ -112,11 +114,13 @@
     if ((to === 'game' && !(G.st && G.st.players && G.st.status !== 'lobby')) || (to === 'lobby' && !(G.kind === 'online' && G.code))) to = 'home';
     if (to === 'setup' && !S.kind) to = 'home';
     if (to === 'tv' && !G.tv) to = 'home';
+    const list = to === 'home' && fromPuzzle();
     if (curScreen === 'tv' && to !== 'tv') leaveCleanup();
     if ((curScreen === 'game' || curScreen === 'lobby') && to !== 'game' && to !== 'lobby') leaveCleanup();
     if (to === 'home') { try { history.replaceState({ screen: 'home', depth: depth() }, '', location.pathname); } catch (er) {} refreshHome(); }
     if (dlg.open) dlg.close();
     transition(() => showScreen(to), 'backward');
+    if (list) showPuzzles();
   });
 
   let toastT;
@@ -1231,7 +1235,7 @@
     // scores
     const sc = $('#scores'); sc.innerHTML = '';
     const pz = G.kind === 'puzzle';
-    $('#bagCount').style.display = pz ? 'none' : '';
+    $('#bagCount').style.display = pz ? 'none' : ''; $('#btnPzBack').hidden = !pz;
     if (pz) sc.append(h('div', { class: 'pz-goal' }, h('span', null, 'Énigme ' + G.pz), h('b', null, 'Objectif ' + PZ[G.pz - 1].m + ' pts')));
     st.players.forEach((p, i) => {
       if (pz) return;
@@ -1806,7 +1810,7 @@
     if (bots.length) row(bots.length > 1 ? 'Bots' : 'Bot', bots.map(p => p.name + (CC.BOTS[p.who] ? ', ' + CC.BOTS[p.who].trait : '') + ' (' + ({ facile: 'facile', moyen: 'moyen', expert: 'fort' }[p.bot] || p.bot) + ')').join(', '));
     modal('Paramètres', h('div', null, h('div', { class: 'gs-top' }, cv, h('div', null, h('b', null, B.name), h('small', null, 'Mode ' + CC.MODES[s.mode].name + '. ' + CC.MODES[s.mode].desc))), dl), [{ label: 'Fermer' }]);
   }
-  function leaveGame() { goHome(); }
+  function leaveGame() { G.toHome = true; goHome(); }
 
   // ---------- Chat de la partie (messages effacés à la fin de la partie) ----------
   let chatOpen = false, chatBusy = false;
@@ -2646,6 +2650,7 @@
   addEventListener('resize', () => { if (G.tv && G.st && G.st.status !== 'lobby' && G.st.players) { sizeBoard(); renderBoard(); } });
   $('#btnLobbyTv').onclick = tvHelp;
   $('#btnPuzzles').onclick = showPuzzles;
+  $('#btnPzBack').onclick = () => { G.toHome = false; goHome(); };
   setTimeout(() => checkAch(), 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
   $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));

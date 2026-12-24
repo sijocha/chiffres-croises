@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.0 · 24 déc. 2026';
+  const VERSION = '3.1 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Crème et corail'],
@@ -2553,11 +2553,14 @@
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
         h('i', { style: 'background:' + v('--rack-a') }),
         h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
-      g.append(h('button', { class: 'thcard' + (prefs.theme === k ? ' on' : ''), onclick: () => {
-        prefs.theme = k; savePrefs(); applyTheme(k); closeModal();
+      g.append(h('button', { class: 'thcard' + (prefs.theme === k ? ' on' : ''), onclick: (e) => {
+        if (prefs.theme === k) return;
+        // la fenêtre reste ouverte : seules les couleurs changent
+        prefs.theme = k; savePrefs(); applyTheme(k);
+        g.querySelectorAll('.thcard').forEach(c => c.classList.toggle('on', c === e.currentTarget));
+        rk.firstElementChild.dataset.rackPrev = rackMat('theme'); showDemo(prefs.rack || 'theme');
         if ($('#setup').classList.contains('active')) renderSetup();
         if (G.st && $('#game').classList.contains('active')) render();
-        showThemes();
       } }, sw, h('b', null, THEMES[k][0], h('small', null, THEMES[k][1]))));
     }
     root.dataset.theme = prev;

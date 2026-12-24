@@ -6,6 +6,7 @@
   // boutons qui font avancer : l'action part quand le bouton est plein, pas quand le doigt se lève
   const GO = '#home .btn.big,#btnStart,#btnLaunch,#btnReady,.play,.mg-open,dialog .btn.primary';
   const LIFT = /partager|copier|envoyer|abandonner|effacer/i;      // ceux-là attendent toujours le doigt levé
+  const GLIDE = '.botcard';                                        // listes où l'appui passe d'une case à l'autre
   const FULL = 520, QUICK = 170, EMPTY = 260;                      // durées : appui tenu, appui bref, vidage
   const still = matchMedia('(prefers-reduced-motion: reduce)'), lines = document.getElementById('lines');
   const buzz = (n) => { if (navigator.vibrate) navigator.vibrate(n); };
@@ -71,7 +72,12 @@
     if (g.scroll) return;
     const f = fillOf(g.el);
     if (inside(g.el, e.clientX, e.clientY)) { place(f, e.clientX, e.clientY); if (f.dir <= 0) grow(f, FULL, onFull); }
-    else if (f.dir > 0) { empty(f); closePeek(); }
+    else {
+      if (f.dir > 0) { empty(f); closePeek(); }
+      // le doigt glisse sur une autre case de la même liste : elle prend le relais
+      const over = g.el.matches(GLIDE) && document.elementFromPoint(e.clientX, e.clientY), next = over && over.closest(GLIDE);
+      if (next && next !== g.el && !next.disabled && next.parentElement === g.el.parentElement) { g.el = g.from = next; const n = fillOf(next); place(n, e.clientX, e.clientY); grow(n, FULL, onFull); buzz(5); }
+    }
   }, { capture: true, passive: true });
 
   // Un coup de doigt vertical et rapide fait défiler la page. Sinon le doigt garde le bouton ;
@@ -82,7 +88,7 @@
     const t = e.touches[0], dx = Math.abs(t.clientX - g.x), dy = Math.abs(t.clientY - g.y), now = performance.now();
     if (!g.locked) { if (dy > dx * 1.3 && dy > 5 && now - g.t < 110) return; g.locked = true; }
     e.preventDefault();
-    if (g.spent || peek) return;
+    if (g.spent || peek || g.el.matches(GLIDE)) return;
     if (!g.scroll && dy > dx && !inside(g.el, t.clientX, t.clientY)) { g.scroll = g.el.closest('.scroll,.home-wrap,.sheet-body,.setup-body,.lobby-body') || {}; g.ly = t.clientY; }
     if (g.scroll) { const d = g.ly - t.clientY; g.scroll.scrollTop += d; g.vy = .7 * (d / Math.max(1, now - g.lt)) + .3 * g.vy; }
     g.ly = t.clientY; g.lt = now;

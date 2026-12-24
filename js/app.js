@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.6 · 24 déc. 2026';
+  const VERSION = '3.7 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -1998,8 +1998,11 @@
     if (!document.fullscreenEnabled || document.fullscreenElement || prefs.fsWant === false) return;
     if (!installed() && prefs.fsWant !== true) return;
     if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return;
-    // appli déjà ouverte en plein écran par le téléphone : rien à faire, sauf si une barre reste visible
-    if (matchMedia('(display-mode: fullscreen)').matches && screen.height - innerHeight < 20) return;
+    // appli installée : le téléphone l'ouvre déjà en plein écran. Le redemander ferait revenir le message du
+    // navigateur (« Faites glisser votre doigt… »), notamment quand le clavier réduit la fenêtre.
+    if (matchMedia('(display-mode: fullscreen)').matches) return;
+    // clavier ouvert ou fenêtre affichée : ce n'est pas le moment
+    if (dlg.open || (window.visualViewport && screen.height - visualViewport.height > 220)) return;
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   }
   addEventListener('click', restoreFullscreen);

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const root = document.documentElement, on = () => root.dataset.theme === 'papier';
-  const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.sel,.rules summary';
+  const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel,.rules summary';
   // boutons qui font avancer : l'action part quand le bouton est plein, pas quand le doigt se lève
   const GO = '#home .btn.big,#btnStart,#btnLaunch,#btnReady,.play,.mg-open,dialog .btn.primary';
   const LIFT = /partager|copier|envoyer|abandonner|effacer/i;      // ceux-là attendent toujours le doigt levé

@@ -1,0 +1,101 @@
+/* =====================================================================
+   Craie — aplats, un seul trait noir, rouge, bleu, jaune.
+   Les lignes du fond se tracent en continu ; un bouton maintenu se remplit
+   depuis le doigt (idée « click to fill » de youneslaaroussi/ui-buttons, MIT).
+   ===================================================================== */
+@property --r{syntax:"<length>";inherits:false;initial-value:0px}
+[data-theme="papier"]{
+  --title:"Inter",system-ui,sans-serif;--ui:"Inter",system-ui,sans-serif;--num:"Inter",system-ui,sans-serif;
+  --k:#20232b;--red:#cb2a2a;--blue:#1f4dd8;--yel:#eab30c;--cream:#f7f0e1;--tr:2.5px;
+  --grain:none;--shine:#fbf7ee;--lift:0 0 transparent;--lift-hi:0 0 transparent;
+  --table-a:#f7f0e1;--table-b:#f7f0e1;--on-table:#20232b;--on-table-soft:#4a4d56;
+  --paper:#f7f0e1;--paper-hi:#f7f0e1;--paper-lo:#ece2cc;--paper-edge:#20232b;--ink:#20232b;--ink-soft:#575963;--faint:#8d8a84;--line:#20232b;--head:#20232b;
+  --accent:#cb2a2a;--accent-hi:#cb2a2a;--accent-dk:#b02020;--accent-ink:#fbf7ee;
+  --frame:#20232b;--frame-dk:#20232b;--frame-ink:#cb2a2a;
+  --ivory-hi:#fffdf7;--ivory:#fffdf7;--ivory-lo:#fffdf7;--ivory-ink:#20232b;
+  --cell:#fbf6ea;--cell-line:rgba(32,35,43,.16);--r2:#eab30c;--r3:#cb2a2a;--p10:#1f4dd8;--start:#20232b;--blocked:#ddd2bb;--premInk:#20232b;
+  --bag-a:#20232b;--bag-b:#20232b;--bag-ink:#f7f0e1;--rack-a:#eab30c;--rack-b:#20232b;
+  --ok-c:#1f4dd8;--bad-c:#cb2a2a;--scrim:rgba(32,35,43,.55);
+  --r-sm:11px;--r-md:13px;
+}
+/* ---------- Fond ---------- */
+#lines{display:none}
+[data-theme="papier"] #lines{display:block;position:absolute;inset:0;width:100%;height:100%}
+[data-theme="papier"] .fall{display:none}
+/* écrans de réglage : beaucoup de texte, les lignes restent en retrait */
+#lines{transition:opacity .4s}
+body:has(:is(#setup,#lobby).active) #lines{opacity:.22}
+.tap-ring{position:fixed;z-index:5;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid var(--c);pointer-events:none;animation:tapRing .7s cubic-bezier(.2,.7,.2,1) both}
+.tap-ring.dot{border:0;background:var(--c);animation-name:tapDot}
+@keyframes tapRing{to{transform:scale(6);opacity:0;border-width:.5px}}@keyframes tapDot{40%{transform:scale(1.1)}to{transform:scale(0)}}
+
+/* ---------- Boutons : contour franc, remplissage depuis le doigt ---------- */
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--cream);--bgc:var(--paper);rotate:none;text-shadow:none;
+  background:radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);
+  box-shadow:inset 0 0 0 var(--tr) var(--k);transition:--r .26s cubic-bezier(.3,0,.6,1),color .16s,scale .2s,translate .15s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press{--r:var(--rm,400px);color:var(--of);scale:.985;transform:none;transition:--r .52s cubic-bezier(.25,.75,.35,1),color .14s .07s,scale .2s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press :is(small,b,span:not(.ico,.pi,.rk-lock,.bot-lv,.tile,.rk-sw,.tl-sw,.tl-sw *)){color:inherit;transition:color .14s .07s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary):active{transform:none}
+html[data-theme="papier"] :is(.btn.primary,.btn.accent,.play:not(:disabled),.chip.on){--bgc:var(--red);--f:var(--k);color:var(--accent-ink);box-shadow:none;transform:none}
+html[data-theme="papier"] .btn.ghost-ink{box-shadow:none}
+html[data-theme="papier"] .play:disabled{color:var(--faint);box-shadow:inset 0 0 0 var(--tr) #c9c1b0}
+html[data-theme="papier"] .btn.big{height:62px;font-weight:700;font-size:17px}html[data-theme="papier"] .btn.big::after{font-weight:600;opacity:.6}
+html[data-theme="papier"] .btn.big .ico{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor;border-radius:9px;text-shadow:none;font-weight:700;transition:background .14s .07s,color .14s .07s}
+html[data-theme="papier"] .btn.big.accent .ico{background:var(--cream);color:var(--k);box-shadow:none}
+html[data-theme="papier"] .btn.press .ico{background:var(--of);color:var(--f);box-shadow:none}
+html[data-theme="papier"] [data-go="solo"]{--f:var(--blue)}html[data-theme="papier"] [data-go="local"]{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] #btnJoinOpen{--f:var(--blue)}
+html[data-theme="papier"] #btnDaily{--f:var(--red)}html[data-theme="papier"] #btnDaily .ico{background:var(--red);color:var(--cream);box-shadow:none}html[data-theme="papier"] #btnDaily.done .ico::after{background:#2f9455;box-shadow:0 0 0 2px var(--paper)}
+html[data-theme="papier"] #btnPuzzles{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] #btnPuzzles .ico{background:#f5dc97;color:#5a3a12;box-shadow:none}
+html[data-theme="papier"] :is(#btnDaily,#btnPuzzles).press .ico{background:var(--of);color:var(--f)}html[data-theme="papier"] #btnPuzzles.press .ico{color:var(--cream)}
+html[data-theme="papier"] #btnSeason{--bgc:#1d4636;color:var(--cream);background:radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);box-shadow:none;height:62px}html[data-theme="papier"] #btnSeason .ico{background:var(--cream);box-shadow:none}
+.tree-ico{display:grid;place-items:center}
+html[data-theme="papier"] :is(.me-chip,.me-stats){color:var(--k)}html[data-theme="papier"] .me-chip{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] .me-chip.press .avatar{box-shadow:none}
+html[data-theme="papier"] .me-e{opacity:1}
+html[data-theme="papier"] .mg.mine{box-shadow:inset 0 0 0 var(--tr) var(--red);--f:var(--red)}html[data-theme="papier"] .mg.press *{color:inherit}
+html[data-theme="papier"] .mg-av .avatar{box-shadow:0 0 0 2px var(--paper)}
+html[data-theme="papier"] .pill .pi{background:none;box-shadow:none;color:inherit}html[data-theme="papier"] #btnThemes{--f:var(--blue)}html[data-theme="papier"] #btnRules{--f:var(--red)}html[data-theme="papier"] #btnRules .pi{width:22px;height:22px;box-shadow:inset 0 0 0 2px currentColor}html[data-theme="papier"] .pill{padding-left:10px}html[data-theme="papier"] .pill.icon-only{padding:0}html[data-theme="papier"] .pill.icon-only.press .pi{color:inherit}
+html[data-theme="papier"] #btnShuffle{--f:var(--blue)}html[data-theme="papier"] #btnRecall{--f:var(--red)}html[data-theme="papier"] #btnExchange{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] #btnHint{--f:var(--red)}html[data-theme="papier"] #btnChat{--f:var(--blue)}
+html[data-theme="papier"] .act svg.ico{stroke-width:2.3}
+html[data-theme="papier"] .chip small{color:inherit;opacity:.75}
+html[data-theme="papier"] :is(.bcard,.botcard,.rkcard,.sdcard){--f:var(--yel);--of:var(--k)}html[data-theme="papier"] :is(.bcard,.botcard,.rkcard,.sdcard).on{box-shadow:inset 0 0 0 3.5px var(--red);transform:none}html[data-theme="papier"] .bcard.ev:not(.on){box-shadow:inset 0 0 0 var(--tr) #1d4636}html[data-theme="papier"] .bcard canvas{box-shadow:none}
+html[data-theme="papier"] .thcard{box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .thcard.on{box-shadow:inset 0 0 0 3.5px var(--red)}html[data-theme="papier"] .thcard .sw{margin:2.5px 2.5px 0;border-radius:10px 10px 0 0}html[data-theme="papier"] .thcard .sw i{box-shadow:none}
+
+/* ---------- Boîte de l'accueil ---------- */
+html[data-theme="papier"] .hero{padding:20px 18px 0;color:var(--k);background:var(--paper);box-shadow:inset 0 0 0 var(--tr) var(--k);border-radius:16px}
+html[data-theme="papier"] .logo,html[data-theme="papier"] .lrow{gap:7px}
+html[data-theme="papier"] .lt{height:clamp(56px,16.6vw,70px);padding:0 5px 5px 0;border-radius:13px;font-weight:800;font-size:clamp(30px,9.6vw,42px);color:#f8f3e6;background:var(--c);box-shadow:none;cursor:pointer;transition:background .28s,color .28s,scale .25s var(--spring),rotate .25s var(--spring)}
+html[data-theme="papier"] .lt b{right:7px;bottom:7px;font-weight:700;font-size:13px;opacity:1}
+html[data-theme="papier"] .lt[data-c="r"]{--c:var(--red)}html[data-theme="papier"] .lt[data-c="b"]{--c:var(--blue)}html[data-theme="papier"] .lt[data-c="y"]{--c:var(--yel)}html[data-theme="papier"] .lt[data-c="k"]{--c:var(--k)}html[data-theme="papier"] .lt[data-c="w"]{--c:#fffdf7;color:var(--k);box-shadow:0 2px 6px rgba(32,35,43,.22)}html[data-theme="papier"] .lt[data-c="y"] b{color:var(--k)}
+html[data-theme="papier"] .lt.tap{scale:.86;rotate:-5deg}
+html[data-theme="papier"] .hero p{margin:12px -18px 0;padding:0 8px 14px;background:none;color:var(--k);font-weight:600;font-size:clamp(11px,3.4vw,14px)}
+html[data-theme="papier"] .ruler{margin:0 -18px;padding:11px 6px 13px;background:none;color:var(--k);border-top:var(--tr) solid var(--k);font-weight:700;font-size:10.5px;letter-spacing:.02em;border-radius:0}
+html[data-theme="papier"] .ruler b{color:var(--k);font-weight:800;font-size:21px}html[data-theme="papier"] .ruler span+span{border-left:2px solid var(--k)}
+html[data-theme="papier"] .lbl{color:var(--k);font-weight:700;letter-spacing:.05em;font-size:12px}
+
+/* ---------- Partie ---------- */
+html[data-theme="papier"] .avatar{box-shadow:none}html[data-theme="papier"] .avatar svg{filter:none}
+html[data-theme="papier"] .pchip{background:var(--paper);box-shadow:inset 0 0 0 var(--tr) var(--k);transform:none;transition:box-shadow .25s}html[data-theme="papier"] .pchip.turn{box-shadow:inset 0 0 0 3.5px var(--red);transform:none}html[data-theme="papier"] .pchip .ps{font-weight:800}
+html[data-theme="papier"] .bag::after{background:var(--k)}html[data-theme="papier"] .bag::before{background:var(--yel);box-shadow:none}html[data-theme="papier"] .bag b{font-weight:800}
+html[data-theme="papier"] .tcard{--tilt:0deg;translate:none;border-radius:13px;font-weight:800;font-size:29px;color:#f8f3e6;background:var(--red);box-shadow:none}html[data-theme="papier"] .tcard:nth-child(2){background:var(--blue)}html[data-theme="papier"] .tcard:nth-child(3){background:var(--yel);color:var(--k)}html[data-theme="papier"] .tcard:nth-child(4),html[data-theme="papier"] .tcard.secret{background:var(--k);color:#f8f3e6}
+html[data-theme="papier"] .tcard :is(small,small.b),html[data-theme="papier"] .tcard.secret::after{color:inherit;font-weight:700}html[data-theme="papier"] .tcard::before{content:none}
+html[data-theme="papier"] .board{background:var(--paper);box-shadow:inset 0 0 0 2.5px var(--k),inset 0 0 0 5px var(--paper),inset 0 0 0 7px var(--red)}
+html[data-theme="papier"] .cell{box-shadow:inset 0 0 0 1px var(--cell-line)}html[data-theme="papier"] :is(.cell.P10,.cell.R3,.cell.S){color:#f8f3e6}html[data-theme="papier"] :is(.cell.P10,.cell.R2,.cell.R3,.cell.S){box-shadow:none}html[data-theme="papier"] .cell.X{background:var(--blocked);box-shadow:none}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) :is(.rack,.board,.ex-rack,.jgrid,.rk-demo) .tile,html[data-theme="papier"]:not([data-tiles],[data-ev]) .ghost-tile{background:#fffdf7;text-shadow:none;font-weight:800;box-shadow:inset 0 0 0 var(--tw,2.5px) var(--k)}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) .tile::before{content:none}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) .board .tile{--tw:1.5px}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) .board .tile.last{box-shadow:inset 0 0 0 1.5px var(--k),0 0 0 2px var(--red)}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) .board .tile.pending{background:var(--k);color:#f8f3e6;box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--k)}html[data-theme="papier"]:not([data-tiles],[data-ev]) .board .tile.pending.okm{background:var(--blue);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--blue)}html[data-theme="papier"]:not([data-tiles],[data-ev]) .board .tile.pending.badm{background:var(--red);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--red)}
+html[data-theme="papier"]:not([data-tiles],[data-ev]) :is(.rack .tile.sel,.jgrid .tile.on){background:var(--red);color:#f8f3e6;box-shadow:none}html[data-theme="papier"]:not([data-tiles],[data-ev]) .ex-rack .tile.xsel{background:var(--red);color:#f8f3e6;box-shadow:none}
+html[data-rack=trait],[data-rack-prev=trait]{--rk:#eab30c;--rk-img:none;--rkf:#20232b;--rkf-img:none;--rk-hi:#20232b;--rk-lo:#20232b}
+:is(html[data-rack=trait] #game,[data-rack-prev=trait]) .rack::after{background:#20232b;box-shadow:none;height:14px;bottom:3px}:is(html[data-rack=trait] #game,[data-rack-prev=trait]) .rack::before{background:#eab30c}
+.rkcard[data-rack-prev=trait] .rk-sw::after{background:#20232b;box-shadow:none}.rkcard[data-rack-prev=trait] .rk-sw::before{background:#eab30c}
+html[data-theme="papier"] #infoText:not(:empty){padding:5px 13px;border-radius:9px;background:var(--paper);font-weight:700}html[data-theme="papier"] #infoText:has(.ok,.bad){padding:0;background:none}html[data-theme="papier"] .info :is(.ok,.bad){border-radius:9px;font-weight:700}
+
+/* ---------- Fenêtres et réglages ---------- */
+html[data-theme="papier"] .sheet{background:var(--paper);box-shadow:inset 0 var(--tr) 0 var(--k)}html[data-theme="papier"] .sheet-head{border-bottom:var(--tr) solid var(--k)}html[data-theme="papier"] .sheet-head h2{font-weight:800;font-size:23px;letter-spacing:-.02em}
+html[data-theme="papier"] .bar h2{font-weight:800;letter-spacing:-.02em}
+html[data-theme="papier"] :is(input:not([type=checkbox],[type=range]),select,textarea){background:#fffdf7;box-shadow:inset 0 0 0 var(--tr) var(--k);font-weight:600}html[data-theme="papier"] :is(input:not([type=checkbox],[type=range]),textarea):focus{box-shadow:inset 0 0 0 var(--tr) var(--blue)}
+html[data-theme="papier"] .opt input[type=checkbox]{background:var(--paper);box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .opt input[type=checkbox]::after{top:7px;left:7px;width:16px;height:16px;background:var(--k);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked{background:var(--blue);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked::after{left:27px;background:var(--cream)}
+html[data-theme="papier"] :is(.opts,.lobby-players,.rank li,.st-t,.card){box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules details{box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules summary{box-shadow:none;border-radius:var(--r-md)}html[data-theme="papier"] .rules .no{background:var(--k);color:var(--cream);box-shadow:none}
+html[data-theme="papier"] .bot-lv{border-radius:7px;background:var(--blue)}html[data-theme="papier"] .bot-lv.l-moyen{background:var(--yel);color:var(--k)}html[data-theme="papier"] .bot-lv.l-expert{background:var(--red)}
+@media (prefers-reduced-motion:reduce){html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){transition:color .1s}.tap-ring{display:none}}

@@ -12,27 +12,26 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
-  if (!['auto','papier','encre','beton','chantier','plan','mono','vice','synth'].includes(prefs.theme)) prefs.theme = 'auto';
+  if (!['auto','papier','encre','beton','chantier','plan','vice','synth'].includes(prefs.theme)) prefs.theme = prefs.theme === 'mono' ? 'synth' : 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '3.1 · 24 déc. 2026';
+  const VERSION = '3.2 · 24 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
-    papier: ['Craie', 'Crème et corail'],
+    papier: ['Craie', 'Rouge, bleu, jaune et noir'],
     encre: ['Nuit', 'Vert profond, orange'],
     beton: ['Brume', 'Gris clair, vert canard'],
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
-    mono: ['Graphite', 'Noir uni, économe'],
     vice: ['Crépuscule', 'Nuit néon, rose et cyan'],
     synth: ['Synthé', 'Noir, magenta et cobalt']
   };
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
-  const THEME_RACK = { papier: 'chene', encre: 'noyer', beton: 'chrome', chantier: 'noyer', plan: 'chrome', vice: 'nuit', synth: 'nuit', mono: 'ardoise' };
+  const THEME_RACK = { papier: 'trait', encre: 'noyer', beton: 'chrome', chantier: 'noyer', plan: 'chrome', vice: 'nuit', synth: 'nuit' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
   function applyTheme(t) {
     document.documentElement.dataset.theme = resolveTheme(t);
@@ -2090,14 +2089,14 @@
   }
   // ---------- Événements de saison ----------
   const SEASONS = {
-    noel: { board: 'sapin', em: '🎄', title: 'Plateau Sapin', won: 'Jetons en or gagnés ✓', todo: 'Gagnez-y une partie : jetons en or', until: 'jusqu’au 6 janvier' },
+    noel: { board: 'sapin', em: 'sapin', title: 'Plateau Sapin', won: 'Jetons en or gagnés ✓', todo: 'Gagnez-y une partie : jetons en or', until: 'jusqu’au 6 janvier' },
     halloween: { board: 'citrouille', em: '🎃', title: 'Plateau Citrouille', won: 'Jetons potiron gagnés ✓', todo: 'Gagnez-y une partie : jetons potiron', until: 'jusqu’au 2 novembre' }
   };
   function renderSeason() {
     const k = CC.season(), E = SEASONS[k], b = $('#btnSeason'), f = $('#fall');
     b.hidden = !E;
     if (!E) { f.innerHTML = ''; return; }
-    b.replaceChildren(h('span', { class: 'ico' }, E.em), h('span', null, E.title + ' · ' + E.until, h('small', null, gotAch()[k === 'noel' ? 'noel' : 'hallo'] ? E.won : E.todo)));
+    b.replaceChildren(h('span', { class: 'ico' }, E.em === 'sapin' ? treeIco() : E.em), h('span', null, E.title + ' · ' + E.until, h('small', null, gotAch()[k === 'noel' ? 'noel' : 'hallo'] ? E.won : E.todo)));
     b.onclick = () => { openSetup('solo'); S.settings.board = E.board; renderSetup(); };
     // neige de Noël, ou chauves-souris, sur l'accueil seulement
     if (f.dataset.k === k && f.children.length) return;
@@ -2547,7 +2546,7 @@
     for (const k in THEMES) {
       root.dataset.theme = resolveTheme(k);
       const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const COL = { papier: '#f2ead8', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#0b0f2b', synth: '#06070a', mono: '#000' }, bg = COL[k === 'auto' ? 'papier' : k];
+      const COL = { papier: '#f7f0e1', encre: '#1b4636', beton: '#ccd6d2', chantier: '#f2c04a', plan: '#1d4069', vice: '#0b0f2b', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
       const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
         h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
         h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
@@ -2606,6 +2605,8 @@
   const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
   const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer', or: 'Or', potiron: 'Potiron' };
+  // sapin dessiné, dans le style des autres icônes
+  function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" fill="#1d4636"/><path d="M10.700 19.500h2.600V23h-2.600z" fill="#8a5a2b"/></svg>'; return e; }
   function applyRack() { document.documentElement.dataset.rack = rackMat(prefs.rack);
     const t = prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : ''; if (t) document.documentElement.dataset.tiles = t; else delete document.documentElement.dataset.tiles; }
   applyRack();

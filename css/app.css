@@ -133,7 +133,7 @@
 html,body{margin:0;height:100%}
 /* le fond de la page (et donc sous les barres du téléphone) prend la couleur de la table du thème */
 html{background:var(--table-b);min-height:100lvh}
-body{position:fixed;inset:0;overflow:hidden;color:var(--on-table);font:600 15px/1.35 var(--ui);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none;
+body{position:fixed;inset:0;overflow:hidden;color:var(--on-table);font:600 15px/1.35 var(--ui);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y;overscroll-behavior:none;
   background:radial-gradient(130% 90% at 50% 35%,transparent 40%,var(--vig) 100%),var(--print),var(--table-pat),var(--table-tex),linear-gradient(170deg,var(--table-a),var(--table-b));
   background-position:center;background-size:auto,220px 220px,var(--pat-size),var(--table-size),auto;background-color:var(--table-b)}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
@@ -981,7 +981,6 @@ html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack) .tile.joker{color:#8e1
 .sheet-head{position:relative}
 :is([data-theme=vice],[data-theme=synth],[data-theme=encre],[data-theme=plan]) .rules details[open] summary{color:var(--accent-hi)}
 :is([data-theme=vice],[data-theme=synth],[data-theme=encre],[data-theme=plan]) .sheet .ok{color:var(--ok-c)}
-.sheet-body{scrollbar-color:color-mix(in srgb,var(--ink) 35%,transparent) transparent;scrollbar-width:thin}
 
 /* ---------- Écran de télé : seulement à l'horizontale ---------- */
 #btnTv{display:none}
@@ -1010,7 +1009,7 @@ html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;bor
 
 /* ce qui défile s'efface en douceur sous le bord du haut */
 .home-wrap{padding-top:20px}.sheet-body{padding-top:20px}
-.home-wrap,.sheet-body{-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 8px,#000 22px);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 8px,#000 22px)}
+.home-wrap.scrolled,.sheet-body.scrolled{-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 8px,#000 22px);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 8px,#000 22px)}
 
 /* ---------- Chevalet : une réglette, dossier incliné et rebord avant ---------- */
 html[data-rack=chene],[data-rack-prev=chene]{--rk:#cfa46b;--rk-img:url(../tex/chene.webp);--rkf:#cfa46b;--rkf-img:url(../tex/chene.webp);--rk-hi:#e6c593;--rk-lo:#a87c47}
@@ -1078,3 +1077,7 @@ html[data-rack=nuit],[data-rack-prev=nuit]{--rk:var(--rack-a);--rk-img:none;--rk
 
 /* boîte de l'accueil : un aplat, sans décor derrière le titre */
 .hero::before{content:none}
+
+/* pas de zoom de page à deux doigts (celui du plateau reste), pas de barre de défilement */
+:where(*){touch-action:pan-x pan-y;scrollbar-width:none}
+::-webkit-scrollbar{display:none}

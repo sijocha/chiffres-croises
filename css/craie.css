@@ -4,6 +4,7 @@
    depuis le doigt (idée « click to fill » de youneslaaroussi/ui-buttons, MIT).
    ===================================================================== */
 @property --r{syntax:"<length>";inherits:false;initial-value:0px}
+@property --h{syntax:"<length>";inherits:false;initial-value:0px}
 [data-theme="papier"]{
   --title:"Inter",system-ui,sans-serif;--ui:"Inter",system-ui,sans-serif;--num:"Inter",system-ui,sans-serif;
   --k:#20232b;--red:#cb2a2a;--blue:#1f4dd8;--yel:#eab30c;--cream:#f7f0e1;--tr:2.5px;
@@ -25,21 +26,18 @@
 /* écrans de réglage : beaucoup de texte, les lignes restent en retrait */
 #lines{transition:opacity .4s}
 body:has(:is(#setup,#lobby).active) #lines{opacity:.22}
-.tap-ring{position:fixed;z-index:5;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid var(--c);pointer-events:none;animation:tapRing .7s cubic-bezier(.2,.7,.2,1) both}
-.tap-ring.dot{border:0;background:var(--c);animation-name:tapDot}
-@keyframes tapRing{to{transform:scale(6);opacity:0;border-width:.5px}}@keyframes tapDot{40%{transform:scale(1.1)}to{transform:scale(0)}}
 
 /* ---------- Boutons : contour franc, remplissage depuis le doigt ---------- */
 html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--cream);--bgc:var(--paper);rotate:none;text-shadow:none;
-  background:radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);
-  box-shadow:inset 0 0 0 var(--tr) var(--k);transition:--r .26s cubic-bezier(.3,0,.6,1),color .16s,scale .2s,translate .15s}
-html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press{--r:var(--rm,400px);color:var(--of);scale:.985;transform:none;transition:--r .52s cubic-bezier(.25,.75,.35,1),color .14s .07s,scale .2s}
+  background:radial-gradient(circle at var(--px,50%) var(--py,50%),color-mix(in srgb,var(--f) 84%,#fff) calc(var(--h) - .7px),transparent var(--h)),radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);
+  box-shadow:inset 0 0 0 var(--tr) var(--k);transition:--r .28s cubic-bezier(.3,0,.6,1),--h .15s,color .16s,scale .2s,translate .15s}
+html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press{--r:var(--rm,400px);--h:30px;color:var(--of);scale:.985;transform:none;transition:--r .52s cubic-bezier(.25,.75,.35,1),--h .3s .1s,color .14s .07s,scale .2s}
 html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary).press :is(small,b,span:not(.ico,.pi,.rk-lock,.bot-lv,.tile,.rk-sw,.tl-sw,.tl-sw *)){color:inherit;transition:color .14s .07s}
 html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary):active{transform:none}
 html[data-theme="papier"] :is(.btn.primary,.btn.accent,.play:not(:disabled),.chip.on){--bgc:var(--red);--f:var(--k);color:var(--accent-ink);box-shadow:none;transform:none}
 html[data-theme="papier"] .btn.ghost-ink{box-shadow:none}
 html[data-theme="papier"] .play:disabled{color:var(--faint);box-shadow:inset 0 0 0 var(--tr) #c9c1b0}
-html[data-theme="papier"] .btn.big{height:62px;font-weight:700;font-size:17px}html[data-theme="papier"] .btn.big::after{font-weight:600;opacity:.6}
+html[data-theme="papier"] .btn.big{height:62px;font-weight:700;font-size:17px}html[data-theme="papier"] .btn.big{padding-right:14px;gap:12px}html[data-theme="papier"] .btn.big>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}html[data-theme="papier"] .menu>.btn.big{font-size:clamp(14.5px,4.15vw,17px)}html[data-theme="papier"] .duo .btn.big{font-size:clamp(13.5px,3.75vw,15px);gap:9px;padding:0 9px;letter-spacing:-.01em}html[data-theme="papier"] .duo .btn.big small{font-size:clamp(11px,3vw,12px)}html[data-theme="papier"] .duo .btn.big .ico{min-width:40px}html[data-theme="papier"] #btnSeason span:last-child{font-size:clamp(13px,3.7vw,15px)}html[data-theme="papier"] .btn.big::after{font-weight:600;opacity:.6}
 html[data-theme="papier"] .btn.big .ico{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor;border-radius:9px;text-shadow:none;font-weight:700;transition:background .14s .07s,color .14s .07s}
 html[data-theme="papier"] .btn.big.accent .ico{background:var(--cream);color:var(--k);box-shadow:none}
 html[data-theme="papier"] .btn.press .ico{background:var(--of);color:var(--f);box-shadow:none}
@@ -47,7 +45,7 @@ html[data-theme="papier"] [data-go="solo"]{--f:var(--blue)}html[data-theme="papi
 html[data-theme="papier"] #btnDaily{--f:var(--red)}html[data-theme="papier"] #btnDaily .ico{background:var(--red);color:var(--cream);box-shadow:none}html[data-theme="papier"] #btnDaily.done .ico::after{background:#2f9455;box-shadow:0 0 0 2px var(--paper)}
 html[data-theme="papier"] #btnPuzzles{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] #btnPuzzles .ico{background:#f5dc97;color:#5a3a12;box-shadow:none}
 html[data-theme="papier"] :is(#btnDaily,#btnPuzzles).press .ico{background:var(--of);color:var(--f)}html[data-theme="papier"] #btnPuzzles.press .ico{color:var(--cream)}
-html[data-theme="papier"] #btnSeason{--bgc:#1d4636;color:var(--cream);background:radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);box-shadow:none;height:62px}html[data-theme="papier"] #btnSeason .ico{background:var(--cream);box-shadow:none}
+html[data-theme="papier"] #btnSeason{--bgc:#1d4636;color:var(--cream);background:radial-gradient(circle at var(--px,50%) var(--py,50%),color-mix(in srgb,var(--f) 84%,#fff) calc(var(--h) - .7px),transparent var(--h)),radial-gradient(circle at var(--px,50%) var(--py,50%),var(--f) calc(var(--r) - .7px),transparent var(--r)),var(--bgc);box-shadow:none;height:62px}html[data-theme="papier"] #btnSeason .ico{background:var(--cream);box-shadow:none}
 .tree-ico{display:grid;place-items:center}
 html[data-theme="papier"] :is(.me-chip,.me-stats){color:var(--k)}html[data-theme="papier"] .me-chip{--f:var(--yel);--of:var(--k)}html[data-theme="papier"] .me-chip.press .avatar{box-shadow:none}
 html[data-theme="papier"] .me-e{opacity:1}
@@ -98,4 +96,5 @@ html[data-theme="papier"] :is(input:not([type=checkbox],[type=range]),select,tex
 html[data-theme="papier"] .opt input[type=checkbox]{background:var(--paper);box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .opt input[type=checkbox]::after{top:7px;left:7px;width:16px;height:16px;background:var(--k);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked{background:var(--blue);box-shadow:none}html[data-theme="papier"] .opt input[type=checkbox]:checked::after{left:27px;background:var(--cream)}
 html[data-theme="papier"] :is(.opts,.lobby-players,.rank li,.st-t,.card){box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules details{box-shadow:inset 0 0 0 var(--tr) var(--k)}html[data-theme="papier"] .rules summary{box-shadow:none;border-radius:var(--r-md)}html[data-theme="papier"] .rules .no{background:var(--k);color:var(--cream);box-shadow:none}
 html[data-theme="papier"] .bot-lv{border-radius:7px;background:var(--blue)}html[data-theme="papier"] .bot-lv.l-moyen{background:var(--yel);color:var(--k)}html[data-theme="papier"] .bot-lv.l-expert{background:var(--red)}
-@media (prefers-reduced-motion:reduce){html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){transition:color .1s}.tap-ring{display:none}}
+@media (prefers-reduced-motion:reduce){html[data-theme="papier"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.sel:where(:not(.tile)),:where(.rules) summary){transition:color .1s}}
+html[data-theme="papier"] #btnDaily small{font-size:clamp(11px,3vw,12px)}

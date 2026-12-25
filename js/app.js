@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.5 · 25 déc. 2026';
+  const VERSION = '4.6 · 25 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -34,6 +34,7 @@
   const THEME_RACK = { papier: 'trait', encre: 'noyer', chantier: 'noyer', plan: 'chrome', vice: 'trait', aube: 'trait', synth: 'nuit' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
   function applyTheme(t) {
+    if (document.documentElement.classList.contains('tv') && prefs.tvTheme) t = prefs.tvTheme; // la télé a son propre thème
     document.documentElement.dataset.theme = resolveTheme(t);
     const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim() || '#e6e0d3';
     $$('meta[name=theme-color]').forEach(m => { m.content = c; });
@@ -743,8 +744,9 @@
   }
   function openTv(code) {
     Net.stop(); clearTimeout(G.botTimer);
-    Object.assign(G, { tv: true, kind: 'online', st: null, code: null, pending: [], order: [], selected: null, missed: null, ghost: null, ended: false, busy: false, hidden: false, zoom: 1, lastSeenMove: null, hiddenCells: null });
-    document.documentElement.classList.add('tv');
+    Object.assign(G, { tv: true, kind: 'online', st: null, code: null, pending: [], order: [], selected: null, missed: null, ghost: null, ended: false, busy: false, hidden: false, zoom: 1, lastSeenMove: null, hiddenCells: null, live: null, livePl: null });
+    document.documentElement.classList.add('tv'); applyTheme(prefs.theme);
+    $('#tvTargets').replaceChildren();
     $('#tvBoard').append($('#boardArea'));
     go('tv', { url: location.pathname + '?tv' + (code ? '=' + code : '') });
     G.tvTimer = setInterval(tvClock, 500);
@@ -752,8 +754,9 @@
     if (code) tvJoin(code); else tvAsk('');
   }
   function tvOff() {
-    G.tv = false; clearInterval(G.tvTimer); keepAwake(false);
-    document.documentElement.classList.remove('tv');
+    G.tv = false; G.live = null; clearInterval(G.tvTimer); keepAwake(false);
+    document.documentElement.classList.remove('tv'); applyTheme(prefs.theme);
+    document.querySelectorAll('.tv-secret').forEach(x => x.remove());
     $('#game').insertBefore($('#boardArea'), $('#info'));
     document.removeEventListener('keydown', tvKey);
   }
@@ -812,16 +815,43 @@
     }
     o.hidden = true;
     if (!prev || prev.status === 'lobby' || !prev.players || prev.size !== state.size) sizeBoard();
-    animateLast(); render(); tvSide();
+    const lm = state.lastMove, isNew = lm && prev && prev.players && lm.turnNo !== G.lastSeenMove;
+    animateLast();
+    if (!prev || prev.turnNo !== state.turnNo || state.status !== 'playing') G.live = null;
+    render(); tvSide(); tvLive();
+    if (isNew && lm.kind === 'play') tvSecret(lm);
     if (state.status === 'over') setTimeout(() => { if (G.tv && G.st === state) tvEnd(); }, Math.max(1200, (G.animUntil || 0) - Date.now()));
   }
   function tvSide() {
     const st = G.st, lm = st.lastMove;
-    $('#tvTargets').replaceChildren(...st.targets.map((t, i) => h('div', { class: 'tcard' }, h('small', null, st.bands[i] ? st.bands[i].join('–') : ''), String(t))));
+syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: st.bands[k] ? st.bands[k].join('–') : '' })));
     $('#tvScores').replaceChildren(...st.players.map((p, i) => h('div', { class: 'tvp' + (st.turn === i && st.status === 'playing' ? ' turn' : ''), style: '--pc:' + p.color }, avatar(p), h('span', null, p.name, h('small', null, st.turn === i && st.status === 'playing' ? 'À vous de jouer' : p.rack.length + ' jeton' + (p.rack.length > 1 ? 's' : ''))), h('b', null, String(p.score)))));
     $('#tvLast').textContent = lm && st.turnNo ? st.log.filter(e => e.p === lm.p).slice(-1).map(e => e.msg)[0] || '' : 'La partie commence !';
-    $('#tvBag').textContent = st.bag.length + ' jeton' + (st.bag.length > 1 ? 's' : '') + ' dans la pioche · code ' + G.code;
+    const bag = $('#tvBag'), nb = String(st.bag.length);
+    if (bag.lastChild.textContent !== nb) { bag.lastChild.textContent = nb; bag.classList.remove('pulse'); void bag.offsetWidth; bag.classList.add('pulse'); }
+    bag.setAttribute('aria-label', nb + ' jetons dans la pioche');
+    $('#tvCode').textContent = 'Partie ' + G.code;
     tvClock();
+  }
+  // un chiffre secret vient d'être réalisé : il se dévoile quelques secondes
+  function tvSecret(lm) {
+    const e = G.st.log.filter(x => x.t === 'play' && x.p === lm.p && x.n === lm.turnNo).pop(), hit = e && (e.sums || []).find(x => String(x).includes('★'));
+    if (!hit) return;
+    const p = G.st.players[lm.p], v = parseInt(hit, 10);
+    const el = h('div', { class: 'tv-secret', role: 'status' }, h('div', { class: 'targets' }, h('div', { class: 'tcard secret' }, h('span', null, String(v)), h('small', null, '★'))), h('p', null, 'Chiffre secret de ', h('b', null, p.name)));
+    setTimeout(() => { if (!G.tv) return; document.querySelectorAll('.tv-secret').forEach(x => x.remove()); $('#tv').append(el); sfx.bingo(); setTimeout(() => el.classList.add('out'), 5000); setTimeout(() => el.remove(), 5500); }, Math.max(1300, (G.animUntil || 0) - Date.now()));
+  }
+  // thème de la télé, indépendant de celui du téléphone
+  function tvThemes() {
+    const g = h('div', { class: 'themes' });
+    for (const k in THEMES) if (k !== 'auto') g.append(themeCard(k, resolveTheme(prefs.tvTheme || prefs.theme) === k, (e) => {
+      prefs.tvTheme = k; savePrefs(); applyTheme(k);
+      g.querySelectorAll('.thcard').forEach(c => c.classList.toggle('on', c === e.currentTarget));
+      if (G.st && G.st.players && G.st.status !== 'lobby') { render(); tvSide(); }
+    }));
+    g.addEventListener('keydown', (e) => { const L = [...g.children], i = L.indexOf(document.activeElement), d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key]; if (d && i >= 0) { e.preventDefault(); L[Math.max(0, Math.min(L.length - 1, i + d))].focus(); } });
+    modal('Thème de la télé', g, [{ label: 'Fermer' }]);
+    setTimeout(() => { const on = g.querySelector('.on'); if (on) on.focus(); }, 60);
   }
   function tvClock() {
     const st = G.st, el = $('#tvTimer'); if (!G.tv || !st || !st.settings || !st.settings.timer || st.status !== 'playing') { el.hidden = true; return; }
@@ -1068,6 +1098,7 @@
   // ---------- Écran de jeu ----------
   function enterGame(opts) {
     opts = opts || {};
+    $('#targets').replaceChildren();
     G.zoom = 1; $('#btnZoom').classList.remove('show'); syncZoomBtn(); syncZoomMap();
     // « au début de la partie » : J+M ou M+J dans les joueurs → pluie de cœurs
     if (G.st && G.st.turnNo === 0 && G.st.players.some(p => isJM(p.name))) setTimeout(heartRain, 500);
@@ -1078,10 +1109,10 @@
   function sizeBoard() {
     if (!G.st || (curScreen !== 'game' && curScreen !== 'tv')) return;
     const area = $('#boardArea'), n = G.st.size;
-    const w = area.clientWidth - 28, hgt = area.clientHeight - 42; // place laissée à l’ombre du plateau
+    const w = area.clientWidth - 12, hgt = area.clientHeight - (G.tv ? 20 : 26); // place laissée à l’ombre du plateau
     if (w <= 0 || hgt <= 0) return;
-    const fit = Math.max(160, Math.min(w, hgt));
-    const cs = Math.max(8, Math.floor((fit * G.zoom - 20 - 2 * (n - 1)) / n));
+    const fit = Math.max(160, Math.min(w, hgt)), px = Math.min(3, Math.max(1, Math.round(devicePixelRatio || 1))); // cases calées sur les pixels réels
+    const cs = Math.max(8, Math.floor((fit * G.zoom - 23 - 2 * (n - 1)) / n * px) / px);
     const b = $('#board');
     b.style.setProperty('--cs', cs + 'px');
     setHoles();
@@ -1257,19 +1288,70 @@
     $('#bagCount b').textContent = st.bag.length;
     // cibles
     const tg = $('#targets');
-    const prevT = Array.from(tg.querySelectorAll('.tcard:not(.secret)')).map(e => +e.dataset.v);
-    const prevS = tg.querySelector('.tcard.secret');
-    tg.innerHTML = '';
-    const bands = st.bands || [];
-    st.targets.forEach((t, k) => {
-      const band = bands[k] ? bands[k][0] + '–' + bands[k][1] : '';
-      const c = h('div', { class: 'tcard' + (prevT.length && prevT[k] !== t ? ' new' : ''), 'data-v': t, 'aria-label': 'Cible ' + t }, String(t), h('small', null, band), h('small', { class: 'b' }, band));
-      tg.append(c);
-    });
-    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) tg.append(h('div', { class: 'tcard secret' + (prevS && +prevS.dataset.v !== st.players[vi].secret ? ' new' : ''), 'data-v': st.players[vi].secret, 'aria-label': 'Cible secrète ' + st.players[vi].secret }, String(st.players[vi].secret), h('small', null, '★')));
+    const cards = st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: (st.bands || [])[k] ? st.bands[k][0] + '–' + st.bands[k][1] : '' }));
+    if (st.settings.secret && vi !== null && !G.hidden && st.players[vi].secret) cards.push({ k: 's' + vi, v: st.players[vi].secret, secret: true });
+    syncCards(tg, cards);
     renderBoard();
     renderRack();
     renderControls();
+    sendLive();
+  }
+
+  // Cartes cibles : on garde les mêmes éléments ; si un nombre change, la carte remonte puis redescend avec le nouveau.
+  function syncCards(box, cards) {
+    const fill = (el, c) => { el.replaceChildren(h('span', null, String(c.v)), ...(c.secret ? [h('small', null, '★')] : [h('small', null, c.band), h('small', { class: 'b' }, c.band)])); el.setAttribute('aria-label', (c.secret ? 'Cible secrète ' : 'Cible ') + c.v); };
+    const key = cards.map(c => c.k).join(), old = [...box.children];
+    if (box.dataset.key !== key || old.length !== cards.length) {
+      box.dataset.key = key;
+      box.replaceChildren(...cards.map(c => { const el = h('div', { class: 'tcard' + (c.secret ? ' secret' : ''), 'data-v': c.v }); fill(el, c); return el; }));
+      return;
+    }
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // la carte attend que les jetons de l'adversaire soient posés
+    const wait = Math.max(0, Math.min(2600, (G.animUntil || 0) - Date.now() - 1100));
+    let n = 0;
+    cards.forEach((c, k) => {
+      const el = old[k]; if (+el.dataset.v === c.v) return;
+      el.dataset.v = c.v;
+      if (calm || !el.animate) { fill(el, c); return; }
+      const up = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(12%)', opacity: 1, offset: .25 }, { transform: 'translateY(-135%)', opacity: 0 }], { duration: 420, delay: wait + n++ * 140, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+      up.onfinish = () => {
+        if (+el.dataset.v === c.v) fill(el, c);
+        el.animate([{ transform: 'translateY(-135%)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'translateY(7%)', offset: .72 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        up.cancel();
+      };
+    });
+  }
+
+  // ---------- En direct sur la télé : les jetons que le joueur pose et reprend avant de valider ----------
+  let liveKey = '', liveT = 0;
+  function sendLive() {
+    if (G.kind !== 'online' || G.tv || G.busy || !G.st || G.st.status !== 'playing' || !myTurn()) return;
+    const c = G.pending.map(p => [p.i, tileLabel(p.id), isJoker(p.id) ? 1 : 0]), key = G.code + G.st.turnNo + JSON.stringify(c);
+    if (key === liveKey) return;
+    clearTimeout(liveT);
+    liveT = setTimeout(() => { if (G.kind === 'online' && !G.tv && Net.sendLive({ pid: PID, t: G.st.turnNo, c })) liveKey = key; }, 90);
+  }
+  Net.onLiveAsk = () => { liveKey = ''; sendLive(); };
+  Net.onJoined = () => { if (G.tv) Net.sendLive(null); else { liveKey = ''; sendLive(); } };
+  Net.onLive = (pl) => { if (!G.tv) return; G.livePl = pl; tvLive(); };
+  function tvLive() {
+    const st = G.st, pl = G.livePl; if (!G.tv || !pl || !st || !st.players || st.status !== 'playing' || pl.t !== st.turnNo) return;
+    const cur = st.players[st.turn]; if (!cur || cur.id !== pl.pid || !Array.isArray(pl.c)) return;
+    const was = G.live || new Map(), now = new Map();
+    for (const [i, v, j] of pl.c.slice(0, 8)) if (Number.isInteger(i) && st.cells[i] !== undefined && !st.tiles[i]) now.set(i, { v: String(v).slice(0, 2), j: !!j });
+    const cellsOf = $('#board').children;
+    // un jeton repris s'envole avant de disparaître
+    for (const [i] of was) if (!now.has(i)) {
+      const t = cellsOf[i] && cellsOf[i].querySelector('.tile'); if (!t) continue;
+      const q = t.getBoundingClientRect(), g = t.cloneNode(true), cs = getComputedStyle(t);
+      g.className = 'tile tv-gone'; g.style.cssText = `left:${q.left}px;top:${q.top}px;width:${q.width}px;height:${q.height}px;font-size:${cs.fontSize};border-radius:${cs.borderRadius};background:${cs.background};color:${cs.color}`;
+      document.body.append(g); setTimeout(() => g.remove(), 380);
+    }
+    const fresh = [...now].filter(([i, x]) => !was.has(i) || was.get(i).v !== x.v).map(([i]) => i), gone = [...was.keys()].some(i => !now.has(i));
+    G.live = now; renderBoard();
+    fresh.forEach(i => { const t = cellsOf[i].querySelector('.tile'); if (t) t.classList.add('dropin'); });
+    if (fresh.length) sfx.land(); else if (gone) sfx.back();
   }
 
   function setHoles() {
@@ -1322,6 +1404,8 @@
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
         const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : '') + (G.selected === pend[i].id ? ' sel' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
         cell.append(tile);
+      } else if (G.tv && G.live && G.live.has(i)) {
+        cell.append(h('div', { class: 'tile pending live' + (G.live.get(i).j ? ' joker' : '') }, G.live.get(i).v));
       } else if (labels[type]) {
         cell.append(h('span', { class: 'lab' }, labels[type]));
       }
@@ -1332,6 +1416,7 @@
     const r = $('#rack'); r.innerHTML = '';
     const vi = viewerIdx();
     r.classList.toggle('hidden-rack', G.hidden);
+    r.style.setProperty('--n', Math.max(6, G.st.settings.rack || 6, rackOf(vi).length));
     if (vi === null) { r.append(h('span', { class: 'empty' }, 'Vous regardez la partie en spectateur')); return; }
     if (G.kind === 'local' && G.st.players[G.st.turn].bot) { r.append(h('span', { class: 'empty' }, G.st.players[G.st.turn].name + ' réfléchit…')); return; }
     const tiles = orderedRack();
@@ -1717,7 +1802,8 @@
     if (lm.kind !== 'play') { if (G.st.players[lm.p]) toast(G.st.log[G.st.log.length - 1].msg); return; }
     const p = G.st.players[lm.p];
     // coup d'un bot ou d'un adversaire en ligne : ses pions arrivent un par un, avec un « clac »
-    const other = p.bot || (G.kind === 'online' && lm.p !== viewerIdx());
+    const seen = G.tv && G.live && lm.cells.every(i => G.live.has(i));
+    const other = !seen && (p.bot || (G.kind === 'online' && lm.p !== viewerIdx()));
     const STEP = 260;
     const cells = lm.cells.slice();
     const showScore = () => {
@@ -2555,19 +2641,23 @@
 </details>`;
     modal('Règles du jeu', R);
   }
+  function themeCard(k, on, fn) {
+    const root = document.documentElement, prev = root.dataset.theme;
+    root.dataset.theme = resolveTheme(k);
+    const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
+    const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#19102f,#5b2656 45%,#c8455f 78%,#f47e64)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
+    const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
+      h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
+      h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
+      h('i', { style: 'background:' + v('--rack-a') }),
+      h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
+    root.dataset.theme = prev;
+    return h('button', { class: 'thcard' + (on ? ' on' : ''), onclick: fn }, sw, h('b', null, THEMES[k][0], h('small', null, THEMES[k][1])));
+  }
   function showThemes() {
     const g = h('div', { class: 'themes' });
-    const root = document.documentElement, prev = root.dataset.theme;
     for (const k in THEMES) {
-      root.dataset.theme = resolveTheme(k);
-      const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-      const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#19102f,#5b2656 45%,#c8455f 78%,#f47e64)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
-      const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
-        h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
-        h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
-        h('i', { style: 'background:' + v('--rack-a') }),
-        h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
-      g.append(h('button', { class: 'thcard' + (prefs.theme === k ? ' on' : ''), onclick: (e) => {
+      g.append(themeCard(k, prefs.theme === k, (e) => {
         if (prefs.theme === k) return;
         // la fenêtre reste ouverte : seules les couleurs changent
         prefs.theme = k; savePrefs(); applyTheme(k);
@@ -2575,9 +2665,8 @@
         rk.firstElementChild.dataset.rackPrev = rackMat('theme'); showDemo(prefs.rack || 'theme');
         if ($('#setup').classList.contains('active')) renderSetup();
         if (G.st && $('#game').classList.contains('active')) render();
-      } }, sw, h('b', null, THEMES[k][0], h('small', null, THEMES[k][1]))));
+      }));
     }
-    root.dataset.theme = prev;
     // style du chevalet, indépendant des couleurs
     const rk = h('div', { class: 'rack-styles' });
     // le chevalet choisi en grand, y compris ceux qui restent à gagner
@@ -2649,6 +2738,7 @@
   $('#btnDaily').onclick = openDaily;
   $('#btnTv').onclick = () => openTv();
   $('#tvQuit').onclick = $('#tvBack').onclick = goHome;
+  $('#tvTheme').onclick = tvThemes;
   addEventListener('resize', () => { if (G.tv && G.st && G.st.status !== 'lobby' && G.st.players) { sizeBoard(); renderBoard(); } });
   $('#btnLobbyTv').onclick = tvHelp;
   $('#btnPuzzles').onclick = showPuzzles;

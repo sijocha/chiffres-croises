@@ -55,12 +55,15 @@
       const ch = this.sb.channel('cc-' + code, { config: { broadcast: { self: false } } });
       // réactions emoji : messages éphémères, non enregistrés
       ch.on('broadcast', { event: 'react' }, (msg) => { if (this.onReact && msg && msg.payload) this.onReact(msg.payload); });
+      // jetons en cours de pose, pour l'écran de télé : éphémères aussi
+      ch.on('broadcast', { event: 'live' }, (msg) => { if (this.onLive && msg && msg.payload) this.onLive(msg.payload); });
+      ch.on('broadcast', { event: 'live?' }, () => { if (this.onLiveAsk) this.onLiveAsk(); });
       ch.on('broadcast', { event: 'chat' }, () => { if (this.onChat) this.onChat(); });
       ch.on('broadcast', { event: 'v' }, (msg) => {
         const v = msg && msg.payload && msg.payload.v;
         if (!v || v > this.version) this.refresh();
       });
-      ch.subscribe((status) => { this.live = status === 'SUBSCRIBED'; });
+      ch.subscribe((status) => { this.live = status === 'SUBSCRIBED'; if (this.live && this.onJoined) this.onJoined(); });
       this.channel = ch;
       const tick = async () => {
         await this.refresh();
@@ -134,6 +137,7 @@
       if (error) throw new Error(error.message);
       return data || [];
     },
+    sendLive(payload) { if (this.channel && this.live) { this.channel.send({ type: 'broadcast', event: payload ? 'live' : 'live?', payload: payload || {} }); return true; } return false; },
     react(payload) { if (this.channel) this.channel.send({ type: 'broadcast', event: 'react', payload }); return !!(this.channel && this.live); },
 
     stop() {

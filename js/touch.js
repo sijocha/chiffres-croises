@@ -129,7 +129,7 @@
   });
 
   // les lignes ne tournent que si on les voit : jamais pendant une partie
-  const playing = () => ['game', 'tv'].some(i => document.getElementById(i).classList.contains('active'));
+  const playing = () => document.getElementById('game').classList.contains('active');
   const sync = () => { if (!lines) return; (on() && root.dataset.theme !== 'aube' && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   document.addEventListener('visibilitychange', sync); still.addEventListener('change', sync);

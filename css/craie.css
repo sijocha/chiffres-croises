@@ -51,7 +51,7 @@ html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .fall{dis
 #lines{transition:opacity .4s}
 body:has(:is(#setup,#lobby).active) #lines{opacity:.22}
 /* en partie : fond uni, rien ne bouge derrière le plateau */
-body:has(:is(#game,#tv).active) #lines{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+body:has(#game.active) #lines{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 
 /* ---------- Boutons : contour franc, remplissage depuis le doigt ---------- */
 html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--k);--of:var(--on-k);--bgc:var(--paper);rotate:none;text-shadow:none;
@@ -161,7 +161,7 @@ html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .board[da
 [data-theme="vice"] #bg{background:var(--deep)}
 [data-theme="vice"] #nuit{display:block;position:absolute;inset:0;background:url(../tex/crepuscule.webp) center bottom/cover no-repeat;transition:opacity .5s}
 /* en partie : fond uni, rien ne bouge */
-body:has(:is(#game,#tv).active) #nuit{opacity:0;visibility:hidden}body:has(:is(#setup,#lobby).active) #nuit{opacity:.3}
+body:has(#game.active) #nuit{opacity:0;visibility:hidden}body:has(:is(#setup,#lobby).active) #nuit{opacity:.3}
 /* le fond illustré se suffit : pas de lignes animées par-dessus */
 #lines .halo{display:none}html[data-theme="vice"] #lines{display:none}
 /* boutons : verre teinté, contour en tube, halo */
@@ -199,7 +199,7 @@ html[data-theme="vice"]:not([data-tiles],[data-ev]) :is(.rack,.ex-rack,.jgrid) .
 html[data-theme="vice"]:not([data-tiles],[data-ev]) :is(.rack .tile.sel,.ex-rack .tile.xsel,.jgrid .tile.on){background:linear-gradient(120deg,#ff2a84,#ff6f3f);box-shadow:0 0 20px rgba(255,74,120,.7)}
 /* cibles, plateau, joueurs */
 html[data-theme="vice"] .tcard{--c:var(--red)}html[data-theme="vice"] .tcard:nth-child(2){--c:var(--blue)}html[data-theme="vice"] .tcard:nth-child(3){--c:var(--yel)}html[data-theme="vice"] .tcard:nth-child(4),html[data-theme="vice"] .tcard.secret{--c:var(--vio)}
-html[data-theme="vice"] .targets .tcard{color:color-mix(in srgb,var(--c) 72%,#fff);background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 36%,var(--deep)),color-mix(in srgb,var(--c) 20%,var(--deep)));box-shadow:inset 0 0 0 2.5px var(--c),inset 0 0 16px color-mix(in srgb,var(--c) 28%,transparent),0 0 16px color-mix(in srgb,var(--c) 45%,transparent);text-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent)}
+html[data-theme="vice"] :is(.targets,.tv-targets) .tcard{color:color-mix(in srgb,var(--c) 72%,#fff);background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 36%,var(--deep)),color-mix(in srgb,var(--c) 20%,var(--deep)));box-shadow:inset 0 0 0 2.5px var(--c),inset 0 0 16px color-mix(in srgb,var(--c) 28%,transparent),0 0 16px color-mix(in srgb,var(--c) 45%,transparent);text-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent)}
 html[data-theme="vice"] .board{border:2.5px solid transparent;background:linear-gradient(#1a0c26,#1a0c26) padding-box,linear-gradient(135deg,var(--blue),var(--vio) 35%,#ff6ac8 65%,var(--yel)) border-box;box-shadow:0 0 28px rgba(200,90,220,.4)}
 html[data-theme="vice"] :is(.cell.P10,.cell.R2,.cell.R3,.cell.S){color:color-mix(in srgb,var(--c) 70%,#fff);background:color-mix(in srgb,var(--c) 30%,var(--deep));box-shadow:inset 0 0 0 1.5px var(--c)}html[data-theme="vice"] .cell.P10{--c:var(--blue)}html[data-theme="vice"] .cell.R2{--c:var(--yel)}html[data-theme="vice"] .cell.R3{--c:var(--red)}html[data-theme="vice"] .cell.S{--c:var(--vio)}
 html[data-theme="vice"] .board .tile.last{box-shadow:inset 0 0 0 1.5px var(--to),0 0 0 2px var(--red),0 0 10px var(--red)}
@@ -232,7 +232,7 @@ html[data-theme="vice"] .dturns i.done:nth-child(5n+4){background:var(--vio);col
 @keyframes auraB{from{transform:translate(4%,-8%) scale(1.05)}50%{transform:translate(-14%,4%) scale(.92)}to{transform:translate(-6%,14%) scale(1.1)}}
 @keyframes auraC{from{transform:translate(-8%,6%) scale(.95)}50%{transform:translate(12%,-9%) scale(1.1)}to{transform:translate(20%,2%) scale(1)}}
 /* en partie : les couleurs restent, plus rien ne bouge */
-body:has(:is(#game,#tv).active) #aura i{animation-play-state:paused}
+body:has(#game.active) #aura i{animation-play-state:paused}
 @media (prefers-reduced-motion:reduce){#aura i{animation:none}}
 /* les cartes laissent deviner le fond */
 html[data-theme="aube"] :is(#home,#setup,#lobby) :is(.btn:not(.primary,.accent,#btnSeason),.pill,.chip:not(.on),.iconbtn,.me-chip,.mg,.bcard,.botpick,.rm,.qr-card){--bgc:rgba(250,249,243,.62)}
@@ -254,3 +254,7 @@ html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) :is(.tile
 html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .cell:has(>.tile:not(.pending,.ghost,.hid)){background:none;box-shadow:none}
 html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .pz-goal{box-shadow:inset 0 0 0 var(--tr) var(--o)}
 html:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .gtop .iconbtn{margin-bottom:4px}
+/* télé : le décor animé reste visible ; les lignes sont couchées pour suivre l'écran */
+@media (orientation:landscape){html.tv #lines{inset:auto;left:50%;top:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(-90deg)}}
+html.tv:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .tv-last{color:var(--k);background:var(--paper)}
+html.tv:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .tvp{background:var(--paper);box-shadow:inset 0 0 0 .35vh var(--o)}html.tv:is([data-theme="papier"],[data-theme="vice"],[data-theme="aube"]) .tvp.turn{box-shadow:inset 0 0 0 .7vh var(--pc)}

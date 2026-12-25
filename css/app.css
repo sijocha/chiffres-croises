@@ -967,7 +967,7 @@ html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack) .tile.joker{color:#8e1
 @media (orientation:portrait){.tv-turn{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(20px + var(--safe-t)) 28px calc(20px + var(--safe-b));text-align:center;color:var(--on-table);background:color-mix(in srgb,var(--table-b) 94%,transparent)}}
 .tv-turn svg{width:92px;height:92px}.tv-turn h2{margin:0;font:900 30px/1.1 var(--title);text-wrap:balance}.tv-turn p{margin:0;max-width:330px;font:600 16px/1.45 var(--ui);text-wrap:pretty}.tv-turn .btn{min-width:220px;height:50px}
 .tv-slots{max-width:100%}.tv-slots span{width:min(clamp(44px,10vh,120px),15vw)}
-.tv-quit{position:absolute;left:2vw;top:2.4vh;z-index:21}
+.tv-bar{position:absolute;right:2vw;top:2.4vh;z-index:21;display:flex;gap:1vw}
 @media (orientation:landscape) and (max-height:470px){
   .tv-panel.ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto auto auto;align-content:center;column-gap:4vw;row-gap:10px;padding:14px calc(4vw + env(safe-area-inset-right)) 14px calc(4vw + env(safe-area-inset-left))}
   .tv-panel.ask>*{grid-column:1}.tv-panel.ask .tv-keys{grid-column:2;grid-row:1/5;width:100%;gap:6px;align-self:center}.tv-panel.ask .tv-slots span{width:min(46px,8vw)}
@@ -1062,3 +1062,31 @@ html[data-rack=nuit],[data-rack-prev=nuit]{--rk:var(--rack-a);--rk-img:none;--rk
 
 .add-row .btn[hidden]{display:none}
 @media (max-width:380px){.me-row .me-chip .me-n{font-size:15px}.me-row .me-chip{gap:9px;padding-right:10px}}
+
+/* ---------- 4.6 : télé en direct, plateau et jetons plus grands ---------- */
+.tv-table{grid-template-columns:min(98vh,56vw) minmax(0,1fr);gap:0 1vw;padding:1vh 2vw 1vh 1vw}
+.tv-side{padding-top:9vh;gap:2.6vh}
+html.tv .board-scroll{padding:0;overflow:hidden}
+.tv-targets{gap:1.6vw}.tv-targets .tcard{width:7.6vw;min-width:0;height:18vh;padding:0;font-size:7.4vh;gap:.8vh;justify-content:center}.tv-targets .tcard small.b{display:none}.tv-targets .tcard small{order:-1}
+.tv-last{align-self:center;padding:.8vh 1.4vw;border-radius:1.6vh;min-height:0}
+.tv-foot{gap:2.4vw}.tv-foot>div:last-child{display:grid;justify-items:start;gap:.4vh}.tv-foot .bag{width:12vh!important;min-height:12.6vh!important;padding-bottom:2.2vh!important}.tv-foot .bag b{font-size:4.4vh!important;color:inherit}.tv-foot .bag span{font-size:1.35vh!important}.tv-foot .bag::before{width:6vh;height:1vh;margin-left:-3vh}
+.tv-gone{position:fixed!important;z-index:9;pointer-events:none;animation:tvGone .36s ease-in both}
+@keyframes tvGone{to{transform:translateY(-70%) scale(1.25) rotate(8deg);opacity:0}}
+.tv-secret{position:absolute;inset:0;z-index:15;display:grid;place-content:center;justify-items:center;gap:3vh;pointer-events:none;background:color-mix(in srgb,var(--table-b) 62%,transparent);animation:ui-fade-in .3s both}
+.tv-secret.out{animation:ui-fade-out .45s both}
+.tv-secret .tcard{width:26vh;height:35vh;font-size:15vh;border-radius:3vh!important;rotate:-3deg!important;translate:none!important;animation:tvReveal .8s var(--spring) both}
+.tv-secret .tcard small{font-size:4vh;top:2vh;left:2.4vh}.tv-secret .tcard.secret::after{font-size:2vh;bottom:2.4vh}
+.tv-secret p{margin:0;padding:1vh 2.4vh;border-radius:2vh;font:700 4vh/1.2 var(--ui);color:var(--on-table);background:var(--table-b)}
+@keyframes tvReveal{from{transform:perspective(900px) translateY(-40vh) rotateY(180deg)}to{transform:perspective(900px)}}
+html.tv dialog.sheet{width:min(920px,86vw)}html.tv .themes{grid-template-columns:repeat(4,1fr)}html.tv .thcard:focus-visible{outline:4px solid var(--accent);outline-offset:3px}
+@media (orientation:portrait){.tv-table{grid-template-columns:none;padding:2vh 2vw}}
+/* téléphone : jetons et chiffres plus grands, ajustés au nombre de jetons */
+.rack-wrap{padding:6px 7px}
+#game .rack{gap:3px;padding-left:5px;padding-right:5px}
+#game .rack .tile{width:min(calc((100vw - 28px) / var(--n,6) - 3px),70px);height:min(calc((100vw - 28px) / var(--n,6) + 3px),76px);font-size:min(calc(100vw / var(--n,6) * .53),38px)}
+.cell .tile{font-size:calc(var(--cs) * .6);letter-spacing:-.03em}
+.board-scroll{padding:6px 6px 20px}
+html.tv .tv-targets .tcard{width:9vw;font-size:9.6vh;border-radius:2vh}html.tv .tv-targets .tcard small{font-size:2.3vh}
+html.tv .tv-secret .tcard{font-size:16vh;width:27vh;height:36vh}html.tv .tv-secret .tcard small{font-size:4.6vh}
+.tv-foot #tvCode{font-size:2.6vh}.tv-last{font-size:2.9vh}
+@media (max-height:700px){#game .rack .tile{height:min(calc((100vw - 28px) / var(--n,6) - 5px),58px)}}

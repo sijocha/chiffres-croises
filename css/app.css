@@ -379,7 +379,7 @@ button.avatar{cursor:pointer}
 dialog{color:var(--ink);font:inherit;padding:0;border:0}
 dialog::backdrop{background:var(--scrim)}
 dialog[open]::backdrop{animation:ui-fade-in .22s linear both}
-.sheet{margin:auto auto 0;width:min(600px,100%);max-width:100%;max-height:88dvh;display:flex;flex-direction:column;border-radius:20px 20px 0 0;padding-bottom:var(--safe-b);
+.sheet{margin:auto auto 0;width:min(600px,100%);max-width:100%;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;border-radius:20px 20px 0 0;padding-bottom:var(--safe-b);
   background:var(--grain),var(--paper-hi);box-shadow:0 -12px 30px rgba(0,0,0,.35)}
 .sheet:not([open]){display:none}
 .sheet[open]{animation:ui-up-in .38s var(--ios-sheet) both}
@@ -390,7 +390,9 @@ dialog[open]::backdrop{animation:ui-fade-in .22s linear both}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 10px 18px;border-bottom:1px dashed var(--line)}
 .sheet-head h2{font:900 25px var(--title)}
 .sheet-head .iconbtn{width:40px;height:40px}
-.sheet-body{padding:14px 18px;flex:1;min-height:0}
+/* base « auto » et non 0 % : certains Safari prennent 0 % pour zéro et la fenêtre se réduit à son titre */
+.sheet-body{padding:14px 18px;flex:1 1 auto;min-height:0}
+#modalTitle{outline:0}
 .sheet-foot{padding:10px 16px 14px;display:flex;gap:10px;border-top:1px dashed var(--line)}
 .sheet-foot:empty{display:none}
 .sheet-foot .btn{flex:1;height:50px}

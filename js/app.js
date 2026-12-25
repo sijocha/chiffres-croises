@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.4 · 24 déc. 2026';
+  const VERSION = '4.5 · 25 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -149,6 +149,8 @@
     closeT = setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200);
   }
   $('#modalClose').onclick = closeModal;
+  // sécurité : si l'animation d'ouverture reste bloquée, la fenêtre se place quand même
+  $$('dialog.sheet').forEach(d => new MutationObserver(() => { if (d.open) setTimeout(() => { if (d.open && !d.classList.contains('closing') && d.getAnimations) d.getAnimations().forEach(a => a.finish()); }, 650); }).observe(d, { attributes: true, attributeFilter: ['open'] }));
   // repli pour les navigateurs sans closedby="any" : tap sur le fond
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeModal(); });
 

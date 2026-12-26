@@ -824,8 +824,6 @@ svg.ico{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;s
 /* ---------- Chevalets et pions à gagner ---------- */
 .rkcard small{font:700 11px var(--ui);color:var(--ink-soft);margin-top:-3px}
 .tl-sw{display:flex;gap:5px;justify-content:center;padding:4px 0 6px}.tl-sw .tile{width:36px;height:38px;font-size:18px}
-html[data-tiles=bakelite] :is(.board,.rack,.logo,.ex-rack,.jgrid) .tile,html[data-tiles=bakelite] .ghost-tile,.tl-sw[data-tiles=bakelite] .tile{--ivory-hi:#ffd98a;--ivory:#e8a53c;--ivory-lo:#b86d17;--ivory-ink:#3a1a04}
-html[data-tiles=bois] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=bois] .ghost-tile,.tl-sw[data-tiles=bois] .tile{--ivory-hi:#9a6a42;--ivory:#6e4425;--ivory-lo:#472813;--ivory-ink:#fbe9c9}
 /* ---------- Énigmes et succès ---------- */
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duo .btn.big{padding:0 8px 0 9px;gap:10px;font-size:15.5px;rotate:none!important}.duo .btn.big::after{content:none}.duo .btn.big .ico{min-width:42px;padding:0}
@@ -892,8 +890,7 @@ html[data-tiles=bois] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=bo
 .board[data-shape=tree] .cell{--cell:#cfe6cf}.board[data-shape=tree] .cell:nth-child(n+256){--cell:#dcc09a}
 .board[data-shape=pumpkin]{background:radial-gradient(circle at 82% 12%,#ffe9a8 0 22px,transparent 23px),linear-gradient(170deg,#2b1846,#120a20)}
 .board[data-shape=pumpkin] .cell{--cell:#ffd3a1}.board[data-shape=pumpkin] .cell:nth-child(-n+34){--cell:#a9cf8f}
-html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile,html[data-ev=noel] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-ev=noel] .ghost-tile{--ivory-hi:#fff6c4;--ivory:#f0c948;--ivory-lo:#c08f1c;--ivory-ink:#3d2602}
-html[data-tiles=potiron] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=potiron] .ghost-tile,.tl-sw[data-tiles=potiron] .tile,html[data-ev=halloween] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-ev=halloween] .ghost-tile{--ivory-hi:#ffb35c;--ivory:#ee7a1c;--ivory-lo:#b44c08;--ivory-ink:#241002}
+html[data-tiles=potiron] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=potiron] .ghost-tile,.tl-sw[data-tiles=potiron] .tile{--ivory-hi:#ffb35c;--ivory:#ee7a1c;--ivory-lo:#b44c08;--ivory-ink:#241002}
 /* ---------- Écran de télé ---------- */
 .share-row{flex-wrap:wrap}
 .tv-help ol{margin:14px 0;padding-left:22px;display:grid;gap:9px;font-weight:700}.tv-help p{margin:0}.tv-help b{word-break:break-word}.tv-code{font:600 21px var(--num);letter-spacing:.1em}
@@ -929,24 +926,6 @@ html.tv .big-score{font-size:11vh}html.tv .react-float{font-size:8vh}
 .rank li.win .muted{color:inherit;opacity:.8}
 .fall{z-index:0}.home-wrap{position:relative;z-index:1}
 
-/* ---------- Or : lingot frappé, bord biseauté, chiffre gravé, reflet qui passe ---------- */
-html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile,html:is([data-tiles=or],[data-ev=noel]) .ghost-tile,.tl-sw[data-tiles=or] .tile{isolation:isolate;color:#5b3204;text-shadow:0 1px 0 #fff4b8,0 -1px 0 rgba(74,38,0,.75);
-  background:linear-gradient(158deg,#fffbe0 0%,#f7d968 11%,#d69d20 27%,#8a5608 46%,#c58a17 60%,#fbe58a 78%,#b77b12 90%,#6f4305 100%)}
-html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile:not(.sel,.last,.pending,.xsel,.on),html:is([data-tiles=or],[data-ev=noel]) .ghost-tile:not(.sel,.last,.pending,.xsel,.on),.tl-sw[data-tiles=or] .tile:not(.sel,.last,.pending,.xsel,.on){box-shadow:inset 0 1px 0 var(--shine,#fff)ef0,inset 0 0 0 1px rgba(110,64,4,.6),inset 0 -2px 1px rgba(80,42,0,.55),0 1px 0 #6b4105,0 3px 5px rgba(0,0,0,.45)}
-html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack,.ex-rack,.jgrid) .tile::before,html:is([data-tiles=or],[data-ev=noel]) .ghost-tile::before,.tl-sw[data-tiles=or] .tile::before{inset:11% 11% 14%;height:auto;z-index:-1;border-radius:22%;
-  background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.95) 47%,rgba(255,255,255,.35) 52%,transparent 61%) 130% 0/260% 100% no-repeat,
-    repeating-linear-gradient(94deg,rgba(255,255,255,.1) 0 1px,rgba(110,64,0,.07) 1px 2.5px),
-    linear-gradient(152deg,#c98f1b 0%,#eec04a 24%,#fff0a6 45%,#f0c348 58%,#cf961f 80%,#f3cf62 100%);
-  box-shadow:0 0 0 1px rgba(104,58,0,.42),0 1px 0 1px rgba(255,247,196,.85),inset 0 1px 2px rgba(110,62,0,.55)}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile::before,.tl-sw[data-tiles=or] .tile::before{animation:goldSweep 6.5s ease-in-out infinite}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(2)::before{animation-delay:0.14s}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(3)::before{animation-delay:0.28s}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(4)::before{animation-delay:0.42s}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(5)::before{animation-delay:0.56s}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(6)::before{animation-delay:0.70s}
-html:is([data-tiles=or],[data-ev=noel]) .rack .tile:nth-child(7)::before{animation-delay:0.84s}
-@keyframes goldSweep{0%,62%{background-position:130% 0,0 0,0 0}88%,100%{background-position:-60% 0,0 0,0 0}}
-html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack) .tile.joker{color:#8e1f10}
 
 /* ---------- Fenêtres aux couleurs du thème ---------- */
 [data-theme="encre"] :is(.sheet,.sel-pop,.ach-pop,.bot-say,.handoff .card){--paper-hi:#23604a;--paper:#1c523e;--paper-lo:#154332;--paper-edge:rgba(244,223,184,.24);--ink:#f7f0dd;--ink-soft:#b9cdb9;--line:rgba(244,223,184,.26);--ok-c:#86dc9c;--bad-c:#ff9a80;--head:#f6cf82}
@@ -972,9 +951,6 @@ html:is([data-tiles=or],[data-ev=noel]) :is(.board,.rack) .tile.joker{color:#8e1
   .tv-panel.ask{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto auto auto;align-content:center;column-gap:4vw;row-gap:10px;padding:14px calc(4vw + env(safe-area-inset-right)) 14px calc(4vw + env(safe-area-inset-left))}
   .tv-panel.ask>*{grid-column:1}.tv-panel.ask .tv-keys{grid-column:2;grid-row:1/5;width:100%;gap:6px;align-self:center}.tv-panel.ask .tv-slots span{width:min(46px,8vw)}
 }
-/* sur le plateau, l'or est plus simple : le chiffre doit se lire d'un coup d'œil */
-html:is([data-tiles=or],[data-ev=noel]) .board .tile{color:#3f2000;text-shadow:0 1px 0 rgba(255,248,205,.9)}
-html:is([data-tiles=or],[data-ev=noel]) .board .tile::before{inset:8% 8% 11%;border-radius:18%;background:linear-gradient(150deg,#f0c550 0%,#fff3b4 42%,#ffe388 58%,#edbf45 100%);box-shadow:inset 0 0 0 .5px rgba(120,70,0,.35)}
 @media (orientation:portrait){.tv-turn{background:linear-gradient(170deg,var(--table-a),var(--table-b))}}
 
 [data-theme="papier"] .sheet{background:var(--grain),#fbf8f1}
@@ -1090,3 +1066,36 @@ html.tv .tv-targets .tcard{width:9vw;font-size:9.6vh;border-radius:2vh}html.tv .
 html.tv .tv-secret .tcard{font-size:16vh;width:27vh;height:36vh}html.tv .tv-secret .tcard small{font-size:4.6vh}
 .tv-foot #tvCode{font-size:2.6vh}.tv-last{font-size:2.9vh}
 @media (max-height:700px){#game .rack .tile{height:min(calc((100vw - 28px) / var(--n,6) - 5px),58px)}}
+
+/* ---------- 4.7 : jetons en matière (images : tools/make-tiles.py) ---------- */
+:is(html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) :is(.board,.rack,.ex-rack,.jgrid) .tile,html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .ghost-tile,.tl-sw:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .tile){background:var(--jt) center/100% 100% no-repeat;border-radius:20%/18.5%;box-shadow:0 1px 1px rgba(0,0,0,.3),0 3px 5px rgba(0,0,0,.32);font-weight:800;padding-bottom:.16em}
+:is(html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) :is(.board,.rack,.ex-rack,.jgrid) .tile,html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .ghost-tile,.tl-sw:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .tile)::before{content:none}
+.tl-sw .tile{width:42px;height:45px;font-size:21px}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .rack .tile.sel,html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .ex-rack .tile.xsel,html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .jgrid .tile.on{box-shadow:0 0 0 3px var(--accent),0 12px 14px -4px rgba(0,0,0,.45)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile{box-shadow:0 1px 1.5px rgba(0,0,0,.4)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile.last{box-shadow:0 0 0 2px var(--accent)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile.pending{box-shadow:0 0 0 2.5px var(--accent),0 5px 7px rgba(0,0,0,.4)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile.pending.okm{box-shadow:0 0 0 2.5px var(--ok-c),0 5px 7px rgba(0,0,0,.4)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile.pending.badm{box-shadow:0 0 0 2.5px var(--bad-c),0 5px 7px rgba(0,0,0,.4)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile.pending.sel{box-shadow:0 0 0 3px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent),0 8px 10px rgba(0,0,0,.45)}
+html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile .own{height:max(2px,9%);bottom:11%;box-shadow:0 0 0 1px rgba(255,255,255,.75)}html:is([data-tiles=or],[data-tiles=raku],[data-tiles=lumiere],[data-tiles=metal],[data-tiles=ebene],[data-tiles=clavier],[data-tiles=gomme]) .board .tile .sym{filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff)}
+/* or : cadre poli, fond martelé, chiffre frappé */
+:is(html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile){--jt:url(../tex/j-or0.webp);color:#5d3504;text-shadow:0 .035em .01em #fff0ae,0 -.03em .02em #2f1700}:is(html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile)[data-v="1"]{--jt:url(../tex/j-or1.webp)}:is(html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile)[data-v="2"]{--jt:url(../tex/j-or2.webp)}
+html[data-tiles=or] .board .tile{color:#3a1f00;text-shadow:0 0 .12em #ffe48f,0 .04em 0 #fff0ae}
+:is(html[data-tiles=or] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=or] .ghost-tile,.tl-sw[data-tiles=or] .tile).joker{color:#8e1f10}
+/* raku : trois émaux craquelés */
+:is(html[data-tiles=raku] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=raku] .ghost-tile,.tl-sw[data-tiles=raku] .tile){--jt:url(../tex/j-raku0.webp);color:#1a1411;text-shadow:0 0 .1em #f4efe2,0 0 .2em #f4efe2,0 0 .3em #f4efe2}:is(html[data-tiles=raku] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=raku] .ghost-tile,.tl-sw[data-tiles=raku] .tile)[data-v="1"]{--jt:url(../tex/j-raku1.webp);color:#fff8ea;text-shadow:0 0 .1em #0b3a3f,0 0 .22em #0b3a3f,0 .03em .05em #06262a}:is(html[data-tiles=raku] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=raku] .ghost-tile,.tl-sw[data-tiles=raku] .tile)[data-v="2"]{--jt:url(../tex/j-raku2.webp);color:#fff3e0;text-shadow:0 0 .1em #571d13,0 0 .22em #571d13,0 .03em .05em #35100a}
+/* chiffres lumineux dans du verre fumé */
+:is(html[data-tiles=lumiere] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=lumiere] .ghost-tile,.tl-sw[data-tiles=lumiere] .tile){--jt:url(../tex/j-lueur.webp);color:#fff0d6;text-shadow:0 0 .05em #ffd59a,0 0 .2em #ff9a35,0 0 .5em #ff6a10,0 0 .9em #ff5a00}:is(html[data-tiles=lumiere] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=lumiere] .ghost-tile,.tl-sw[data-tiles=lumiere] .tile).joker{color:#e2fbff;text-shadow:0 0 .05em #a9f1ff,0 0 .2em #35c9ff,0 0 .5em #1098ff}
+/* chiffres peints au métal, sur laque sombre */
+:is(html[data-tiles=metal] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=metal] .ghost-tile,.tl-sw[data-tiles=metal] .tile){--foil:linear-gradient(112deg,#d98a58 16%,#ffd0a8 34%,#fff4e8 43%,#ee9c66 54%,#c87845 68%,#ffc79c 84%);background:var(--foil),url(../tex/j-laque.webp) center/100% 100% no-repeat;-webkit-background-clip:text,border-box;background-clip:text,border-box;color:transparent;text-shadow:none}:is(html[data-tiles=metal] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=metal] .ghost-tile,.tl-sw[data-tiles=metal] .tile)[data-v="1"]{--foil:linear-gradient(104deg,#d9ae45 16%,#f8e08a 33%,#fffbe0 42%,#e6bd52 55%,#c4973a 68%,#fbe69c 84%)}:is(html[data-tiles=metal] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=metal] .ghost-tile,.tl-sw[data-tiles=metal] .tile)[data-v="2"]{--foil:linear-gradient(120deg,#b4bec5 16%,#eaf0f3 32%,#fff 41%,#c3ccd2 55%,#9fabb3 68%,#f1f5f7 84%)}
+/* bois noir, chiffres blancs */
+:is(html[data-tiles=ebene] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=ebene] .ghost-tile,.tl-sw[data-tiles=ebene] .tile){--jt:url(../tex/j-ebene0.webp);color:#fbf7ef;text-shadow:0 -.02em .02em rgba(0,0,0,.9)}:is(html[data-tiles=ebene] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=ebene] .ghost-tile,.tl-sw[data-tiles=ebene] .tile)[data-v="1"]{--jt:url(../tex/j-ebene1.webp)}:is(html[data-tiles=ebene] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=ebene] .ghost-tile,.tl-sw[data-tiles=ebene] .tile).joker{color:#ffc15a}
+/* touches de clavier */
+:is(html[data-tiles=clavier] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=clavier] .ghost-tile,.tl-sw[data-tiles=clavier] .tile){--jt:url(../tex/j-clavier0.webp);color:#3b362c;text-shadow:none;font-weight:700;padding-bottom:.42em}:is(html[data-tiles=clavier] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=clavier] .ghost-tile,.tl-sw[data-tiles=clavier] .tile).joker,html[data-tiles=clavier] :is(.rack .tile.sel,.ex-rack .tile.xsel,.jgrid .tile.on,.board .tile.pending){--jt:url(../tex/j-clavier1.webp);color:#fff8ee}
+html[data-tiles=clavier] #game .rack .tile{font-size:min(calc(100vw / var(--n,6) * .45),32px);transition:translate .12s}html[data-tiles=clavier] #game .rack .tile:active{translate:0 3px}html[data-tiles=clavier] .board .tile{font-size:calc(var(--cs) * .52);padding-bottom:.32em}html[data-tiles=clavier] .board .tile .own{bottom:6%}
+/* gomme molle */
+:is(html[data-tiles=gomme] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=gomme] .ghost-tile,.tl-sw[data-tiles=gomme] .tile){--jt:url(../tex/j-gomme0.webp);border-radius:33%/31%;color:#fff;text-shadow:0 .04em .06em #a3154a,0 0 .2em rgba(163,21,74,.5);padding-bottom:0}:is(html[data-tiles=gomme] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=gomme] .ghost-tile,.tl-sw[data-tiles=gomme] .tile)[data-v="1"]{--jt:url(../tex/j-gomme1.webp);text-shadow:0 .04em .06em #06544f,0 0 .2em rgba(6,84,79,.6)}:is(html[data-tiles=gomme] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=gomme] .ghost-tile,.tl-sw[data-tiles=gomme] .tile)[data-v="2"]{--jt:url(../tex/j-gomme2.webp);text-shadow:0 .04em .06em #9a4a00,0 0 .2em rgba(154,74,0,.6)}
+#soft{position:fixed;inset:0;width:100%;height:100%;z-index:1000;pointer-events:none;overflow:visible;filter:drop-shadow(0 10px 8px rgba(0,0,0,.32))}#soft text{font:800 30px var(--num);fill:#fff;text-anchor:middle;dominant-baseline:central}
+.ghost-tile.soft{visibility:hidden}
+#missBox .lbl{display:block;margin:14px 0 2px}#missBox:empty{display:none}

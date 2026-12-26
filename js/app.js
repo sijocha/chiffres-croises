@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.6 · 25 déc. 2026';
+  const VERSION = '4.7 · 27 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -103,7 +103,7 @@
   }
   function goBack() { if (depth() > 0) history.back(); else goHome(); }
   function leaveCleanup() {
-    delete document.documentElement.dataset.ev;
+    tileEv = null; applyTiles();
     if (G.tv) tvOff();
     clearTimeout(G.botTimer);
     if (G.kind === 'online') Net.stop();
@@ -603,15 +603,15 @@
   function startLocal(kind, st) {
     Net.stop();
     /* partie locale : les parties en ligne restent dans « Mes parties » */
-    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostBack: false });
-    G.lastHuman = undefined;
+    Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostTurn: null, ghostBack: false });
+    G.lastHuman = undefined; store.del('cc_miss_L');
     enterGame();
     saveLocal();
     botHello();
     nextStep();
   }
   function resumeLocal(save) {
-    Object.assign(G, { kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
+    Object.assign(G, { missed: store.get('cc_miss_L', null), ghost: null, ghostTurn: null, ghostBack: false, kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
     enterGame();
     nextStep(true);
   }
@@ -704,7 +704,7 @@
   function enterOnline(code, state, version) {
     rememberGame(code);
     store.del('cc_save');
-    Object.assign(G, { missed: null, ghost: null, ghostBack: false, kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
+    Object.assign(G, { missed: store.get('cc_miss_' + code, null), ghost: null, ghostTurn: null, ghostBack: false, kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     chatReset();
     Net.watch(code, version, onRemote);
     setTimeout(chatFetch, 400);
@@ -717,10 +717,11 @@
     if (G.tv) { tvState(state); return; }
     const prev = G.st;
     G.st = state;
+    if (prev && prev.turnNo < state.turnNo) noteMissed(prev, state);
     remoteNotice(prev, state);
     if (state.status === 'lobby') { renderLobby(); if (curScreen !== 'lobby') go('lobby', { replace: curScreen === 'game' }); return; }
     if (curScreen !== 'game') { G.ended = false; enterGame(); }
-    if (prev && prev.status === 'over' && state.status === 'playing') { G.missed = null; G.ghost = null; G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; chatReset(); toast('Revanche lancée !'); }
+    if (prev && prev.status === 'over' && state.status === 'playing') { G.missed = null; store.del(missKey()); G.ghost = null; G.ghostTurn = null; G.ended = false; closeModal(); G.order = []; G.hintsUsed = {}; chatReset(); toast('Revanche lancée !'); }
     if (prev && prev.status !== 'over' && state.status === 'over') { if (chatOpen) closeModal(); chatReset(); }
     // garde les jetons en cours de pose s'ils sont toujours valides
     const vi = viewerIdx();
@@ -744,7 +745,7 @@
   }
   function openTv(code) {
     Net.stop(); clearTimeout(G.botTimer);
-    Object.assign(G, { tv: true, kind: 'online', st: null, code: null, pending: [], order: [], selected: null, missed: null, ghost: null, ended: false, busy: false, hidden: false, zoom: 1, lastSeenMove: null, hiddenCells: null, live: null, livePl: null });
+    Object.assign(G, { tv: true, kind: 'online', st: null, code: null, pending: [], order: [], selected: null, missed: null, ghost: null, ghostTurn: null, ended: false, busy: false, hidden: false, zoom: 1, lastSeenMove: null, hiddenCells: null, live: null, livePl: null });
     document.documentElement.classList.add('tv'); applyTheme(prefs.theme);
     $('#tvTargets').replaceChildren();
     $('#tvBoard').append($('#boardArea'));
@@ -1193,7 +1194,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: G.zoom };
-        if (drag) { ghost.hidden = true; drag.el.classList.remove('dragging'); drag = null; }
+        if (drag) { ghost.hidden = true; softEnd(); drag.el.classList.remove('dragging'); drag = null; }
       }
     });
     sc.addEventListener('pointermove', (e) => {
@@ -1359,7 +1360,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const bdef = CC.BOARDS[st.settings.board] || {};
     b.dataset.shape = bdef.shape || '';
     // jetons de fête sur les plateaux de saison
-    if (bdef.season) document.documentElement.dataset.ev = bdef.season; else delete document.documentElement.dataset.ev;
+    tileEv = bdef.season || null; applyTiles();
     if (bdef.holes) {
       const cs = parseFloat(b.style.getPropertyValue('--cs')) || 20, step = cs + 2, R = (bdef.holeR + .3) * step;
       b.style.setProperty('--holes', bdef.holes.map(([r, c]) => `radial-gradient(circle ${R}px at ${9 + c * step + cs / 2}px ${9 + r * step + cs / 2}px,#0b120d ${R * .55}px,#1d2a20 ${R - 3}px,#e7dcc0 ${R - 2}px,#c9b98f ${R}px,transparent ${R + .5}px)`).join(','));
@@ -1393,16 +1394,16 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       } else if (cell.style.borderRadius) { cell.style.borderRadius = ''; cell.style.margin = ''; }
       cell.innerHTML = '';
       const t = st.tiles[i];
-      if (t) {
+      if (t && !(G.ghostTurn != null && t.t >= G.ghostTurn)) {
         const owner = st.players[t.p] || {};
-        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') + (G.hiddenCells && G.hiddenCells.has(i) ? ' hid' : '') }, String(t.v));
+        const tile = h('div', { class: 'tile' + (last.has(i) ? ' last' : '') + (t.j ? ' joker' : '') + (G.hiddenCells && G.hiddenCells.has(i) ? ' hid' : ''), 'data-v': (i * 7 + t.v) % 3 }, String(t.v));
         if (!st.settings.neutral) { tile.append(h('i', { class: 'own', style: 'background:' + (owner.color || '#999') })); const sy = symSvg(owner.symbol, owner.color || '#999'); sy.classList.add('sym'); tile.append(sy); }
         cell.append(tile);
       } else if (G.ghost && G.ghost.has(i)) {
-        cell.append(h('div', { class: 'tile ghost' + (G.ghost.get(i).j ? ' joker' : '') }, String(G.ghost.get(i).v)));
+        cell.append(h('div', { 'data-v': i % 3, class: 'tile ghost' + (G.ghost.get(i).j ? ' joker' : '') }, String(G.ghost.get(i).v)));
       } else if (pend[i]) {
         const cls = ev ? (ev.ok ? ' okm' : (ev.partial ? ' badm' : '')) : '';
-        const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : '') + (G.selected === pend[i].id ? ' sel' : ''), 'data-id': pend[i].id }, tileLabel(pend[i].id));
+        const tile = h('div', { class: 'tile pending' + cls + (isJoker(pend[i].id) ? ' joker' : '') + (G.selected === pend[i].id ? ' sel' : ''), 'data-id': pend[i].id, 'data-v': pend[i].id % 3 }, tileLabel(pend[i].id));
         cell.append(tile);
       } else if (G.tv && G.live && G.live.has(i)) {
         cell.append(h('div', { class: 'tile pending live' + (G.live.get(i).j ? ' joker' : '') }, G.live.get(i).v));
@@ -1421,7 +1422,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     if (G.kind === 'local' && G.st.players[G.st.turn].bot) { r.append(h('span', { class: 'empty' }, G.st.players[G.st.turn].name + ' réfléchit…')); return; }
     const tiles = orderedRack();
     if (!tiles.length && !G.pending.length) r.append(h('span', { class: 'empty' }, 'Plus de jetons'));
-    for (const t of tiles) r.append(h('div', { class: 'tile' + (G.selected === t.id ? ' sel' : '') + (t.j ? ' joker' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id), 'aria-label': t.j ? 'Joker' : null }, t.j ? '★' : String(t.v)));
+    for (const t of tiles) r.append(h('div', { 'data-v': t.id % 3, class: 'tile' + (G.selected === t.id ? ' sel' : '') + (t.j ? ' joker' : ''), 'data-id': t.id, style: '--rot:' + tiltOf(t.id), 'aria-label': t.j ? 'Joker' : null }, t.j ? '★' : String(t.v)));
     drawFromBag(vi, tiles);
   }
 
@@ -1547,6 +1548,58 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   let drag = null;
   const ghost = $('#ghost');
   function canEdit() { const st = G.st; return st && st.status === 'playing' && viewerIdx() !== null && !G.hidden && !(G.kind !== 'online' && st.players[st.turn].bot); }
+  // ---- Gomme molle : le jeton est un anneau de points reliés par des ressorts, gonflé de l'intérieur ----
+  let soft = null;
+  const isSoft = () => document.documentElement.dataset.tiles === 'gomme' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function jelly(el, amp) {
+    if (!el || !el.animate) return; const a = amp || 1, k = (x, y, o) => ({ transform: `scale(${1 + x * a},${1 + y * a})`, offset: o });
+    el.animate([k(.24, -.24, 0), k(-.15, .16, .22), k(.1, -.1, .42), k(-.06, .06, .61), k(.03, -.03, .8), k(0, 0, 1)], { duration: 620, easing: 'ease-out' });
+  }
+  function softStart(x, y) {
+    softEnd(); if (!isSoft()) return;
+    const NS = 'http://www.w3.org/2000/svg', mk = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; };
+    const v = ghost.dataset.v, N = 16, A = 32, B = 34, svg = mk('svg', { id: 'soft' }), clip = mk('path', {}, mk('clipPath', { id: 'softClip' }, svg));
+    const base = mk('path', { fill: ['#ee5580', '#35b5a9', '#f8a532'][v] }, svg), g = mk('g', {}, mk('g', { 'clip-path': 'url(#softClip)' }, svg));
+    const im = mk('image', { x: -A - 2, y: -B - 2, width: 2 * A + 4, height: 2 * B + 4, preserveAspectRatio: 'none', href: 'tex/j-gomme' + v + '.webp' }, g);
+    const tx = mk('text', { 'paint-order': 'stroke', stroke: ['#b92258', '#0d6f69', '#b45c06'][v], 'stroke-width': 1.5 }, g); tx.textContent = ghost.textContent;
+    const rest = [], e = .56; for (let i = 0; i < N; i++) { const t = (i + .5) / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); rest.push([Math.sign(c) * Math.abs(c) ** e * A, Math.sign(s) * Math.abs(s) ** e * B]); }
+    soft = { x, y, svg, clip, base, g, rest, B, p: rest.map(([a, b]) => [x + a * .8, y - B + b * .8, 0, 0]), raf: 0, last: 0 };
+    soft.area = ringArea(rest); ghost.classList.add('soft'); document.body.append(svg); softRun();
+  }
+  function ringArea(P) { let a = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; a += P[i][0] * q[1] - q[0] * P[i][1]; } return a / 2; }
+  function softRun() { if (soft && !soft.raf) { soft.last = performance.now(); soft.raf = requestAnimationFrame(softTick); } }
+  function softTick(now) {
+    const S = soft; if (!S) return; S.raf = 0;
+    const { p, rest, B } = S, N = p.length, cx = S.x, cy = S.y - B, dt = Math.min(.034, (now - S.last) / 1000) / 4; S.last = now;
+    let mv = 0;
+    for (let q = 0; q < 4; q++) {
+      const press = Math.max(-2, Math.min(2, (S.area - ringArea(p)) / S.area)) * 5200;
+      for (let i = 0; i < N; i++) {
+        const a = p[i], l = p[(i + N - 1) % N], n = p[(i + 1) % N], R = rest[i], rl = rest[(i + N - 1) % N], rn = rest[(i + 1) % N];
+        const grip = (R[1] / B + 1) / 2, k = 130 + 560 * grip * grip, d = 9 + 13 * grip;          // tenu par le bas, le haut traîne
+        const nx = n[1] - l[1], ny = l[0] - n[0], m = Math.hypot(nx, ny) || 1;
+        const fx = k * (cx + R[0] - a[0]) + 420 * ((l[0] + n[0] - 2 * a[0]) - (rl[0] + rn[0] - 2 * R[0])) + press * nx / m - d * a[2];
+        const fy = k * (cy + R[1] - a[1]) + 420 * ((l[1] + n[1] - 2 * a[1]) - (rl[1] + rn[1] - 2 * R[1])) + press * ny / m - d * a[3];
+        a[4] = fx; a[5] = fy;
+      }
+      for (const a of p) { a[2] += a[4] * dt; a[3] += a[5] * dt; a[0] += a[2] * dt; a[1] += a[3] * dt; }
+    }
+    // jamais plus de 46 px d'étirement
+    p.forEach((a, i) => { const ex = a[0] - cx - rest[i][0], ey = a[1] - cy - rest[i][1], m = Math.hypot(ex, ey); if (m > 46) { a[0] -= ex * (1 - 46 / m); a[1] -= ey * (1 - 46 / m); a[2] *= .6; a[3] *= .6; } mv = Math.max(mv, Math.abs(a[2]) + Math.abs(a[3]), m * 2); });
+    let D = 'M' + p[0][0].toFixed(1) + ' ' + p[0][1].toFixed(1);
+    for (let i = 0; i < N; i++) { const a = p[(i + N - 1) % N], b = p[i], c = p[(i + 1) % N], d = p[(i + 2) % N]; D += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]].map(z => z.toFixed(1)).join(' '); }
+    S.clip.setAttribute('d', D); S.base.setAttribute('d', D);
+    // le reflet et le chiffre suivent la déformation d'ensemble
+    let mx = 0, my = 0, xx = 0, xy = 0, yx = 0, yy = 0, sx = 0, sy = 0; for (const a of p) { mx += a[0] / N; my += a[1] / N; }
+    p.forEach((a, i) => { const R = rest[i]; xx += (a[0] - mx) * R[0]; xy += (a[0] - mx) * R[1]; yx += (a[1] - my) * R[0]; yy += (a[1] - my) * R[1]; sx += R[0] * R[0]; sy += R[1] * R[1]; });
+    S.g.setAttribute('transform', `matrix(${[xx / sx, yx / sx, xy / sy, yy / sy, mx, my].map(z => z.toFixed(3)).join(' ')})`);
+    if (mv > .6) S.raf = requestAnimationFrame(softTick);
+  }
+  function softEnd(id) {
+    if (!soft) { if (id !== undefined && isSoft()) requestAnimationFrame(() => jelly(document.querySelector(`#board .tile[data-id="${id}"],#rack .tile[data-id="${id}"]`), .6)); return; }
+    cancelAnimationFrame(soft.raf); soft.svg.remove(); soft = null; ghost.classList.remove('soft');
+    if (id !== undefined) requestAnimationFrame(() => jelly(document.querySelector(`#board .tile[data-id="${id}"],#rack .tile[data-id="${id}"]`)));
+  }
   function onDown(e) {
     if (!canEdit()) return;
     const tile = e.target.closest('.rack .tile, .cell .tile.pending');
@@ -1591,13 +1644,13 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       drag.moving = true;
       ghost.textContent = isJoker(drag.id) ? '★' : String(tileVal(drag.id));
       ghost.classList.toggle('joker', isJoker(drag.id));
-      ghost.hidden = false;
+      ghost.dataset.v = drag.id % 3; ghost.hidden = false; softStart(e.clientX, e.clientY);
       drag.el.classList.add('dragging');
       if (G.selected !== null) { G.selected = null; $$('#rack .tile.sel').forEach(t => t.classList.remove('sel')); }
     }
     if (drag.moving) {
       e.preventDefault();
-      ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
+      ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; if (soft) { soft.x = e.clientX; soft.y = e.clientY; softRun(); }
       $$('.cell.drop').forEach(c => c.classList.remove('drop'));
       if (inRackZone(e.clientX, e.clientY)) {
         // pion venu du plateau : on lui crée une place vide dans le chevalet
@@ -1620,7 +1673,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function onUp(e) {
     if (!drag || e.pointerId !== drag.pid) return;
     const d = drag; drag = null;
-    ghost.hidden = true;
+    ghost.hidden = true; softEnd(d.id);
     $$('.cell.drop').forEach(c => c.classList.remove('drop'));
     d.el.classList.remove('dragging');
     if (d.moving) {
@@ -1670,7 +1723,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   document.addEventListener('pointerdown', onDown, { passive: false });
   document.addEventListener('pointermove', onMove, { passive: false });
   document.addEventListener('pointerup', onUp);
-  document.addEventListener('pointercancel', (e) => { if (drag) { ghost.hidden = true; drag.el.classList.remove('dragging'); drag = null; render(); } });
+  document.addEventListener('pointercancel', (e) => { if (drag) { ghost.hidden = true; softEnd(); drag.el.classList.remove('dragging'); drag = null; render(); } });
   // une légère inclinaison propre à chaque pion, stable quand on le déplace
   function tiltOf(id) { return (((id * 37) % 7) - 3) * 0.55 + 'deg'; }
   $('#board').addEventListener('click', (e) => {
@@ -1739,16 +1792,18 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   };
 
   async function commit(newState) {
+    const before = G.st;
     if (G.kind === 'online') {
       G.busy = true; renderControls();
       const ok = await safePush(newState);
       G.busy = false;
-      if (ok) { G.st = newState; moveAch(newState); }
+      if (ok) { G.st = newState; moveAch(newState); noteMissed(before, newState); }
       nextOnline();
       return;
     }
     G.st = newState;
     moveAch(newState);
+    noteMissed(before, newState);
     saveLocal();
     if (newState.status === 'over' && G.kind !== 'daily' && G.kind !== 'puzzle') store.del('cc_save');
     animateLast();
@@ -2132,28 +2187,48 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     G.st.log.slice().reverse().forEach(l => ul.append(h('li', null, l.msg)));
     modal('Historique', ul);
   }
-  // Fin par passes : on montre à chaque joueur humain le coup qu'il a raté
-  async function computeMissed() {
-    const st = G.st;
-    if (!st || st.endReason !== 'passes' || G.missed) return G.missed || null;
-    const who = G.kind === 'local' ? st.players.map((p, i) => p.bot ? -1 : i).filter(i => i >= 0) : [viewerIdx()].filter(i => i !== null && i !== undefined && !st.players[i].bot);
-    const res = {};
-    for (const i of who) {
-      const s2 = JSON.parse(JSON.stringify(st)); s2.status = 'playing'; s2.turn = i;
-      // les jetons restants du joueur : on les remet en main pour chercher
-      const r = await ai('hint', s2, i, { max: 6000 });
-      if (r && r[0]) res[i] = r[0];
+  // Après chaque tour d'un humain, on cherche en arrière-plan le meilleur coup possible ; on garde le plus gros écart de la partie.
+  // Rien ne s'affiche avant la fin.
+  const missKey = () => 'cc_miss_' + (G.kind === 'online' ? G.code : G.kind === 'daily' ? 'D' : 'L');
+  let missJobs = 0;
+  async function noteMissed(a, b) {
+    if (!a || !b || G.tv || G.kind === 'puzzle' || a.status !== 'playing' || !a.players || b.turnNo - a.turnNo > 1 || b.turnNo < a.turnNo) return;
+    const i = a.turn, p = a.players[i], lm = b.lastMove; if (!p || p.bot || (b.players[i] || {}).resigned) return;
+    const got = lm && lm.p === i && lm.kind === 'play' && lm.turnNo === a.turnNo ? lm.score : 0;
+    if (b.turnNo === a.turnNo && !got && b.status !== 'over') return;
+    const bag = G.missed || (G.missed = {}), key = missKey();
+    missJobs++;
+    try {
+      const L = await ai('hint', a, i, { max: 6000 }), m = L && L[0], gain = m ? m.score - got : 0;
+      if (G.missed !== bag) return;
+      const old = bag[i];
+      if (!old || gain > old.gain) bag[i] = gain > 0 ? { gain, got, score: m.score, turn: a.turnNo, placements: m.placements.map(x => ({ i: x.i, v: x.v, j: x.j })) } : { gain: 0 };
+      store.set(key, bag);
+    } finally { missJobs--; if (!missJobs && G.missed === bag && G.ended && dlg.open && $('#missBox')) $('#missBox').replaceWith(missBox()); }
+  }
+  function missBox() {
+    const st = G.st, vi = viewerIdx(), box = h('div', { id: 'missBox', class: 'missed' }), M = G.missed || {};
+    const L = st.players.map((p, i) => i).filter(i => M[i]);
+    if (!L.length && !missJobs) return box;
+    box.append(h('span', { class: 'lbl' }, 'Les plus beaux coups manqués'));
+    if (missJobs) { box.append(h('p', { class: 'muted' }, 'Recherche des coups manqués…')); return box; }
+    for (const i of L) {
+      const m = M[i], p = st.players[i], me = i === vi && G.kind !== 'local';
+      box.append(h('div', { class: 'miss-row' }, avatar(p), m.gain
+        ? h('span', null, h('b', null, (me ? 'Vous pouviez' : p.name + ' pouvait') + ' marquer +' + m.score), h('small', null, 'Tour ' + (Math.floor(m.turn / st.players.length) + 1) + ' · ' + (m.got ? 'au lieu de +' + m.got : 'au lieu de rien') + ' · ' + m.placements.length + ' jeton' + (m.placements.length > 1 ? 's' : '')))
+        : h('span', null, h('b', null, me ? 'Vous n’avez rien manqué' : p.name + ' n’a rien manqué'), h('small', null, 'Le meilleur coup à chaque tour')),
+        m.gain ? h('button', { class: 'btn small', onclick: () => showMissed(i) }, 'Voir') : null));
     }
-    G.missed = res;
-    return res;
+    return box;
   }
   function showMissed(i) {
-    const m = G.missed && G.missed[i]; if (!m) return;
+    const m = G.missed && G.missed[i]; if (!m || !m.gain) return;
     closeModal();
-    G.ghost = new Map(m.placements.map(x => [x.i, { v: x.v, j: x.j }]));
+    // le plateau tel qu'il était à ce tour, avec le coup en pointillés
+    G.ghost = new Map(m.placements.map(x => [x.i, { v: x.v, j: x.j }])); G.ghostTurn = m.turn;
     renderBoard();
     const info = $('#infoText'); info.innerHTML = '';
-    info.append(h('span', { class: 'ok' }, G.st.players[i].name + ' pouvait marquer +' + m.score + ' ici · toucher pour les résultats'));
+    info.append(h('span', { class: 'ok' }, G.st.players[i].name + ' : +' + m.score + ' possibles ici · toucher pour les résultats'));
     G.ghostBack = true;
   }
 
@@ -2161,11 +2236,10 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     if (G.ended && !force) return;
     if (!G.ended) recordGame();
     G.ended = true;
+    if (G.ghostTurn != null) { G.ghost = null; G.ghostTurn = null; renderBoard(); }
     if (G.kind === 'daily') { showDailyResult(); return; }
     if (G.kind === 'puzzle') { showPuzzleResult(); return; }
     if (G.ghost) { G.ghost = null; renderBoard(); }
-    const stE = G.st;
-    if (stE.endReason === 'passes' && !G.missed) { computeMissed().then(() => { if (G.st === stE && Object.keys(G.missed || {}).length) showEnd(true); }); }
     const st = G.st;
     const ranked = st.players.map((p, i) => Object.assign({ i }, p)).sort((a, b) => b.score - a.score);
     const ol = h('ol', { class: 'rank' });
@@ -2175,18 +2249,11 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     if (st.winners.includes(vi) && G.kind !== 'local') sfx.bingo();
     const btns = [{ label: 'Accueil', fn: leaveGame }];
     if (G.kind !== 'online' || viewerIdx() !== null) btns.push({ label: 'Revanche', cls: 'primary', fn: rematch });
-    const miss = h('div', { class: 'missed' });
-    if (G.missed) for (const i in G.missed) {
-      const m = G.missed[i], p = st.players[i];
-      miss.append(h('div', { class: 'miss-row' }, avatar(p), h('span', null, h('b', null, (+i === vi && G.kind !== 'local' ? 'Vous pouviez' : p.name + ' pouvait') + ' marquer +' + m.score), h('small', null, m.placements.length + ' jeton' + (m.placements.length > 1 ? 's' : '') + ' : ' + m.placements.map(x => x.v).join(', '))),
-        h('button', { class: 'btn small', onclick: () => showMissed(+i) }, 'Voir')));
-    }
-    else if (st.endReason === 'passes') miss.append(h('p', { class: 'muted' }, 'Recherche des coups manqués…'));
     // le mot de la fin d'un bot
     const tb = !prefs.quiet && (G.kind === 'solo' || G.kind === 'local') ? st.players.filter(p => p.bot && TALK[p.who]) : [];
     const talker = tb.find(p => st.winners.includes(st.players.indexOf(p))) || tb[0];
     const quote = talker ? h('div', { class: 'bot-quote' }, avatar(talker), h('p', null, '« ' + TALK[talker.who][st.winners.includes(st.players.indexOf(talker)) ? 'win' : 'lose'] + ' »')) : null;
-    modal(title, h('div', null, ol, quote, st.endReason === 'passes' ? h('span', { class: 'lbl' }, 'Le coup qui vous a échappé') : null, st.endReason === 'passes' ? miss : null), btns);
+    modal(title, h('div', null, ol, quote, missBox()), btns);
   }
   // ---------- Événements de saison ----------
   const SEASONS = {
@@ -2259,8 +2326,9 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const start = () => {
       const me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol };
       const st = d ? d.st : CC.newDaily(key, me);
+      if (!d) store.del('cc_miss_D');
       Net.stop();
-      Object.assign(G, { kind: 'daily', dailyKey: key, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: st.lastMove && st.lastMove.turnNo, ended: false, busy: false, missed: null, ghost: null, ghostBack: false, lastHuman: undefined });
+      Object.assign(G, { kind: 'daily', dailyKey: key, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: st.lastMove && st.lastMove.turnNo, ended: false, busy: false, missed: store.get('cc_miss_D', null), ghost: null, ghostTurn: null, ghostBack: false, lastHuman: undefined });
       enterGame(); saveLocal(); nextStep(!!d); dailyRef(key);
     };
     if (d) { start(); return; }
@@ -2279,7 +2347,8 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       h('div', { class: 'dturns big' }, ...d.pts.map(p => h('i', { class: 'done' }, String(p)))),
       h('dl', { class: 'gs' }, h('div', null, h('dt', null, 'Bot Fort, même tirage'), h('dd', null, d.ref != null ? d.ref + ' pts' : '…')),
         h('div', null, h('dt', null, 'Jours de suite'), h('dd', null, String(n))),
-        h('div', null, h('dt', null, 'Prochain défi'), h('dd', null, 'à minuit'))));
+        h('div', null, h('dt', null, 'Prochain défi'), h('dd', null, 'à minuit'))),
+      G.kind === 'daily' && curScreen === 'game' && G.st ? missBox() : null);
     modal('Défi n° ' + inf.no, body, [{ label: 'Accueil', fn: () => { if (curScreen !== 'home') leaveGame(); } }, { label: 'Partager', cls: 'primary', keep: true, fn: () => shareDaily(d) }]);
     if (d.ref == null) dailyRef(d.key).then(() => { if (dlg.open && dlg.querySelector('.daily-end')) showDailyResult(); });
   }
@@ -2328,7 +2397,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   function startPuzzle(n) {
     Net.stop(); clearTimeout(G.botTimer);
-    Object.assign(G, { kind: 'puzzle', pz: n, st: puzzleState(n), code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostBack: false, lastHuman: undefined, hidden: false });
+    Object.assign(G, { kind: 'puzzle', pz: n, st: puzzleState(n), code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostTurn: null, ghostBack: false, lastHuman: undefined, hidden: false });
     enterGame(); nextStep();
   }
   function showPuzzleResult() {
@@ -2372,14 +2441,14 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     { id: 'hc', c: 0, i: 'bolt', t: 2, n: 'Sans filet', d: 'Gagner une partie en Hardcore', f: D => [D.W.filter(g => g.hc).length, 1] },
     { id: 'on', c: 0, i: 'people', t: 1, n: 'Entre amis', d: 'Gagner une partie en ligne', f: D => [D.W.filter(g => g.k === 'online').length, 1] },
     { id: 'q4', c: 0, i: 'people', t: 2, n: 'Seul contre tous', d: 'Gagner une partie à 4 joueurs', f: D => [D.W.filter(g => g.np >= 4).length, 1] },
-    { id: 'sb', c: 1, i: 'star', t: 2, n: 'Table rase', d: 'Poser ses 6 jetons d’un coup', f: D => [D.sb, 1], r: ['tiles', 'bakelite'] },
+    { id: 'sb', c: 1, i: 'star', t: 2, n: 'Table rase', d: 'Poser ses 6 jetons d’un coup', f: D => [D.sb, 1], r: ['tiles', 'raku'] },
     { id: 'c100', c: 1, i: 'bolt', t: 1, n: 'Centurion', d: 'Marquer 100 points en un coup', f: D => [D.bp, 100] },
     { id: 'c200', c: 1, i: 'bolt', t: 3, n: 'Coup de tonnerre', d: 'Marquer 200 points en un coup', f: D => [D.bp, 200] },
     { id: 'x3', c: 1, i: 'cross', t: 2, n: 'Carrefour', d: 'Former 3 lignes en un seul coup', f: D => [D.mv.runs, 3] },
     { id: 'm4', c: 1, i: 'cross', t: 2, n: 'Effet multiplicateur', d: 'Multiplier une ligne par 4 ou plus', f: D => [D.mult, 4] },
     { id: 't3', c: 1, i: 'target', t: 1, n: 'Trois sur trois', d: 'Toucher les trois dizaines dans la même partie', f: D => [Math.max(0, ...D.L.map(g => g.hit || 0)), 3] },
     { id: 's500', c: 1, i: 'crown', t: 2, n: 'Demi-millier', d: 'Marquer 500 points dans une partie', f: D => [Math.max(0, ...D.L.map(g => g.s)), 500] },
-    { id: 'b9', c: 2, i: 'map', t: 2, n: 'Explorateur', d: 'Terminer une partie sur chacun des 9 plateaux', f: D => [new Set(D.L.map(g => g.b).filter(b => CC.BOARDS[b] && !CC.BOARDS[b].hidden)).size, 9], r: ['tiles', 'bois'] },
+    { id: 'b9', c: 2, i: 'map', t: 2, n: 'Explorateur', d: 'Terminer une partie sur chacun des 9 plateaux', f: D => [new Set(D.L.map(g => g.b).filter(b => CC.BOARDS[b] && !CC.BOARDS[b].hidden)).size, 9], r: ['tiles', 'ebene'] },
     { id: 'm3', c: 2, i: 'map', t: 2, n: 'Tout-terrain', d: 'Gagner dans chacun des 3 modes de jeu', f: D => [new Set(D.W.map(g => g.md).filter(Boolean)).size, 3] },
     { id: 'd1', c: 3, i: 'cal', t: 1, n: 'Rendez-vous', d: 'Terminer un défi du jour', f: D => [D.H.length, 1] },
     { id: 'd7', c: 3, i: 'fire', t: 2, n: 'Une semaine pleine', d: 'Faire le défi 7 jours de suite', f: () => [dailyStreak(), 7] },
@@ -2528,7 +2597,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const st = G.st;
     const players = st.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, who: p.who, color: p.color, symbol: p.symbol }));
     const ns = CC.newGame(st.settings, players);
-    G.missed = null; G.ghost = null;
+    G.missed = null; store.del(missKey()); G.ghost = null; G.ghostTurn = null; G.ghostBack = false;
     if (G.kind === 'online') { ns.host = st.host; G.hintsUsed = {}; store.set('cc_hints_' + G.code, {}); G.ended = false; commit(ns); }
     else { G.lastHuman = undefined; startLocal(G.kind, ns); }
   }
@@ -2691,7 +2760,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const three = () => h('span', { class: 'rk-sw' }, h('i'), h('i'), h('i'));
     for (const k in RACKS) styleCard(rk, 'rack', k, RACKS[k], (prefs.rack || 'theme') === k, { 'data-rack-prev': rackMat(k) }, three(), () => { prefs.rack = k; });
     const tk = h('div', { class: 'rack-styles' });
-    for (const k in TILES) styleCard(tk, 'tiles', k, TILES[k], (prefs.tiles || 'ivoire') === k, {}, h('span', { class: 'tl-sw', 'data-tiles': k }, h('span', { class: 'tile' }, '7'), h('span', { class: 'tile' }, '12')), () => { prefs.tiles = k; });
+    for (const k in TILES) styleCard(tk, 'tiles', k, TILES[k], (prefs.tiles || 'ivoire') === k, {}, h('span', { class: 'tl-sw', 'data-tiles': k }, h('span', { class: 'tile', 'data-v': 1 }, '7'), h('span', { class: 'tile', 'data-v': 2 }, '12')), () => { prefs.tiles = k; });
     // sons : un toucher choisit et fait écouter
     const sl = h('div', { class: 'sound-list' });
     for (const k in SOUNDS) sl.append(h('button', { class: 'sdcard' + ((prefs.sounds || 'plastique') === k ? ' on' : ''), onclick: (e) => {
@@ -2708,11 +2777,16 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
-  const TILES = { ivoire: 'Ivoire', bakelite: 'Bakélite', bois: 'Noyer', or: 'Or', potiron: 'Potiron' };
+  const TILES = { ivoire: 'Ivoire', raku: 'Raku', lumiere: 'Lumineux', metal: 'Peint métal', ebene: 'Bois noir', clavier: 'Clavier', gomme: 'Gomme molle', or: 'Or', potiron: 'Potiron' };
+  { const old = { bakelite: 'raku', bois: 'ebene' }[prefs.tiles]; if (old) { prefs.tiles = old; savePrefs(); } }
   // sapin dessiné, dans le style des autres icônes
   function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" style="fill:var(--tree,#1d4636)"/><path d="M10.700 19.500h2.600V23h-2.600z" style="fill:var(--trunk,#8a5a2b)"/></svg>'; return e; }
   function applyRack() { document.documentElement.dataset.rack = rackMat(prefs.rack);
-    const t = prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : ''; if (t) document.documentElement.dataset.tiles = t; else delete document.documentElement.dataset.tiles; }
+applyTiles(); }
+  // les plateaux de saison ont leurs propres jetons
+  var tileEv; // var : applyTheme passe ici avant la fin du chargement
+  function applyTiles() { const t = tileEv === 'noel' ? 'or' : tileEv === 'halloween' ? 'potiron' : prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : '', d = document.documentElement.dataset;
+    if ((d.tiles || '') === t) return; if (t) d.tiles = t; else delete d.tiles; }
   applyRack();
 
   // ---------- Installation sur l'écran d'accueil ----------

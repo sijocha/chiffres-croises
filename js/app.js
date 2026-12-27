@@ -17,17 +17,18 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.7 · 27 déc. 2026';
+  const VERSION = '4.8 · 27 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
     aube: ['Aube', 'Orange, grenat et bleu d’eau'],
+    vice: ['Crépuscule', 'Néons et palmiers'],
     encre: ['Nuit', 'Vert profond, orange'],
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
-    vice: ['Crépuscule', 'Néons et palmiers'],
     synth: ['Synthé', 'Noir, magenta et cobalt']
   };
+  const LIVE_THEMES = ['papier', 'aube', 'vice']; // boutons qui se remplissent sous le doigt
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
@@ -566,14 +567,14 @@
   window.ccPreview = (cv, key) => drawPreview(cv, key);
   function drawPreview(cv, key) {
     const b = CC.buildCells(key), n = b.size, ctx = cv.getContext('2d');
-    const W = cv.width, s = W / n, soft = !!ctx.roundRect && ['papier', 'vice', 'aube'].includes(document.documentElement.dataset.theme);
+    const W = cv.width, s = W / n, soft = !!ctx.roundRect && LIVE_THEMES.includes(document.documentElement.dataset.theme);
     ctx.fillStyle = cssVar(soft ? '--paper' : '--frame'); ctx.fillRect(0, 0, W, W);
     const line = cssVar('--cell-line'); ctx.lineWidth = Math.max(0.6, s * 0.04);
     const col = { '': cssVar('--cell'), R2: cssVar('--r2'), R3: cssVar('--r3'), P10: cssVar('--p10'), S: cssVar('--start'), X: cssVar('--blocked') };
     for (let i = 0; i < n * n; i++) {
       ctx.fillStyle = col[b.cells[i]] || col[''];
       const x = (i % n) * s + 0.6, y = Math.floor(i / n) * s + 0.6, c = s - 1.2;
-      if (soft) { ctx.beginPath(); ctx.roundRect(x, y, c, c, c * 0.2); ctx.fill(); if (!b.cells[i]) { ctx.strokeStyle = line; ctx.stroke(); } } else ctx.fillRect(x, y, c, c);
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, c, c, c * 0.2); ctx.fill(); if (soft && !b.cells[i]) { ctx.strokeStyle = line; ctx.stroke(); } } else ctx.fillRect(x, y, c, c);
     }
   }
 
@@ -1550,7 +1551,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function canEdit() { const st = G.st; return st && st.status === 'playing' && viewerIdx() !== null && !G.hidden && !(G.kind !== 'online' && st.players[st.turn].bot); }
   // ---- Gomme molle : le jeton est un anneau de points reliés par des ressorts, gonflé de l'intérieur ----
   let soft = null;
-  const isSoft = () => document.documentElement.dataset.tiles === 'gomme' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isSoft = () => document.documentElement.dataset.soft && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   function jelly(el, amp) {
     if (!el || !el.animate) return; const a = amp || 1, k = (x, y, o) => ({ transform: `scale(${1 + x * a},${1 + y * a})`, offset: o });
     el.animate([k(.24, -.24, 0), k(-.15, .16, .22), k(.1, -.1, .42), k(-.06, .06, .61), k(.03, -.03, .8), k(0, 0, 1)], { duration: 620, easing: 'ease-out' });
@@ -1558,12 +1559,21 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function softStart(x, y) {
     softEnd(); if (!isSoft()) return;
     const NS = 'http://www.w3.org/2000/svg', mk = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; };
-    const v = ghost.dataset.v, N = 16, A = 32, B = 34, svg = mk('svg', { id: 'soft' }), clip = mk('path', {}, mk('clipPath', { id: 'softClip' }, svg));
-    const base = mk('path', { fill: ['#ee5580', '#35b5a9', '#f8a532'][v] }, svg), g = mk('g', {}, mk('g', { 'clip-path': 'url(#softClip)' }, svg));
-    const im = mk('image', { x: -A - 2, y: -B - 2, width: 2 * A + 4, height: 2 * B + 4, preserveAspectRatio: 'none', href: 'tex/j-gomme' + v + '.webp' }, g);
-    const tx = mk('text', { 'paint-order': 'stroke', stroke: ['#b92258', '#0d6f69', '#b45c06'][v], 'stroke-width': 1.5 }, g); tx.textContent = ghost.textContent;
-    const rest = [], e = .56; for (let i = 0; i < N; i++) { const t = (i + .5) / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); rest.push([Math.sign(c) * Math.abs(c) ** e * A, Math.sign(s) * Math.abs(s) ** e * B]); }
-    soft = { x, y, svg, clip, base, g, rest, B, p: rest.map(([a, b]) => [x + a * .8, y - B + b * .8, 0, 0]), raf: 0, last: 0 };
+    // couleurs, contour et chiffre repris du pion du thème en cours
+    ghost.style.setProperty('--c', getComputedStyle(drag.el).getPropertyValue('--c'));
+    const cs = getComputedStyle(ghost), flat = !/, 0\)$/.test(cs.backgroundColor), ring = /((?:rgba?|color|oklab|oklch)\([^)]*\)) 0px 0px 0px ([\d.]+)px inset/.exec(cs.boxShadow), V = n => cs.getPropertyValue(n).trim();
+    const A = 32, B = 33, C = 13, svg = mk('svg', { id: 'soft' });
+    const lip = flat ? null : mk('path', { transform: 'translate(0 4)', style: `fill:color-mix(in srgb,${V('--ivory-lo')} 62%,#6b4d22)` }, svg);
+    if (!flat) { const gr = mk('linearGradient', { id: 'softFill', x1: .2, y1: 0, x2: .7, y2: 1 }, svg); [['--ivory-hi', 0], ['--ivory', .55], ['--ivory-lo', 1]].forEach(([n, o]) => mk('stop', { offset: o, style: 'stop-color:' + V(n) }, gr)); }
+    const base = mk('path', { style: flat ? `fill:${cs.backgroundColor};stroke:${ring ? ring[1] : 'none'};stroke-width:${ring ? ring[2] : 0}px;stroke-linejoin:round` : 'fill:url(#softFill)' }, svg), g = mk('g', {}, svg);
+    if (!flat) mk('ellipse', { cx: -5, cy: -23, rx: 17, ry: 5, fill: '#fff', opacity: .55 }, g);
+    const tx = mk('text', { style: `fill:${cs.color};font-family:${cs.fontFamily.replace(/"/g, "'")};font-weight:${cs.fontWeight}` }, g); tx.textContent = ghost.textContent;
+    if (document.documentElement.dataset.theme === 'vice' && ring) svg.style.filter = `drop-shadow(0 0 7px ${ring[1]})`;
+    // contour au repos : un carré aux coins arrondis, au même rayon que les cases
+    const rest = [], arc = (cx, cy, t0) => [0, 30, 60, 90].forEach(d => { const t = (t0 + d) * Math.PI / 180; rest.push([cx + C * Math.cos(t), cy + C * Math.sin(t)]); }), a = A - C, b = B - C;
+    arc(a, b, 0); rest.push([a / 3, B], [-a / 3, B]); arc(-a, b, 90); rest.push([-A, b / 3], [-A, -b / 3]); arc(-a, -b, 180); rest.push([-a / 3, -B], [a / 3, -B]); arc(a, -b, 270); rest.push([A, -b / 3], [A, b / 3]);
+    const N = rest.length;
+    soft = { x, y, svg, lip, base, g, rest, B, p: rest.map(([a, b]) => [x + a * .8, y - B + b * .8, 0, 0]), raf: 0, last: 0 };
     soft.area = ringArea(rest); ghost.classList.add('soft'); document.body.append(svg); softRun();
   }
   function ringArea(P) { let a = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; a += P[i][0] * q[1] - q[0] * P[i][1]; } return a / 2; }
@@ -1588,7 +1598,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     p.forEach((a, i) => { const ex = a[0] - cx - rest[i][0], ey = a[1] - cy - rest[i][1], m = Math.hypot(ex, ey); if (m > 46) { a[0] -= ex * (1 - 46 / m); a[1] -= ey * (1 - 46 / m); a[2] *= .6; a[3] *= .6; } mv = Math.max(mv, Math.abs(a[2]) + Math.abs(a[3]), m * 2); });
     let D = 'M' + p[0][0].toFixed(1) + ' ' + p[0][1].toFixed(1);
     for (let i = 0; i < N; i++) { const a = p[(i + N - 1) % N], b = p[i], c = p[(i + 1) % N], d = p[(i + 2) % N]; D += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]].map(z => z.toFixed(1)).join(' '); }
-    S.clip.setAttribute('d', D); S.base.setAttribute('d', D);
+    if (S.lip) S.lip.setAttribute('d', D); S.base.setAttribute('d', D);
     // le reflet et le chiffre suivent la déformation d'ensemble
     let mx = 0, my = 0, xx = 0, xy = 0, yx = 0, yy = 0, sx = 0, sy = 0; for (const a of p) { mx += a[0] / N; my += a[1] / N; }
     p.forEach((a, i) => { const R = rest[i]; xx += (a[0] - mx) * R[0]; xy += (a[0] - mx) * R[1]; yx += (a[1] - my) * R[0]; yy += (a[1] - my) * R[1]; sx += R[0] * R[0]; sy += R[1] * R[1]; });
@@ -2441,7 +2451,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     { id: 'hc', c: 0, i: 'bolt', t: 2, n: 'Sans filet', d: 'Gagner une partie en Hardcore', f: D => [D.W.filter(g => g.hc).length, 1] },
     { id: 'on', c: 0, i: 'people', t: 1, n: 'Entre amis', d: 'Gagner une partie en ligne', f: D => [D.W.filter(g => g.k === 'online').length, 1] },
     { id: 'q4', c: 0, i: 'people', t: 2, n: 'Seul contre tous', d: 'Gagner une partie à 4 joueurs', f: D => [D.W.filter(g => g.np >= 4).length, 1] },
-    { id: 'sb', c: 1, i: 'star', t: 2, n: 'Table rase', d: 'Poser ses 6 jetons d’un coup', f: D => [D.sb, 1], r: ['tiles', 'raku'] },
+    { id: 'sb', c: 1, i: 'star', t: 2, n: 'Table rase', d: 'Poser ses 6 jetons d’un coup', f: D => [D.sb, 1] },
     { id: 'c100', c: 1, i: 'bolt', t: 1, n: 'Centurion', d: 'Marquer 100 points en un coup', f: D => [D.bp, 100] },
     { id: 'c200', c: 1, i: 'bolt', t: 3, n: 'Coup de tonnerre', d: 'Marquer 200 points en un coup', f: D => [D.bp, 200] },
     { id: 'x3', c: 1, i: 'cross', t: 2, n: 'Carrefour', d: 'Former 3 lignes en un seul coup', f: D => [D.mv.runs, 3] },
@@ -2710,6 +2720,8 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 </details>`;
     modal('Règles du jeu', R);
   }
+  // un doigt posé et ses ondes : le thème réagit au toucher
+  function liveIco() { const e = h('span', { class: 'th-live', role: 'img', 'aria-label': 'thème animé' }); e.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9.500 13V7.200a1.900 1.900 0 0 1 3.800 0V12l4.300 1a2.300 2.300 0 0 1 1.700 2.600l-.9 5.400H10l-4-5.200a1.700 1.700 0 0 1 2.500-2.200z"/><path d="M6 9.300a5.800 5.800 0 1 1 10.800-.2"/></svg>'; return e; }
   function themeCard(k, on, fn) {
     const root = document.documentElement, prev = root.dataset.theme;
     root.dataset.theme = resolveTheme(k);
@@ -2721,7 +2733,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       h('i', { style: 'background:' + v('--rack-a') }),
       h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
     root.dataset.theme = prev;
-    return h('button', { class: 'thcard' + (on ? ' on' : ''), onclick: fn }, sw, h('b', null, THEMES[k][0], h('small', null, THEMES[k][1])));
+    return h('button', { class: 'thcard' + (on ? ' on' : ''), onclick: fn }, sw, h('b', null, THEMES[k][0], LIVE_THEMES.includes(k) ? liveIco() : null, h('small', null, THEMES[k][1])));
   }
   function showThemes() {
     const g = h('div', { class: 'themes' });
@@ -2767,7 +2779,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
     } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
     const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
-    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
+    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('p', { class: 'th-key' }, liveIco(), 'Thèmes animés : les boutons se remplissent sous le doigt.'), h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }
   function previewSound() {
     clack(1, 1, true);
@@ -2777,8 +2789,8 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
-  const TILES = { ivoire: 'Ivoire', raku: 'Raku', lumiere: 'Lumineux', metal: 'Peint métal', ebene: 'Bois noir', clavier: 'Clavier', gomme: 'Gomme molle', or: 'Or', potiron: 'Potiron' };
-  { const old = { bakelite: 'raku', bois: 'ebene' }[prefs.tiles]; if (old) { prefs.tiles = old; savePrefs(); } }
+  const TILES = { ivoire: 'Selon le thème', gomme: 'Gomme molle', lumiere: 'Lumineux', ebene: 'Bois noir', clavier: 'Clavier', or: 'Or', potiron: 'Potiron' };
+  { const old = { bakelite: 'ivoire', raku: 'ivoire', metal: 'ivoire', bois: 'ebene' }[prefs.tiles]; if (old) { prefs.tiles = old; savePrefs(); } }
   // sapin dessiné, dans le style des autres icônes
   function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" style="fill:var(--tree,#1d4636)"/><path d="M10.700 19.500h2.600V23h-2.600z" style="fill:var(--trunk,#8a5a2b)"/></svg>'; return e; }
   function applyRack() { document.documentElement.dataset.rack = rackMat(prefs.rack);
@@ -2786,6 +2798,8 @@ applyTiles(); }
   // les plateaux de saison ont leurs propres jetons
   var tileEv; // var : applyTheme passe ici avant la fin du chargement
   function applyTiles() { const t = tileEv === 'noel' ? 'or' : tileEv === 'halloween' ? 'potiron' : prefs.tiles && prefs.tiles !== 'ivoire' ? prefs.tiles : '', d = document.documentElement.dataset;
+    // la gomme garde le dessin des pions du thème : seule la matière change
+    if (t === 'gomme') { delete d.tiles; d.soft = '1'; return; } delete d.soft;
     if ((d.tiles || '') === t) return; if (t) d.tiles = t; else delete d.tiles; }
   applyRack();
 

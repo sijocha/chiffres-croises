@@ -12,27 +12,28 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
-  if (!['auto','papier','aube','encre','chantier','plan','vice','synth'].includes(prefs.theme)) prefs.theme = ({ mono: 'synth', beton: 'aube' })[prefs.theme] || 'auto';
+  if (!['auto','papier','aube','encre','chantier','plan','vice','dieter','synth'].includes(prefs.theme)) prefs.theme = ({ mono: 'synth', beton: 'aube' })[prefs.theme] || 'auto';
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.8 · 27 déc. 2026';
+  const VERSION = '4.9 · 28 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
     aube: ['Aube', 'Orange, grenat et bleu d’eau'],
     vice: ['Crépuscule', 'Néons et palmiers'],
+    dieter: ['Dieter', 'Noir, crème, un seul orange'],
     encre: ['Nuit', 'Vert profond, orange'],
     chantier: ['Soleil', 'Moutarde, brique et brun'],
     plan: ['Abysse', 'Bleu nuit, ambre'],
     synth: ['Synthé', 'Noir, magenta et cobalt']
   };
-  const LIVE_THEMES = ['papier', 'aube', 'vice']; // boutons qui se remplissent sous le doigt
+  const LIVE_THEMES = ['papier', 'aube', 'vice', 'dieter']; // boutons qui se remplissent sous le doigt
   const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveTheme(t) { return t === 'auto' ? (darkMq.matches ? 'encre' : 'papier') : t; }
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
-  const THEME_RACK = { papier: 'trait', encre: 'noyer', chantier: 'noyer', plan: 'chrome', vice: 'trait', aube: 'trait', synth: 'nuit' };
+  const THEME_RACK = { papier: 'trait', encre: 'noyer', chantier: 'noyer', plan: 'chrome', vice: 'trait', aube: 'trait', dieter: 'trait', synth: 'nuit' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
   function applyTheme(t) {
     if (document.documentElement.classList.contains('tv') && prefs.tvTheme) t = prefs.tvTheme; // la télé a son propre thème
@@ -299,6 +300,8 @@
     verre: { name: 'Verre', desc: 'Tintement clair de billes', bf: 5200, q: 6, nd: .035, nv: .3, of: [2100, 2060], ot: 'sine', od: .32, ov: .11, ring: 3170, wave: 'sine', tr: 1.5 },
     galet: { name: 'Galets', desc: 'Deux petites pierres qui s’entrechoquent', bf: 3400, q: 1.2, nd: .03, nv: .7, of: [260, 180], ot: 'triangle', od: .04, ov: .2, dbl: .038, wave: 'triangle', tr: 1.25 },
     feutre: { name: 'Feutrine', desc: 'Tout en douceur, sur un tapis', bf: 520, q: 1, nd: .05, nv: .45, of: [120, 70], ot: 'sine', od: .08, ov: .35, wave: 'sine', tr: .6 },
+    thock: { name: 'Clavier', desc: 'Le « thock » rond et feutré d’un beau clavier', wave: 'sine', tr: .8, fn(X, t, v, k) { X.n(t, 620 * k, 1.1, .034, 1.15 * v); X.o(t, 'sine', 178 * k, 92 * k, .085, .62 * v); X.o(t, 'triangle', 402 * k, 330 * k, .032, .16 * v); X.n(t, 2300 * k, 1.4, .008, .2 * v); X.n(t + .078, 1500 * k, 1.6, .012, .17 * v); X.o(t + .078, 'sine', 260 * k, 210 * k, .022, .08 * v); } },
+    molette: { name: 'Molette alu', desc: 'Les crans d’une molette en aluminium qu’on fait tourner', wave: 'sine', tr: 1.4, fn(X, t, v, k) { let d = 0; for (let i = 0; i < 7; i++) { const u = v * (1 - i * .09) * (.8 + Math.random() * .3), q = k * (1 + (Math.random() - .5) * .05); X.n(t + d, 6400 * q, 3.2, .009, .5 * u); X.o(t + d, 'sine', 3920 * q, 3890 * q, .038, .05 * u); X.o(t + d, 'sine', 6270 * q, 6240 * q, .026, .032 * u); X.o(t + d, 'triangle', 940 * q, 700 * q, .008, .1 * u); d += .02 + i * .0072; } } },
     arcade: { name: 'Arcade', desc: 'Bips de console 8 bits', bf: 0, of: [880, 440], ot: 'square', od: .05, ov: .1, wave: 'square', tr: 1 }
   };
   const pack = () => SOUNDS[prefs.sounds] || SOUNDS.plastique;
@@ -315,7 +318,13 @@
         const d = noiseBuf.getChannelData(0);
         for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / d.length, 3);
       }
+      // briques des sons composés : un souffle filtré, une note qui descend
+      const X = {
+        n(t, f, q, d, g) { const s = actx.createBufferSource(), b = actx.createBiquadFilter(), a = actx.createGain(); s.buffer = noiseBuf; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(b); b.connect(a); a.connect(actx.destination); s.start(t); },
+        o(t, w, f, f2, d, g) { const o = actx.createOscillator(), a = actx.createGain(); o.type = w; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(a); a.connect(actx.destination); o.start(t); o.stop(t + d + .02); }
+      };
       const hit = (t, v) => {
+        if (P.fn) { P.fn(X, t, v, pitch); return; }
         if (P.bf) {
           const src = actx.createBufferSource(); src.buffer = noiseBuf;
           const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = P.bf * pitch; bp.Q.value = P.q;
@@ -337,6 +346,7 @@
       if (P.dbl) hit(t + P.dbl, vol * .55);
     } catch (e) {}
   }
+  window.ccClack = (v, p) => clack(v, p);
   const sfx = {
     place() { clack(1, 0.95 + Math.random() * 0.12); if (navigator.vibrate) navigator.vibrate(8); },
     back() { clack(0.6, 0.8); },
@@ -571,6 +581,17 @@
     ctx.fillStyle = cssVar(soft ? '--paper' : '--frame'); ctx.fillRect(0, 0, W, W);
     const line = cssVar('--cell-line'); ctx.lineWidth = Math.max(0.6, s * 0.04);
     const col = { '': cssVar('--cell'), R2: cssVar('--r2'), R3: cssVar('--r3'), P10: cssVar('--p10'), S: cssVar('--start'), X: cssVar('--blocked') };
+    // Dieter : un schéma au trait — grille fine, cases spéciales pleines, ronds quand le plateau est découpé
+    if (document.documentElement.dataset.theme === 'dieter') {
+      const shaped = b.cells.includes('X'), ink = '#3b3a37'; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = Math.max(.8, W / 210);
+      for (let i = 0; i < n * n; i++) {
+        const t = b.cells[i], x = (i % n) * s, y = Math.floor(i / n) * s; if (t === 'X') continue;
+        if (t) { const m = shaped ? .14 : .2; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x + s * m, y + s * m, s * (1 - 2 * m), s * (1 - 2 * m), s * .14); else ctx.rect(x + s * m, y + s * m, s * (1 - 2 * m), s * (1 - 2 * m)); ctx.fill(); }
+        else if (shaped) { ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, s * .33, 0, 7); ctx.stroke(); }
+      }
+      if (!shaped) { ctx.globalAlpha = .75; ctx.lineWidth *= .8; ctx.beginPath(); for (let k = 0; k <= n; k++) { const q = Math.min(W - ctx.lineWidth / 2, Math.max(ctx.lineWidth / 2, k * s)); ctx.moveTo(q, 0); ctx.lineTo(q, W); ctx.moveTo(0, q); ctx.lineTo(W, q); } ctx.stroke(); ctx.globalAlpha = 1; }
+      return;
+    }
     for (let i = 0; i < n * n; i++) {
       ctx.fillStyle = col[b.cells[i]] || col[''];
       const x = (i % n) * s + 0.6, y = Math.floor(i / n) * s + 0.6, c = s - 1.2;
@@ -1551,7 +1572,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function canEdit() { const st = G.st; return st && st.status === 'playing' && viewerIdx() !== null && !G.hidden && !(G.kind !== 'online' && st.players[st.turn].bot); }
   // ---- Gomme molle : le jeton est un anneau de points reliés par des ressorts, gonflé de l'intérieur ----
   let soft = null;
-  const isSoft = () => document.documentElement.dataset.soft && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isSoft = () => { const d = document.documentElement.dataset; return (d.soft || (d.theme === 'dieter' && !d.tiles)) && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
   function jelly(el, amp) {
     if (!el || !el.animate) return; const a = amp || 1, k = (x, y, o) => ({ transform: `scale(${1 + x * a},${1 + y * a})`, offset: o });
     el.animate([k(.24, -.24, 0), k(-.15, .16, .22), k(.1, -.1, .42), k(-.06, .06, .61), k(.03, -.03, .8), k(0, 0, 1)], { duration: 620, easing: 'ease-out' });
@@ -1566,6 +1587,11 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const lip = flat ? null : mk('path', { transform: 'translate(0 4)', style: `fill:color-mix(in srgb,${V('--ivory-lo')} 62%,#6b4d22)` }, svg);
     if (!flat) { const gr = mk('linearGradient', { id: 'softFill', x1: .2, y1: 0, x2: .7, y2: 1 }, svg); [['--ivory-hi', 0], ['--ivory', .55], ['--ivory-lo', 1]].forEach(([n, o]) => mk('stop', { offset: o, style: 'stop-color:' + V(n) }, gr)); }
     const base = mk('path', { style: flat ? `fill:${cs.backgroundColor};stroke:${ring ? ring[1] : 'none'};stroke-width:${ring ? ring[2] : 0}px;stroke-linejoin:round` : 'fill:url(#softFill)' }, svg), g = mk('g', {}, svg);
+    if (document.documentElement.dataset.theme === 'dieter' && flat) {
+      const gr = mk('linearGradient', { id: 'softFace', x1: 0, y1: 0, x2: 1, y2: 1 }, svg), sk = mk('linearGradient', { id: 'softSkirt', x1: 0, y1: 0, x2: 0, y2: 1 }, svg);
+      [['#f1eee6', 0], ['#dfdbd0', 1]].forEach(([c, o]) => mk('stop', { offset: o, 'stop-color': c }, gr)); [['#f1eee7', 0], ['#ddd8cd', .45], ['#b7b1a4', 1]].forEach(([c, o]) => mk('stop', { offset: o, 'stop-color': c }, sk));
+      base.style.fill = 'url(#softSkirt)'; base.style.stroke = 'none'; mk('rect', { x: -A * .78, y: -B * .82, width: A * 1.56, height: B * 1.52, rx: 9, fill: 'url(#softFace)', stroke: '#fff', 'stroke-width': .8, 'stroke-opacity': .8 }, g);
+    }
     if (!flat) mk('ellipse', { cx: -5, cy: -23, rx: 17, ry: 5, fill: '#fff', opacity: .55 }, g);
     const tx = mk('text', { style: `fill:${cs.color};font-family:${cs.fontFamily.replace(/"/g, "'")};font-weight:${cs.fontWeight}` }, g); tx.textContent = ghost.textContent;
     if (document.documentElement.dataset.theme === 'vice' && ring) svg.style.filter = `drop-shadow(0 0 7px ${ring[1]})`;
@@ -2726,7 +2752,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const root = document.documentElement, prev = root.dataset.theme;
     root.dataset.theme = resolveTheme(k);
     const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
-    const COL = { papier: '#f7f0e1', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#19102f,#5b2656 45%,#c8455f 78%,#f47e64)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
+    const COL = { papier: '#f7f0e1', dieter: '#1a1a19', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#19102f,#5b2656 45%,#c8455f 78%,#f47e64)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
     const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
       h('i', { style: 'background:' + v('--ivory') + ';color:' + v('--ivory-ink') }, k === 'auto' ? '☀' : '7'),
       h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
@@ -2779,7 +2805,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
     } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
     const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
-    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('p', { class: 'th-key' }, liveIco(), 'Thèmes animés : les boutons se remplissent sous le doigt.'), h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
+    modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('p', { class: 'th-key' }, liveIco(), 'Thèmes animés : les boutons se remplissent sous le doigt. Dans Dieter, ils se tordent aussi : tirez, défilez vite, secouez le téléphone.'), h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }
   function previewSound() {
     clack(1, 1, true);

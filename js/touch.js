@@ -1,7 +1,7 @@
 /* Sensations au toucher : un bouton maintenu se remplit depuis le doigt et le suit ; les lettres du titre changent de couleur. */
 (() => {
   'use strict';
-  const root = document.documentElement, on = () => ['papier', 'vice', 'aube'].includes(root.dataset.theme);
+  const root = document.documentElement, on = () => ['papier', 'vice', 'aube', 'dieter'].includes(root.dataset.theme);
   const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel,.rules summary';
   // boutons qui font avancer : l'action part quand le bouton est plein, pas quand le doigt se lève
   const GO = '#home .btn.big,#btnStart,#btnLaunch,#btnReady,.play,.mg-open,dialog .btn.primary';
@@ -130,14 +130,14 @@
 
   // les lignes ne tournent que si on les voit : jamais pendant une partie
   const playing = () => document.getElementById('game').classList.contains('active');
-  const sync = () => { if (!lines) return; (on() && root.dataset.theme !== 'aube' && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
+  const sync = () => { if (!lines) return; (on() && !['aube', 'dieter'].includes(root.dataset.theme) && !document.hidden && !still.matches && !playing()) ? lines.unpauseAnimations() : lines.pauseAnimations(); };
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   document.addEventListener('visibilitychange', sync); still.addEventListener('change', sync);
 
   // mise à jour toute seule : une appli rouverte depuis l'arrière-plan garde l'ancienne version, on la recharge depuis l'accueil
   const mine = (/app\.js\?v=([\w-]+)/.exec((document.querySelector('script[src*="js/app.js"]') || {}).src) || [])[1];
   let fresh = false, asked = 0;
-  const apply = () => { if (fresh && document.getElementById('home').classList.contains('active') && !document.querySelector('dialog[open]') && !g) { fresh = false; location.reload(); } };
+  const apply = () => { if (fresh && document.getElementById('home').classList.contains('active') && !document.querySelector('dialog[open],#splash,body.spilled') && !g) { fresh = false; location.reload(); } };
   async function check() {
     if (!mine || mine === 'dev' || document.hidden || Date.now() - asked < 60000) return;
     asked = Date.now();
@@ -146,5 +146,6 @@
   document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); addEventListener('focus', check);
   const seen = new MutationObserver(() => { sync(); apply(); });
   for (const i of ['home', 'game', 'tv']) seen.observe(document.getElementById(i), { attributes: true, attributeFilter: ['class'] });
+  addEventListener('splashend', apply);
   sync(); check();
 })();

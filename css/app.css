@@ -1099,3 +1099,11 @@ html[data-tiles=clavier] #game .rack .tile{font-size:min(calc(100vw / var(--n,6)
 /* les thèmes qui réagissent au doigt */
 .th-live{display:inline-flex;vertical-align:-4px;margin-left:7px}.th-live svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .th-key{display:flex;align-items:center;gap:0;margin:10px 2px 0;font:600 13px/1.35 var(--ui);color:var(--ink-soft)}.th-key .th-live{margin:0 8px 0 0;flex:none;color:var(--ink)}
+
+/* ---------- 4.9 : ouverture ---------- */
+#splash{position:fixed;inset:0;z-index:2000;overflow:hidden;touch-action:none}html:not(.boot) #splash{display:none}
+#splash>i{position:absolute;inset:0;background:var(--table-b,#f7f0e1)}#splash svg{position:absolute;inset:0;width:100%;height:100%}
+#splash path{fill:none;stroke-width:17;stroke-dasharray:100 100;stroke-dashoffset:100}
+#splash .a{stroke:var(--sp1,var(--blue,var(--p10,#1f4dd8)))}#splash .b{stroke:var(--sp2,var(--red,var(--accent,#cb2a2a)))}#splash .c{stroke:var(--sp3,var(--yel,var(--r2,#eab30c)))}
+#splash .lt{animation:none!important;opacity:0}#splash .logo{transform-origin:50% 50%}
+[data-theme="dieter"]{--sp1:#eeebe4;--sp2:#e65a00;--sp3:#55534e}

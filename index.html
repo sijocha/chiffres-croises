@@ -50,6 +50,7 @@ try{if(!sessionStorage.cc_boot&&!/[?&](join|tv|defi)\b/.test(location.search)&&!
         <button class="btn big" id="btnSeason" hidden></button>
         <span class="lbl">Jouer</span>
         <button class="btn big" data-go="solo"><span class="ico">BOTS</span><span>Contre des bots</span></button>
+        <button class="btn big" id="btnCup"><span class="ico">6</span><span>Tournoi des bots<small id="cupSub"></small></span></button>
         <button class="btn big" data-go="local"><span class="ico">2–4</span><span>À plusieurs sur ce téléphone</span></button>
         <span class="lbl">En ligne</span>
         <button class="btn big accent" data-go="online"><span class="ico">CODE</span><span>Créer une partie et inviter</span></button>
@@ -73,6 +74,11 @@ try{if(!sessionStorage.cc_boot&&!/[?&](join|tv|defi)\b/.test(location.search)&&!
       <span></span>
     </header>
     <div class="scroll setup-body">
+      <div class="field" id="fTeam" hidden>
+        <label>Équipes</label>
+        <div class="chips three two seg" id="teamChips"></div>
+        <p class="hint" id="teamDesc"></p>
+      </div>
       <div class="field" id="fPlayers">
         <label>Joueurs</label>
         <div id="playersList"></div>

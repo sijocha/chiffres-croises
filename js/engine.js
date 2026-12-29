@@ -534,8 +534,9 @@
     st.log.push({ t: 'play', p: pIdx, msg, n: st.turnNo, pts: ev.score, sums: ev.runs.map(r => r.sum + (r.mult > 1 ? '×' + r.mult : '') + (r.secret ? '★' : '')), k: placements.length });
     if (replaced.length) st.log.push({ t: 'info', msg: 'Nouvelles cibles : ' + replaced.map(r => r[0] + '→' + r[1]).join(', ') });
     // fin de partie
-    if (st.settings.mode === 'duel' && p.score >= st.settings.goal) {
-      finish(st, null, p.name + ' atteint ' + st.settings.goal + ' points !');
+    const tot = st.settings.team ? sides(st)[p.bot ? 1 : 0].reduce((a, i) => a + st.players[i].score, 0) : p.score;
+    if (st.settings.mode === 'duel' && tot >= st.settings.goal) {
+      finish(st, null, (st.settings.team ? (p.bot ? 'Les bots atteignent ' : 'Votre équipe atteint ') : p.name + ' atteint ') + st.settings.goal + ' points !');
     } else if (!p.rack.length && !st.bag.length) {
       finish(st, pIdx);
     } else {
@@ -588,10 +589,12 @@
     });
     if (outIdx !== null && outIdx !== undefined) st.players[outIdx].score += pool;
     st.status = 'over';
-    const best = Math.max(...st.players.map(p => p.score));
-    st.winners = st.players.map((p, i) => p.score === best ? i : -1).filter(i => i >= 0);
+    const T = sides(st), sum = T.map(g => g.reduce((a, i) => a + st.players[i].score, 0)), best = Math.max(...sum);
+    st.winners = T.filter((g, k) => sum[k] === best).flat();
     st.log.push({ t: 'end', msg: (reason ? reason + ' ' : '') + 'Fin de partie : ' + st.winners.map(i => st.players[i].name).join(' & ') + ' gagne' + (st.winners.length > 1 ? 'nt' : '') + ' !' });
   }
+  // les camps : en équipe, les humains d'un côté et les bots de l'autre ; sinon, chacun pour soi
+  function sides(st) { const L = st.players.map((p, i) => i); return st.settings && st.settings.team ? [L.filter(i => !st.players[i].bot), L.filter(i => st.players[i].bot)] : L.map(i => [i]); }
 
   function resign(st0, pIdx) {
     const st = clone(st0);
@@ -605,14 +608,14 @@
   // ---------- Récit d'une partie finie ----------
   // S : scores après chaque coup ; ev : les coups ; k : celui où le vainqueur prend la tête pour de bon
   function story(st) {
-    const n = st.players.length, cum = new Array(n).fill(0), S = [cum.slice()], ev = [];
-    for (const e of st.log) if (e.p !== undefined && (e.t === 'play' || e.t === 'pass' || e.t === 'exchange')) { cum[e.p] += e.pts || 0; S.push(cum.slice()); ev.push({ p: e.p, pts: e.pts || 0, t: e.t, tour: Math.floor((e.n || 0) / n) + 1 }); }
-    const quit = st.players.some(p => p.resigned), fin = st.players.map(p => p.score);
+    const n = st.players.length, T = sides(st), at = (p) => T.findIndex(g => g.includes(p)), cum = T.map(() => 0), S = [cum.slice()], ev = [];
+    for (const e of st.log) if (e.p !== undefined && (e.t === 'play' || e.t === 'pass' || e.t === 'exchange')) { cum[at(e.p)] += e.pts || 0; S.push(cum.slice()); ev.push({ p: e.p, pts: e.pts || 0, t: e.t, tour: Math.floor((e.n || 0) / n) + 1 }); }
+    const quit = st.players.some(p => p.resigned), fin = T.map(g => g.reduce((a, i) => a + st.players[i].score, 0));
     if (st.status === 'over' && !quit && fin.some((v, i) => v !== cum[i])) { S.push(fin); ev.push({ end: true }); }
     const lead = S.map(r => { const m = Math.max(...r), w = r.indexOf(m); return r.lastIndexOf(m) === w ? w : -1; });   // -1 : égalité en tête
     let changes = 0, last = -1; for (const w of lead) if (w >= 0) { if (last >= 0 && w !== last) changes++; last = w; }
-    const best = ev.reduce((b, e) => (e.pts || 0) > (b ? b.pts : 0) ? e : b, null), out = { S, ev, quit, changes, best, k: null, w: null, wire: false };
-    if (st.status === 'over' && !quit && n > 1 && (st.winners || []).length === 1) { const w = out.w = st.winners[0]; out.k = lead.length - 1; while (out.k > 0 && lead[out.k - 1] === w) out.k--; out.wire = !lead.some(x => x >= 0 && x !== w); }
+    const best = ev.reduce((b, e) => (e.pts || 0) > (b ? b.pts : 0) ? e : b, null), win = [...new Set((st.winners || []).map(at))], out = { S, ev, sides: T, quit, changes, best, k: null, w: null, wire: false };
+    if (st.status === 'over' && !quit && n > 1 && win.length === 1) { const w = out.w = win[0]; out.k = lead.length - 1; while (out.k > 0 && lead[out.k - 1] === w) out.k--; out.wire = !lead.some(x => x >= 0 && x !== w); }
     return out;
   }
 
@@ -859,7 +862,7 @@
   }
 
   const api = { BOTS, season, seeded: seedRnd, withSeed, DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
-    story, buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
+    story, sides, buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,7 +9,7 @@
   let BK = null; // sauvegarde du profil (js/backup.js), reliée plus bas
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (BK && /^cc_(prefs|stats|ach|dailyHist|puz|daily|mygames|friends)$/.test(k)) BK.later(); },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (BK && /^cc_(prefs|stats|ach|dailyHist|puz|daily|mygames|friends|cup)$/.test(k)) BK.later(); },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '5.4 · 30 déc. 2026';
+  const VERSION = '6.0 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -192,7 +192,7 @@
   function segments(box, items, value, onpick) {
     const at = (v) => Math.max(0, items.findIndex(i => i[0] === v));
     const show = (k) => { box.style.setProperty('--i', k); box.querySelectorAll('.chip').forEach((b, n) => { const on = n === Math.round(k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
-    box.pick = onpick; if (box.childElementCount) { show(at(value)); return; }
+    box.pick = onpick; box.style.setProperty('--n', items.length); if (box.childElementCount) { show(at(value)); return; }
     // le curseur est une copie du sélecteur, en négatif, vue à travers une fenêtre qui glisse : les mots s'inversent au passage
     const face = ([, t, d]) => [t, d ? h('small', null, d) : null], thumb = h('div', { class: 'thumb', 'aria-hidden': 'true' }, ...items.map(i => h('span', null, ...face(i))));
     box.append(...items.map(i => h('button', { class: 'chip', type: 'button', onclick: () => box.pick(i[0]) }, ...face(i))), thumb); show(at(value));
@@ -329,14 +329,14 @@
       const T = store.get('cc_gamesT', {}), L = myGames(), games = {}; if (L.some(c => !T[c] || !T[c][1])) { L.forEach(c => { if (!T[c] || !T[c][1]) T[c] = [Date.now(), 1]; }); store.set('cc_gamesT', T); }
       for (const c in T) if (!T[c][1] || L.includes(c)) games[c] = T[c];
       const d = store.get('cc_daily', null);
-      return Backup.merge({ pid: PID, key: KEY, friends: store.get('cc_friends', {}), prefs: p, pt, clr: store.get('cc_clr', 0), stats: store.get('cc_stats', []), ach: store.get('cc_ach', {}), hist: store.get('cc_dailyHist', {}), puz: store.get('cc_puz', {}), daily: d && d.done ? d : null, games });
+      return Backup.merge({ pid: PID, key: KEY, friends: store.get('cc_friends', {}), cup: store.get('cc_cup', {}), prefs: p, pt, clr: store.get('cc_clr', 0), stats: store.get('cc_stats', []), ach: store.get('cc_ach', {}), hist: store.get('cc_dailyHist', {}), puz: store.get('cc_puz', {}), daily: d && d.done ? d : null, games });
     },
     apply(m) {
       const p = m.prefs, ok = { color: CC.PLAYER_COLORS.includes(p.color), symbol: CC.SYMBOLS.includes(p.symbol), theme: !!THEMES[p.theme], name: typeof p.name === 'string' };
       for (const k of KEEP) if (p[k] !== undefined && ok[k] !== false) prefs[k] = k === 'name' ? p[k].slice(0, 16) : p[k];
       const q = {}; for (const k of KEEP) if (prefs[k] !== undefined) q[k] = prefs[k]; store.set('cc_pt', { t: m.pt, j: JSON.stringify(q) }); savePrefs();
       if (/^[A-Z0-9]{6,16}$/.test(m.pid || '')) store.set('cc_pid', PID = m.pid);
-      if (/^[A-Z0-9]{20,40}$/.test(m.key || '')) store.set('cc_key', KEY = m.key); store.set('cc_friends', m.friends);
+      if (/^[A-Z0-9]{20,40}$/.test(m.key || '')) store.set('cc_key', KEY = m.key); store.set('cc_friends', m.friends); store.set('cc_cup', m.cup || {});
       store.set('cc_stats', m.stats); store.set('cc_ach', m.ach); store.set('cc_dailyHist', m.hist); store.set('cc_puz', m.puz); store.set('cc_clr', m.clr);
       const d = store.get('cc_daily', null); if (m.daily && (!d || d.key < m.daily.key || (d.key === m.daily.key && !d.done)) && G.kind !== 'daily') store.set('cc_daily', m.daily);
       const alive = Object.keys(m.games).filter(c => /^[A-Z0-9]{4,8}$/.test(c) && m.games[c][1]).sort((x, y) => m.games[y][0] - m.games[x][0]).slice(0, 20); store.set('cc_gamesT', m.games); store.set('cc_mygames', alive);
@@ -497,6 +497,7 @@
   function refreshHome() {
     const save = store.get('cc_save', null);
     const b = $('#btnResume');
+    renderCup();
     if (save && save.st && save.st.status === 'playing') { b.hidden = false; b.textContent = 'Reprendre la partie ' + (save.kind === 'solo' ? 'contre les bots' : 'à plusieurs'); b.onclick = () => resumeLocal(save); }
     else b.hidden = true;
     renderDaily();
@@ -531,7 +532,7 @@
   // les personnes croisées en ligne deviennent les « amis » du classement
   function meet(players) {
     if (!players || !players.some(p => p.id === PID)) return; const F = store.get('cc_friends', {}); let n = 0;
-    for (const p of players) if (p.id && p.id !== PID && !p.bot && (!F[p.id] || F[p.id].n !== p.name)) { F[p.id] = { n: p.name, t: Date.now() }; n++; }
+    for (const p of players) if (p.id && p.id !== PID && !p.bot && !(F[p.id] && (F[p.id].x || (F[p.id].n === p.name && F[p.id].c === p.color && F[p.id].s === p.symbol)))) { F[p.id] = { n: p.name, c: p.color, s: p.symbol, t: Date.now() }; n++; }
     if (n) store.set('cc_friends', F);
   }
   function rememberGame(code) { setGames([code].concat(myGames().filter(c => c !== code)).slice(0, 20)); }
@@ -594,9 +595,16 @@
     if (kind === 'solo') S.players = [Object.assign({ name: prefs.name || 'Vous', bot: null }, me), botPlayer(prefs.lastBot && CC.BOTS[prefs.lastBot] ? prefs.lastBot : 'armand')];
     if (kind === 'local') S.players = [Object.assign({ name: prefs.name || 'Joueur 1' }, me), { name: 'Joueur 2' }];
     S.me = me;
+    if (kind !== 'local') S.settings.team = false; else if (S.settings.team) setTeam(true);
     fillIdentities();
     renderSetup();
     go('setup');
+  }
+  // à deux contre deux bots, chacun son tour ; sinon, table libre
+  function setTeam(on) {
+    const H = S.players.filter(p => !p.bot).slice(0, on ? 2 : 4), s = S.settings; if (H.length < 2) H.push({ name: 'Joueur 2' });
+    S.players = on ? [H[0], botPlayer('patrice'), H[1], botPlayer('gisele')] : H; s.team = on;
+    $('#goalChips').replaceChildren();
   }
   const botPlayer = (id) => { const B = CC.BOTS[id]; return { name: B.name, bot: B.level, who: id, color: B.color, symbol: B.symbol }; };
   const LEVELS = { facile: 'Facile', moyen: 'Moyen', expert: 'Fort' };
@@ -649,9 +657,12 @@
         row.append(h('input', { value: p.name, maxlength: 16, placeholder: 'Pseudo', oninput: (e) => { p.name = e.target.value; easterCheck(p.name); } }));
       }
       const humans = S.players.filter(q => !q.bot).length;
-      if (i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', 'aria-label': 'Retirer', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, ico('close')));
+      if (!s.team && i > 0 && S.players.length > 2 && !(S.kind === 'local' && !p.bot && humans <= 2) && !(S.kind === 'solo' && p.bot && S.players.filter(q => q.bot).length <= 1)) row.append(h('button', { class: 'rm', 'aria-label': 'Retirer', onclick: () => { S.players.splice(i, 1); renderSetup(); } }, ico('close')));
       pl.append(row);
     });
+    $('#fTeam').hidden = S.kind !== 'local';
+    segments($('#teamChips'), [[false, 'Chacun pour soi'], [true, 'En équipe']], !!s.team, (v) => { if (!!S.settings.team !== v) { setTeam(v); fillIdentities(); } renderSetup(); });
+    $('#teamDesc').textContent = s.team ? 'Vous jouez à deux contre deux bots. Les scores de chaque camp s’additionnent.' : 'Chaque joueur marque pour lui.';
     const full = S.players.length >= 4;
     $('#btnAddPlayer').hidden = full || S.kind === 'solo';
     $('#btnAddBot').hidden = full;
@@ -665,7 +676,9 @@
     segments($('#modeChips'), Object.entries(CC.MODES).map(([k, M]) => [k, M.name]), s.mode, (k) => { S.settings.mode = k; renderSetup(); });
     $('#modeDesc').textContent = CC.MODES[s.mode].desc;
     $('#fGoal').hidden = s.mode !== 'duel';
-    segments($('#goalChips'), [300, 500, 800].map(g => [g, g + ' pts']), s.goal, (g) => { S.settings.goal = g; renderSetup(); });
+    // en équipe on additionne deux scores : l'objectif double
+    const G1 = [300, 500, 800]; if (s.team && G1.includes(s.goal)) s.goal *= 2; else if (!s.team && !G1.includes(s.goal)) s.goal = G1.includes(s.goal / 2) ? s.goal / 2 : 500;
+    segments($('#goalChips'), (s.team ? [600, 1000, 1600] : [300, 500, 800]).map(g => [g, g + ' pts']), s.goal, (g) => { S.settings.goal = g; renderSetup(); });
     // plateaux : dessinés une fois par thème, ensuite seul le cadre change
     const bc = $('#boardCards'), look = document.documentElement.dataset.theme + CC.season();
     if (bc.dataset.look !== look) {
@@ -760,20 +773,22 @@
     Net.stop();
     /* partie locale : les parties en ligne restent dans « Mes parties » */
     Object.assign(G, { kind, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: null, ended: false, busy: false, missed: null, ghost: null, ghostTurn: null, ghostBack: false });
-    G.lastHuman = undefined; store.del('cc_miss_L');
+    G.lastHuman = undefined; store.del(missKey());
     enterGame();
     saveLocal();
     botHello();
     nextStep();
   }
   function resumeLocal(save) {
-    Object.assign(G, { missed: store.get('cc_miss_L', null), ghost: null, ghostTurn: null, ghostBack: false, kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
+    G.kind = save.kind; G.st = save.st;
+    Object.assign(G, { missed: store.get(missKey(), null), ghost: null, ghostTurn: null, ghostBack: false, kind: save.kind, st: save.st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: save.hintsUsed || {}, lastSeenMove: save.st.lastMove && save.st.lastMove.turnNo, ended: false, busy: false });
     enterGame();
     nextStep(true);
   }
+  const saveKey = () => G.st && G.st.cup !== undefined ? 'cc_cupSave' : 'cc_save';   // une manche de tournoi n'efface pas la partie en cours, ni l'inverse
   function saveLocal() {
     if (G.kind === 'daily') saveDaily();
-    if (G.kind === 'solo' || G.kind === 'local') store.set('cc_save', { kind: G.kind, st: G.st, hintsUsed: G.hintsUsed });
+    if (G.kind === 'solo' || G.kind === 'local') store.set(saveKey(), { kind: G.kind, st: G.st, hintsUsed: G.hintsUsed });
   }
   function humanCount() { return G.st.players.filter(p => !p.bot).length; }
 
@@ -789,7 +804,7 @@
       G.botTimer = setTimeout(botPlay, Math.max(650, (G.animUntil || 0) - Date.now() + 350));
       return;
     }
-    if (G.kind === 'local' && humanCount() > 1 && (G.lastHuman !== st.turn || resuming)) {
+    if (G.kind === 'local' && humanCount() > 1 && !st.settings.team && (G.lastHuman !== st.turn || resuming)) {
       G.hidden = true;
       G.pending = []; G.selected = null;
       render();
@@ -797,6 +812,7 @@
       return;
     }
     G.hidden = false;
+    if (st.settings.team && G.lastHuman !== st.turn) { G.pending = []; G.selected = null; toast('À ' + cur.name + ' de jouer', 1800); }
     if (G.kind === 'local') G.lastHuman = st.turn;
     render();
     maybeTutorial();
@@ -1429,8 +1445,15 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const pz = G.kind === 'puzzle';
     $('#bagCount').style.display = pz ? 'none' : ''; $('#btnPzBack').hidden = !pz;
     if (pz) sc.append(h('div', { class: 'pz-goal' }, h('span', null, 'Énigme ' + G.pz), h('b', null, 'Objectif ' + PZ[G.pz - 1].m + ' pts')));
+    // en équipe : deux camps, leurs totaux, et le nom de celui qui joue
+    if (st.settings.team) CC.sides(st).forEach((g, k) => {
+      const on = g.includes(st.turn) && st.status === 'playing', P = g.map(i => st.players[i]);
+      const chip = h('div', { class: 'pchip team' + (on ? ' turn' : '') }, h('div', { class: 'duo-av' }, ...P.map((p, i) => avatar(p, on && g[i] === st.turn ? 'now' : ''))),
+        h('div', { class: 'pbox' }, h('div', { class: 'pn' }, h('span', null, on ? st.players[st.turn].name : k ? 'Les bots' : 'Équipe')), h('div', { class: 'ps' }, P.reduce((a, p) => a + p.score, 0))));
+      chip.onclick = () => showLog(); if (on && k) chip.append(h('span', { class: 'thinking' }, '…')); sc.append(chip);
+    });
     st.players.forEach((p, i) => {
-      if (pz) return;
+      if (pz || st.settings.team) return;
       const chip = h('div', { class: 'pchip' + (st.turn === i && st.status === 'playing' ? ' turn' : '') },
         avatar(p), h('div', { class: 'pbox' }, h('div', { class: 'pn' }, h('span', null, p.name + (i === vi && G.kind !== 'local' && p.name.toLowerCase() !== 'vous' ? ' · vous' : ''))), h('div', { class: 'ps' }, p.score)));
       chip.onclick = () => showPlayerLog(i);
@@ -1969,7 +1992,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     moveAch(newState);
     noteMissed(before, newState);
     saveLocal();
-    if (newState.status === 'over' && G.kind !== 'daily' && G.kind !== 'puzzle') store.del('cc_save');
+    if (newState.status === 'over' && G.kind !== 'daily' && G.kind !== 'puzzle') { store.del(saveKey()); if (newState.cup !== undefined) cupResult(newState); }
     animateLast();
     botTalk(newState);
     nextStep();
@@ -2091,7 +2114,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       h('button', { class: 'btn', onclick: () => { closeModal(); leaveGame(); } }, 'Retour à l’accueil')].filter(Boolean));
     if (G.st.status === 'playing' && viewerIdx() !== null && G.kind !== 'local' && G.kind !== 'daily' && G.kind !== 'puzzle') list.append(h('button', { class: 'btn', style: 'color:var(--bad)', onclick: () => {
       closeModal();
-      modal('Abandonner ?', h('p', null, 'La partie se terminera et vous serez classé dernier.'), [{ label: 'Non' }, { label: 'Abandonner', cls: 'primary', fn: () => commit(CC.resign(G.st, viewerIdx()).state) }]);
+      modal('Abandonner ?', h('p', null, G.st.cup !== undefined ? 'La manche comptera comme une défaite.' : G.st.settings.team ? 'La partie se terminera et les bots gagneront.' : 'La partie se terminera et vous serez classé dernier.'), [{ label: 'Non' }, { label: 'Abandonner', cls: 'primary', fn: () => commit(CC.resign(G.st, viewerIdx()).state) }]);
     } }, 'Abandonner'));
     modal('Menu', list);
   };
@@ -2353,7 +2376,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   // Après chaque tour d'un humain, on cherche en arrière-plan le meilleur coup possible ; on garde le plus gros écart de la partie.
   // Rien ne s'affiche avant la fin.
-  const missKey = () => 'cc_miss_' + (G.kind === 'online' ? G.code : G.kind === 'daily' ? 'D' : 'L');
+  const missKey = () => 'cc_miss_' + (G.kind === 'online' ? G.code : G.kind === 'daily' ? 'D' : G.st && G.st.cup !== undefined ? 'C' : 'L');
   let missJobs = 0;
   async function noteMissed(a, b) {
     if (!a || !b || G.tv || G.kind === 'puzzle' || a.status !== 'playing' || !a.players || b.turnNo - a.turnNo > 1 || b.turnNo < a.turnNo) return;
@@ -2408,21 +2431,26 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const ranked = st.players.map((p, i) => Object.assign({ i }, p)).sort((a, b) => b.score - a.score);
     const ol = h('ol', { class: 'rank' });
     ranked.forEach((p, k) => ol.append(h('li', { class: st.winners.includes(p.i) ? 'win' : '' }, h('span', { class: 'mono', style: 'width:22px' }, String(k + 1)), avatar(p), h('span', null, p.name, p.leftover ? h('small', { class: 'muted', style: 'display:block;font-weight:600' }, '−' + p.leftover + ' (jetons restants)') : ''), h('span', { class: 'sc' }, p.resigned ? 'abandon' : p.score))));
-    const vi = viewerIdx();
-    const title = G.kind === 'online' || G.kind === 'solo' ? (st.winners.includes(vi) ? 'Victoire' : 'Partie terminée') : 'Partie terminée';
-    if (st.winners.includes(vi) && G.kind !== 'local') sfx.bingo();
+    const vi = viewerIdx(), team = st.settings.team, cup = st.cup !== undefined ? store.get('cc_cup', {}) : null;
+    if (team) { ol.replaceChildren(...CC.sides(st).map((g, k) => ({ k, P: g.map(i => st.players[i]), w: st.winners.includes(g[0]) })).map(x => Object.assign(x, { q: x.P.some(p => p.resigned), sum: x.P.reduce((a, p) => a + p.score, 0) })).sort((a, b) => b.sum - a.sum)
+      .map((x, n) => h('li', { class: x.w ? 'win' : '' }, h('span', { class: 'mono', style: 'width:22px' }, String(n + 1)), h('div', { class: 'duo-av' }, ...x.P.map(p => avatar(p))), h('span', null, x.k ? 'Les bots' : 'Votre équipe', h('small', { class: 'muted', style: 'display:block;font-weight:600' }, x.P.map(p => p.name + (p.resigned ? '' : ' ' + p.score)).join(' · '))), h('span', { class: 'sc' }, x.q ? 'abandon' : x.sum)))); }
+    const ours = team && st.winners.length === 2 && !st.players[st.winners[0]].bot;
+    const title = cup ? cupTitle(cup) : team ? (ours ? 'Votre équipe gagne' : st.winners.length === 2 ? 'Les bots gagnent' : 'Égalité') : (G.kind === 'online' || G.kind === 'solo') && st.winners.includes(vi) ? 'Victoire' : 'Partie terminée';
+    if (ours || (st.winners.includes(vi) && G.kind !== 'local')) sfx.bingo();
     const btns = [{ label: 'Accueil', fn: leaveGame }];
-    if (G.kind !== 'online' || viewerIdx() !== null) btns.push({ label: 'Revanche', cls: 'primary', fn: rematch });
+    if (cup) btns.push({ label: cup.last === 'champion' || cup.last === 'out' ? 'Voir le tournoi' : cup.last === 'win' ? 'Manche suivante' : 'Rejouer la manche', cls: 'primary', keep: true, fn: () => cup.last === 'champion' || cup.last === 'out' ? showCup() : (closeModal(), startCup()) });
+    else if (G.kind !== 'online' || viewerIdx() !== null) btns.push({ label: 'Revanche', cls: 'primary', fn: rematch });
     // le mot de la fin d'un bot
     const tb = !prefs.quiet && (G.kind === 'solo' || G.kind === 'local') ? st.players.filter(p => p.bot && TALK[p.who]) : [];
     const talker = tb.find(p => st.winners.includes(st.players.indexOf(p))) || tb[0];
     const quote = talker ? h('div', { class: 'bot-quote' }, avatar(talker), h('p', null, '« ' + TALK[talker.who][st.winners.includes(st.players.indexOf(talker)) ? 'win' : 'lose'] + ' »')) : null;
-    modal(title, h('div', null, ol, quote, curveBox(st), missBox()), btns);
+    modal(title, h('div', null, cup ? cupLine(cup) : null, ol, quote, curveBox(st), missBox()), btns);
   }
   // ---------- La partie en courbe : les scores coup par coup, et le moment où elle a basculé ----------
   function curveBox(st) {
     const Y = CC.story(st), N = Y.S.length - 1; if (st.players.length < 2 || N < 4) return null;
-    const vi = viewerIdx(), mine = (i) => i === vi && G.kind !== 'local', who = (i) => mine(i) ? 'vous' : st.players[i].name, cap = (t) => t[0].toUpperCase() + t.slice(1);
+    const vi = viewerIdx(), team = st.settings.team, isMe = (i) => i === vi && G.kind !== 'local', whoP = (i) => isMe(i) ? 'vous' : st.players[i].name;
+    const C = Y.sides.map((g, k) => team ? { name: k ? 'les bots' : 'votre équipe', color: st.players[g[0]].color, symbol: st.players[g[0]].symbol, me: !k, pl: k === 1 } : Object.assign({ me: isMe(g[0]), you: isMe(g[0]) }, st.players[g[0]])), mine = (i) => !!C[i].me, who = (i) => C[i].you ? 'vous' : C[i].name, say3 = (i, v, il, ils) => who(i) + ' ' + (C[i].you ? v : C[i].pl ? ils : il), cap = (t) => t[0].toUpperCase() + t.slice(1);
     const W = 340, H = 176, L = 30, R = 24, T = 20, B = 20, all = Y.S.flat(), lo = Math.min(0, ...all), top = Math.max(10, ...all), step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => top / x <= 4) || 2000;
     const x = (k) => L + (W - L - R) * k / N, y = (v) => T + (H - T - B) * (1 - (v - lo) / (top * 1.04 - lo));
     const NS = 'http://www.w3.org/2000/svg', el = (n, a, ...c) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); e.append(...c); return e; };
@@ -2432,32 +2460,64 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     svg.append(el('text', { x: L, y: H - 4, class: 'gc-t' }, 'Tour 1'), el('text', { x: W - R, y: H - 4, class: 'gc-t', 'text-anchor': 'end' }, 'Tour ' + lastT));
     if (Y.k && !Y.wire) svg.append(el('line', { x1: x(Y.k), x2: x(Y.k), y1: T - 4, y2: H - B, class: 'gc-k' }), el('text', { x: Math.max(L + 24, Math.min(W - R - 24, x(Y.k))), y: 11, class: 'gc-b', 'text-anchor': 'middle' }, 'Bascule'));
     // une couleur et un tracé par joueur, son symbole au bout : jamais la couleur seule
-    const DASH = ['', '7 4', '2 4', '10 4 2 4'], order = st.players.map((p, i) => i).sort((a, b) => mine(a) - mine(b)); let d = 1;
+    const DASH = ['', '7 4', '2 4', '10 4 2 4'], order = C.map((p, i) => i).sort((a, b) => mine(a) - mine(b)); let d = 1;
     const g = el('g', { class: 'gc-in' }), ends = order.map(i => ({ i, y: y(Y.S[N][i]) })).sort((a, b) => a.y - b.y);
-    for (const i of order) { const me = mine(i) || (vi === null || G.kind === 'local') && i === 0; g.append(el('polyline', { points: Y.S.map((r, k) => x(k).toFixed(1) + ',' + y(r[i]).toFixed(1)).join(' '), class: 'gc-l' + (me ? ' me' : ''), style: '--c:' + st.players[i].color, 'stroke-dasharray': me ? '' : DASH[d++ % 4] })); }
+    for (const i of order) { const me = mine(i) || !C.some(c => c.me) && i === 0; g.append(el('polyline', { points: Y.S.map((r, k) => x(k).toFixed(1) + ',' + y(r[i]).toFixed(1)).join(' '), class: 'gc-l' + (me ? ' me' : ''), style: '--c:' + C[i].color, 'stroke-dasharray': me ? '' : DASH[d++ % 4] })); }
     ends.forEach((e, k) => { if (k) e.y = Math.max(e.y, ends[k - 1].y + 16); }); for (let k = ends.length - 1, m = H - B + 4; k >= 0; k--) { ends[k].y = Math.min(ends[k].y, m); m = ends[k].y - 16; }
-    for (const e of ends) { const s = symSvg(st.players[e.i].symbol); s.setAttribute('x', W - R + 7); s.setAttribute('y', e.y - 7); s.setAttribute('width', 14); s.setAttribute('height', 14); s.setAttribute('class', 'gc-s' + (mine(e.i) ? ' me' : '')); s.style.setProperty('--c', st.players[e.i].color); svg.append(s); }
+    for (const e of ends) { const s = symSvg(C[e.i].symbol); s.setAttribute('x', W - R + 7); s.setAttribute('y', e.y - 7); s.setAttribute('width', 14); s.setAttribute('height', 14); s.setAttribute('class', 'gc-s' + (mine(e.i) ? ' me' : '')); s.style.setProperty('--c', C[e.i].color); svg.append(s); }
     svg.append(g); if (Y.k && !Y.wire) svg.append(el('circle', { cx: x(Y.k), cy: y(Y.S[Y.k][Y.w]), r: 4.5, class: 'gc-d' }));
     const cur = el('line', { y1: T, y2: H - B, class: 'gc-c', visibility: 'hidden' }); svg.append(cur);
     // la phrase
     const t = Y.k ? Y.ev[Y.k - 1] : null; let say = '';
-    if (Y.w !== null) say = Y.wire ? cap(mine(Y.w) ? 'vous avez mené du début à la fin.' : who(Y.w) + ' a mené du début à la fin.')
-      : t.end ? 'Tout s’est joué au décompte des jetons restants : ' + (mine(Y.w) ? 'vous passez devant.' : who(Y.w) + ' passe devant.')
-      : 'Tour ' + t.tour + ' : ' + (mine(Y.w) ? 'vous passez devant avec +' + t.pts + ', et vous y restez.' : who(Y.w) + ' passe devant avec +' + t.pts + ', et y reste.');
+    if (Y.w !== null) say = Y.wire ? cap(say3(Y.w, 'avez', 'a', 'ont')) + ' mené du début à la fin.'
+      : t.end ? 'Tout s’est joué au décompte des jetons restants : ' + say3(Y.w, 'passez', 'passe', 'passent') + ' devant.'
+      : 'Tour ' + t.tour + ' : ' + say3(Y.w, 'passez', 'passe', 'passent') + ' devant avec +' + t.pts + ', et ' + (C[Y.w].you ? 'vous y restez.' : C[Y.w].pl ? 'y restent.' : 'y reste.');
     else if (!Y.quit) say = 'Égalité parfaite.';
-    const b = Y.best, facts = [b ? 'Plus gros coup : ' + who(b.p) + ', +' + b.pts + ' au tour ' + b.tour : '', Y.changes ? Y.changes + '\u00a0changement' + (Y.changes > 1 ? 's' : '') + '\u00a0de\u00a0meneur' : ''].filter(Boolean).join(' · ');
+    const b = Y.best, facts = [b ? 'Plus gros coup : ' + whoP(b.p) + ', +' + b.pts + ' au tour ' + b.tour : '', Y.changes ? Y.changes + '\u00a0changement' + (Y.changes > 1 ? 's' : '') + '\u00a0de\u00a0meneur' : ''].filter(Boolean).join(' · ');
     svg.setAttribute('aria-label', 'Courbe des scores. ' + say + ' ' + facts);
     const read = h('p', { class: 'gc-read', 'aria-live': 'polite' }, facts); let at = null;
     // un doigt sur la courbe : les scores à ce moment-là
     const look = (k) => { at = k; if (k === null) { cur.setAttribute('visibility', 'hidden'); read.textContent = facts; return; }
       cur.setAttribute('visibility', 'visible'); cur.setAttribute('x1', x(k)); cur.setAttribute('x2', x(k)); const e = k ? Y.ev[k - 1] : null;
-      read.replaceChildren(h('b', null, !e ? 'Départ' : e.end ? 'Jetons restants' : 'Tour ' + e.tour + ' · ' + cap(who(e.p)) + (e.t === 'play' ? ' +' + e.pts : e.t === 'pass' ? ' passe' : ' échange')), h('br'), st.players.map((p, i) => cap(who(i)) + ' ' + Y.S[k][i]).join(' · ')); };
+      read.replaceChildren(h('b', null, !e ? 'Départ' : e.end ? 'Jetons restants' : 'Tour ' + e.tour + ' · ' + cap(whoP(e.p)) + (e.t === 'play' ? ' +' + e.pts : e.t === 'pass' ? ' passe' : ' échange')), h('br'), C.map((p, i) => cap(who(i)) + ' ' + Y.S[k][i]).join(' · ')); };
     const from = (e) => { const r = svg.getBoundingClientRect(); look(Math.max(0, Math.min(N, Math.round(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * N)))); };
     svg.addEventListener('pointerdown', from); svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) from(e); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => svg.addEventListener(n, () => look(null)));
     svg.addEventListener('keydown', (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); look(Math.max(0, Math.min(N, (at === null ? (s > 0 ? -1 : N + 1) : at) + s))); } }); svg.addEventListener('blur', () => look(null));
     return h('div', { class: 'gc-box' }, h('span', { class: 'lbl' }, 'La partie en courbe'), say ? h('p', { class: 'gc-say' }, say) : null, svg, read);
   }
+  // ---------- Tournoi : les six bots à la suite ----------
+  // i : manche en cours ; miss : défaites (trois et l'on repart du début) ; won : tournois gagnés ; clean : sans défaite
+  const CUP = [['armand', 'express', 'facile'], ['arielle', 'classique', 'facile'], ['patrice', 'coeur', 'normal'], ['gisele', 'croix', 'normal'], ['bertrand', 'archipel', 'normal'], ['colette', 'original', 'normal']];
+  const getCup = () => Object.assign({ i: 0, miss: 0, won: 0, clean: 0 }, store.get('cc_cup', {}));
+  const cupSave = () => { const v = store.get('cc_cupSave', null), c = getCup(); return v && v.st && v.st.status === 'playing' && v.st.cup === c.i ? v : null; };
+  function renderCup() { const c = getCup(), on = c.i || c.miss || cupSave(); $('#cupSub').textContent = on ? 'Manche ' + (c.i + 1) + ' sur 6 · ' + CC.BOTS[CUP[c.i][0]].name : c.won ? 'Gagné ' + c.won + ' fois' : 'Du plus doux au plus fort'; }
+  function startCup() {
+    const v = cupSave(); if (v) { resumeLocal(v); return; }
+    const c = getCup(), [id, board, range] = CUP[c.i], me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol }, B = botPlayer(id);
+    if (B.color === (me.color || CC.PLAYER_COLORS[0])) delete B.color; if (B.symbol === (me.symbol || CC.SYMBOLS[0])) delete B.symbol;
+    const st = CC.newGame({ board, range }, [me, B]); st.cup = c.i; startLocal('solo', st);
+  }
+  function cupResult(st) {
+    const c = getCup(), me = st.players.findIndex(p => !p.bot); if (st.cup !== c.i) return; c.t = Date.now(); c.n = c.i;
+    if (st.winners.length > 1) c.last = 'tie';
+    else if (st.winners[0] !== me) { c.miss++; c.last = 'loss'; if (c.miss >= 3) { c.i = 0; c.miss = 0; c.last = 'out'; } }
+    else { c.i++; c.last = 'win'; if (c.i >= CUP.length) { c.won++; if (!c.miss) c.clean++; c.i = 0; c.miss = 0; c.last = 'champion'; } }
+    store.set('cc_cup', c); setTimeout(checkAch, 1500);
+  }
+  const cupTitle = (c) => ({ win: 'Manche ' + (c.n + 1) + ' gagnée', loss: 'Manche perdue', tie: 'Égalité', out: 'Tournoi perdu', champion: 'Tournoi gagné !' }[c.last]);
+  function cupLine(c) {
+    const nx = CC.BOTS[CUP[c.i][0]];
+    return h('p', { class: 'cup-line' }, { win: 'Prochain adversaire : ' + nx.name + ', ' + nx.trait + '.', loss: 'Même adversaire, nouveau tirage. ' + (c.miss === 2 ? 'Attention : à la prochaine défaite, tout recommence.' : 'Encore deux défaites et tout recommence.'), tie: 'La manche se rejoue, sans défaite comptée.', out: 'Trois défaites : le tournoi repart d’Armand.', champion: 'Les six bots sont battus.' + (c.won === 1 ? ' Vous gagnez les pions Laurier.' : '') }[c.last]);
+  }
+  function showCup() {
+    const c = getCup(), v = cupSave(), going = c.i || c.miss || v;
+    const list = h('ol', { class: 'cup-list' }, ...CUP.map(([id, b], k) => { const B = CC.BOTS[id], done = k < c.i; return h('li', { class: done ? 'done' : k === c.i ? 'now' : '' }, avatar(B), h('span', null, h('b', null, B.name + ', ' + B.trait), h('small', null, 'Plateau ' + CC.BOARDS[b].name)), done ? ico('check', 22) : h('span', { class: 'bot-lv l-' + B.level }, LEVELS[B.level])); }));
+    const box = h('div', { class: 'cup' }, h('p', { class: 'muted' }, 'Battez les six bots à la suite, chacun sur son plateau. À la troisième défaite, tout recommence.'),
+      h('div', { class: 'cup-miss' }, h('span', null, 'Défaites'), ...[0, 1, 2].map(k => h('i', { class: k < c.miss ? 'on' : '' })), h('span', { class: 'cup-won' }, c.won ? 'Tournois gagnés : ' + c.won : 'À gagner : pions Laurier')), list);
+    modal('Tournoi des bots', box, [{ label: 'Plus tard' }, { label: v ? 'Reprendre la manche' : (going ? 'Affronter ' : 'Commencer contre ') + CC.BOTS[CUP[c.i][0]].name, cls: 'primary', fn: startCup }]);
+  }
+  $('#btnCup').onclick = showCup;
   // ---------- Événements de saison ----------
   const SEASONS = {
     noel: { board: 'sapin', em: 'sapin', title: 'Plateau Sapin', won: 'Jetons en or gagnés ✓', todo: 'Gagnez-y une partie : jetons en or', until: 'jusqu’au 6 janvier' },
@@ -2581,7 +2641,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       act.replaceChildren(prefs.rank ? h('button', { type: 'button', class: 'link st-del', onclick: leave }, 'Me retirer du classement')
         : h('div', null, h('p', { class: 'muted' }, 'Votre pseudo, votre pion et votre score seront visibles de tous. Vous pourrez vous retirer quand vous voulez.'), h('button', { type: 'button', class: 'btn primary dr-go', onclick: join }, 'Participer au classement')));
     };
-    const load = async () => { try { await sendDaily(); data = await Net.call('cc_daily_board', { p_day: d.key, p_pid: PID, p_friends: Object.keys(store.get('cc_friends', {})) }); err = false; } catch (e) { err = true; } draw(); };
+    const load = async () => { try { await sendDaily(); data = await Net.call('cc_daily_board', { p_day: d.key, p_pid: PID, p_friends: Object.entries(store.get('cc_friends', {})).filter(([, f]) => !f.x).map(([id]) => id) }); err = false; } catch (e) { err = true; } draw(); };
     const join = () => { if (!prefs.name) { toast('Choisissez d’abord un pseudo'); openProfile(); return; } prefs.rank = 1; savePrefs(); draw(); load(); };
     const leave = async () => { try { await Net.call('cc_daily_leave', { p_pid: PID, p_key: KEY }); } catch (e) { toast('Connexion au serveur impossible. Réessayez.'); return; } prefs.rank = 0; savePrefs(); const c = store.get('cc_daily', null); if (c) { c.sent = 0; store.set('cc_daily', c); } toast('Vos scores ont été retirés'); load(); };
     draw(); load(); return box;
@@ -2691,6 +2751,8 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     { id: 'e30', c: 4, i: 'q', t: 3, n: 'Œil de lynx', d: 'Obtenir 3 étoiles à 30 énigmes', f: D => [D.P.filter(x => x.s === 3).length, 30], r: ['rack', 'neon'] },
     { id: 'e60', c: 4, i: 'crown', t: 3, n: 'Plus rien à résoudre', d: 'Résoudre les ' + PZ.length + ' énigmes', f: D => [D.P.filter(x => x.s).length, PZ.length] },
     { id: 'b6', c: 0, i: 'people', t: 3, n: 'Tour de table', d: 'Battre les six bots', f: D => [new Set(D.W.flatMap(g => g.wh || [])).size, 6] },
+    { id: 'cup', c: 0, i: 'crown', t: 3, n: 'Champion', d: 'Gagner le tournoi des bots', f: () => [getCup().won, 1], r: ['tiles', 'laurier'] },
+    { id: 'cup0', c: 0, i: 'crown', t: 3, n: 'Invaincu', d: 'Gagner le tournoi sans une seule défaite', f: () => [getCup().clean, 1] },
     { id: 'noel', c: 5, i: 'star', t: 3, season: 'noel', n: 'Sous le sapin', d: 'Gagner une partie sur le plateau Sapin, du 1er décembre au 6 janvier', f: D => [D.W.filter(g => g.b === 'sapin' && CC.season(new Date(g.d)) === 'noel').length, 1], r: ['tiles', 'or'] },
     { id: 'hallo', c: 5, i: 'fire', t: 3, season: 'halloween', n: 'Même pas peur', d: 'Gagner une partie sur le plateau Citrouille, du 17 octobre au 2 novembre', f: D => [D.W.filter(g => g.b === 'citrouille' && CC.season(new Date(g.d)) === 'halloween').length, 1], r: ['tiles', 'potiron'] }
   ];
@@ -2750,7 +2812,30 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const end = () => { if (done) return; done = true; el.classList.add('out'); setTimeout(() => { el.remove(); achOn = false; nextAch(); }, 260); };
     el.onclick = end; setTimeout(end, a.r ? 4200 : 3200);
   }
-  function statTabs(on) { return h('div', { class: 'chips st-tabs', role: 'tablist' }, ...['Statistiques', 'Succès'].map((t, k) => h('button', { class: 'chip' + (k === on ? ' on' : ''), role: 'tab', 'aria-selected': k === on ? 'true' : 'false', onclick: () => k ? showAch() : showStats() }, t))); }
+  function statTabs(on) { return h('div', { class: 'chips st-tabs', role: 'tablist' }, ...['Statistiques', 'Succès', 'Amis'].map((t, k) => h('button', { class: 'chip' + (k === on ? ' on' : ''), role: 'tab', 'aria-selected': k === on ? 'true' : 'false', onclick: () => [showStats, showAch, showFriends][k]() }, t))); }
+  // ---------- Face-à-face : le bilan contre chaque personne rencontrée en ligne ----------
+  function duels(id) { return store.get('cc_stats', []).filter(g => g.vs).map(g => { const v = g.vs.find(x => x[0] === id); return v && { d: g.d, b: g.b, me: g.s, him: v[1], w: v[2], bp: g.bp }; }).filter(Boolean); }
+  const friendAv = (f) => avatar({ color: CC.PLAYER_COLORS.includes(f.c) ? f.c : '#777', symbol: CC.SYMBOLS.includes(f.s) ? f.s : CC.SYMBOLS[0] });
+  const tally = (L) => [L.filter(g => g.w > 0).length, L.filter(g => g.w < 0).length];
+  function showFriends() {
+    const F = store.get('cc_friends', {}), L = Object.entries(F).filter(([, f]) => !f.x).map(([id, f]) => ({ id, f, g: duels(id) })).sort((a, b) => b.g.length - a.g.length || b.f.t - a.f.t), out = Object.values(F).filter(f => f.x).length;
+    const box = h('div', { class: 'stats' }, statTabs(2));
+    if (!L.length) box.append(h('p', { class: 'muted fr-none' }, 'Jouez une partie en ligne : les personnes que vous rencontrez apparaîtront ici, avec votre bilan contre chacune.'), h('button', { class: 'btn primary fr-go', onclick: () => { closeModal(); openSetup('online'); } }, 'Inviter quelqu’un'));
+    else box.append(h('div', { class: 'fr-list' }, ...L.map(({ id, f, g }) => { const [a, b] = tally(g); return h('button', { class: 'botcard', onclick: () => showFriend(id) }, friendAv(f), h('span', null, h('b', null, f.n), h('small', null, g.length ? (a > b ? 'Vous menez' : a < b ? f.n + ' mène' : 'À égalité') + ' · ' + g.length + ' partie' + (g.length > 1 ? 's' : '') : 'Aucune partie terminée depuis l’arrivée du bilan')), g.length ? h('b', { class: 'fr-sc' }, a + ' – ' + b) : null); })));
+    if (out) box.append(h('button', { class: 'link st-del', onclick: () => { for (const k in F) if (F[k].x) { delete F[k].x; F[k].t = Date.now(); } store.set('cc_friends', F); showFriends(); } }, 'Réafficher ' + (out > 1 ? 'les ' + out + ' personnes retirées' : 'la personne retirée')));
+    modal('Amis', box);
+  }
+  function showFriend(id) {
+    const F = store.get('cc_friends', {}), f = F[id]; if (!f) return; const g = duels(id), [a, b] = tally(g), n = g.length, avg = (x) => { const v = g.map(x).filter(y => y !== null && y > -9000); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length) + ' pts' : '–'; };
+    let run = 0; for (let i = n - 1; i >= 0 && g[i].w && g[i].w === g[n - 1].w; i--) run += g[i].w; const best = Math.max(0, ...g.map(x => x.bp || 0));
+    const row = (t, v) => h('div', null, h('dt', null, t), h('dd', null, v));
+    const box = h('div', { class: 'fr' }, h('div', { class: 'fr-top' }, h('div', null, avatar({ color: prefs.color || CC.PLAYER_COLORS[0], symbol: prefs.symbol || CC.SYMBOLS[0] }), h('small', null, prefs.name || 'Vous')), h('b', null, a + ' – ' + b), h('div', null, friendAv(f), h('small', null, f.n))),
+      n ? h('dl', { class: 'gs' }, row('Parties jouées', String(n)), n - a - b ? row('Égalités', String(n - a - b)) : null, row('Série en cours', !run ? '–' : Math.abs(run) + ' victoire' + (Math.abs(run) > 1 ? 's' : '') + ' pour ' + (run > 0 ? 'vous' : f.n)), row('Votre score moyen', avg(x => x.me)), row('Son score moyen', avg(x => x.him)), row('Votre meilleur coup', '+' + best)) : h('p', { class: 'muted center' }, 'Le bilan commence avec votre prochaine partie terminée.'),
+      n ? h('span', { class: 'lbl' }, 'Dernières parties') : null,
+      n ? h('ul', { class: 'fr-last' }, ...g.slice(-6).reverse().map(x => h('li', { class: x.w > 0 ? 'w' : '' }, h('span', null, new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), h('small', null, (CC.BOARDS[x.b] || {}).name || '')), h('b', null, (x.me === null || x.me < -9000 ? 'abandon' : x.me) + ' – ' + (x.him === null ? 'abandon' : x.him)), h('em', null, x.w > 0 ? 'Gagnée' : x.w < 0 ? 'Perdue' : 'Égalité')))) : null,
+      h('button', { class: 'link st-del', onclick: () => { F[id] = Object.assign({}, f, { x: 1, t: Date.now() }); store.set('cc_friends', F); toast(f.n + ' n’est plus dans vos amis'); showFriends(); } }, 'Retirer de mes amis'));
+    modal('Vous et ' + f.n, box, [{ label: 'Retour', keep: true, fn: showFriends }, { label: 'Créer une partie', cls: 'primary', fn: () => openSetup('online') }]);
+  }
   function showAch() {
     const got = gotAch(), D = achData(), k = monthKey(), M = achData(null, k), V = ACH.filter(achSeen), n = V.filter(a => got[a.id]).length;
     const bar = (c, g) => h('span', { class: 'ach-bar' }, h('i', { style: 'width:' + Math.min(100, c / g * 100) + '%' }));
@@ -2776,6 +2861,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function recordGame() {
     const st = G.st, vi = viewerIdx();
     if (vi === null || vi < 0 || (G.kind !== 'solo' && G.kind !== 'online')) return;
+    if (G.kind === 'online') meet(st.players);
     const me = st.players[vi], plays = st.log.filter(e => e.p === vi && e.t === 'play');
     const sig = (G.code || 'solo') + ':' + st.targets.join('-') + ':' + st.turnNo + ':' + st.players.map(p => p.score).join('-');
     const L = store.get('cc_stats', []);
@@ -2785,7 +2871,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const lv = bots.includes('expert') ? 'expert' : bots.includes('moyen') ? 'moyen' : bots.length ? 'facile' : null;
     L.push({ id: sig, d: Date.now(), k: G.kind, lv, b: st.settings.board, w: !me.resigned && st.winners.includes(vi) ? 1 : 0,
       s: me.resigned ? plays.reduce((a, e) => a + (e.pts || 0), 0) : me.score, n: plays.length, md: st.settings.mode, hc: st.settings.hardcore ? 1 : 0, np: st.players.length,
-      hit: st.bands.filter(b => plays.some(e => (e.sums || []).some(x => parseInt(x, 10) >= b[0] && parseInt(x, 10) <= b[1]))).length, wh: st.players.filter(p => p.bot && p.who).map(p => p.who), bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
+      hit: st.bands.filter(b => plays.some(e => (e.sums || []).some(x => parseInt(x, 10) >= b[0] && parseInt(x, 10) <= b[1]))).length, wh: st.players.filter(p => p.bot && p.who).map(p => p.who), vs: G.kind === 'online' ? st.players.filter(p => p.id !== me.id).map(p => [p.id, p.resigned ? null : p.score, me.resigned ? -1 : p.resigned ? 1 : Math.sign(me.score - p.score)]) : undefined, bp: best.pts || 0, bs: best.sums || [], sb: plays.filter(e => e.k === 6).length });
     store.set('cc_stats', L.slice(-1000));
     checkAch();
   }
@@ -2890,6 +2976,8 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li><b>Classique</b> : les 3 cibles restent les mêmes toute la partie.</li>
 <li><b>Tournantes</b> : une cible atteinte est remplacée aussitôt par une carte de la même dizaine.</li>
 <li><b>Course</b> : le premier à 300, 500 ou 800 points gagne.</li>
+<li><b>En équipe</b> : à deux sur ce téléphone, contre deux bots. Les scores de chaque camp s’additionnent.</li>
+<li><b>Tournoi</b> : les six bots à la suite, chacun sur son plateau. À la troisième défaite, on repart du début.</li>
 </ul>
 </details>
 <details><summary><span class="no">8</span>Options</summary>
@@ -3014,7 +3102,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   const RACKS = { theme: 'Selon le thème', chene: 'Chêne clair', noyer: 'Noyer', ardoise: 'Ardoise', feutre: 'Feutrine', plexi: 'Plexi', laiton: 'Laiton',
     liege: 'Liège', formica: 'Formica', skai: 'Skaï', chrome: 'Chrome', velours: 'Velours rouge', neon: 'Néon' };
-  const TILES = { ivoire: 'Selon le thème', gomme: 'Gomme molle', lumiere: 'Lumineux', ebene: 'Bois noir', clavier: 'Clavier', or: 'Or', potiron: 'Potiron' };
+  const TILES = { ivoire: 'Selon le thème', gomme: 'Gomme molle', lumiere: 'Lumineux', ebene: 'Bois noir', clavier: 'Clavier', or: 'Or', laurier: 'Laurier', potiron: 'Potiron' };
   { const old = { bakelite: 'ivoire', raku: 'ivoire', metal: 'ivoire', bois: 'ebene' }[prefs.tiles]; if (old) { prefs.tiles = old; savePrefs(); } }
   // sapin dessiné, dans le style des autres icônes
   function treeIco() { const e = h('span', { class: 'tree-ico' }); e.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 6.5 9H9l-4 5h3l-4 5.500h16L16 14h3l-4-5h2.500z" style="fill:var(--tree,#1d4636)"/><path d="M10.700 19.500h2.600V23h-2.600z" style="fill:var(--trunk,#8a5a2b)"/></svg>'; return e; }

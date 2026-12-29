@@ -20,6 +20,8 @@
     m.hist = {}; for (const o of [obj(a.hist), obj(b.hist)]) for (const k in o) m.hist[k] = Object.assign({}, o[k], m.hist[k]);
     // amis : joueurs déjà rencontrés en ligne, au dernier nom connu
     m.friends = {}; for (const o of [obj(a.friends), obj(b.friends)]) for (const k in o) if (o[k] && (!m.friends[k] || o[k].t > m.friends[k].t)) m.friends[k] = o[k];
+    // tournoi : les victoires s'additionnent au plus haut, le parcours le plus récent continue
+    const ca = obj(a.cup), cb = obj(b.cup), cn = (+cb.t || 0) > (+ca.t || 0) ? cb : ca; m.cup = Object.assign({}, cn, { won: Math.max(+ca.won || 0, +cb.won || 0), clean: Math.max(+ca.clean || 0, +cb.clean || 0) });
     // énigmes : le plus d'étoiles
     m.puz = {}; for (const o of [obj(a.puz), obj(b.puz)]) for (const k in o) { const x = m.puz[k], y = obj(o[k]); m.puz[k] = !x ? y : Object.assign({}, x, y, (x.s || 0) >= (y.s || 0) ? x : y, x.see || y.see ? { see: 1 } : {}); }
     // défi du jour : s'il est fini sur un téléphone, on ne le rejoue pas sur l'autre

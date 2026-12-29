@@ -132,3 +132,4 @@ html[data-theme="dieter"] #btnThemes{--f:#c9c4b9;--of:var(--coal)}
 html[data-theme="dieter"] .dr-list li.me{background:var(--coal);color:var(--cream)}html[data-theme="dieter"] .dr-list .avatar{background:var(--coal)!important}html[data-theme="dieter"] .dr-list li.me .avatar{background:var(--cream)!important}html[data-theme="dieter"] .dr-list li.me .avatar :is(svg,svg *){fill:var(--coal);color:var(--coal)}
 html[data-theme="dieter"] :is(.gc-l,.gc-s){--c:var(--coal)!important}html[data-theme="dieter"] .gc-l.me{stroke:var(--or)}html[data-theme="dieter"] .gc-s.me{fill:var(--or)}
 html[data-theme="dieter"] .rank li.win .avatar{background:var(--cream)!important}html[data-theme="dieter"] .rank li.win .avatar :is(svg,svg *){fill:var(--coal);color:var(--coal)}
+html[data-theme="dieter"] :is(.cup-list,.fr-list,.fr-top) .avatar{background:var(--coal)!important}

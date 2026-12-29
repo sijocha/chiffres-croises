@@ -173,3 +173,12 @@ console.log('OK — dizaines et super-bonus');
   const q = mk([[0, 10], [1, 20]], [-9999, 20], [1]); q.players[0].resigned = true; s = CC.story(q); assert(s.quit && s.k === null && s.S.length === 3);
   console.log('OK — récit de partie');
 }
+// ---------- en équipe ----------
+{
+  let st = CC.newGame({ team: true, mode: 'duel', goal: 100, board: 'classique' }, [{ name: 'A' }, { name: 'b1', bot: 'moyen' }, { name: 'B' }, { name: 'b2', bot: 'moyen' }]);
+  assert.deepStrictEqual(CC.sides(st), [[0, 2], [1, 3]]); let k = 0;
+  while (st.status === 'playing' && k++ < 80) { const m = CC.findMoves(st, st.turn, { ms: 80 })[0], r = m && CC.play(st, st.turn, m.placements.map(x => ({ i: x.i, id: x.id, v: x.v }))); st = r && r.ok ? r.state : CC.pass(st, st.turn).state; }
+  assert.strictEqual(st.status, 'over'); const [h, b] = CC.sides(st).map(g => g.reduce((a, i) => a + st.players[i].score, 0));
+  assert.deepStrictEqual([...st.winners].sort(), h > b ? [0, 2] : h < b ? [1, 3] : [0, 1, 2, 3]); const s = CC.story(st); assert.strictEqual(s.S[0].length, 2); assert.deepStrictEqual(s.S[s.S.length - 1], [h, b]); if (h !== b) assert.strictEqual(s.w, h > b ? 0 : 1);
+  console.log('OK — équipes');
+}

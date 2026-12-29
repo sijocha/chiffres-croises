@@ -156,3 +156,10 @@ console.log('OK — dizaines et super-bonus');
   await P1.B.erase(); assert(!P1.B.code); await P2.B.sync(true); assert.strictEqual(P2.gone, 1); assert.strictEqual(P2.d.stats.length >= 5, true);
   P1.B.stop(); P2.B.stop(); console.log('OK — sauvegarde du profil');
 })().catch(e => { console.error(e); process.exit(1); });
+// ---------- défi du jour : le serveur (fonction cc-daily) rejoue les coups avec une version figée du moteur ----------
+{
+  const mv = [{"p":[[39,110],[33,111],[24,112],[17,113],[15,114]]},{"p":[[59,81],[36,96],[38,126],[12,141]]},{"x":[43]},{"p":[[62,22],[32,37],[6,52],[10,67],[60,82]]},{"p":[[35,34],[28,35],[42,36],[48,38]]}]; let st = CC.newDaily('2026-12-29', { name: 'J' });
+  for (const m of mv) { const r = m.p ? CC.play(st, 0, m.p.map(x => ({ id: x[0], i: x[1] }))) : m.x ? CC.exchange(st, 0, m.x) : CC.pass(st, 0); assert(r.ok, r.error); st = r.state; }
+  assert.strictEqual(st.players[0].score, 423, 'les règles du défi ont changé : redéployer cc-daily avec la nouvelle version du moteur');
+  console.log('OK — défi rejoué comme sur le serveur');
+}

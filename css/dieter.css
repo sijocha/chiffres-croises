@@ -129,3 +129,4 @@ html[data-theme="dieter"] .zoom-map::before{content:none}html[data-theme="dieter
 html[data-theme="dieter"] .zoom-map i{border:0;border-radius:4px;background:var(--or)}
 html[data-theme="dieter"] .zoom-pill{display:none}html[data-theme="dieter"] .board-area.zoomed .board-scroll{-webkit-mask:none;mask:none}
 html[data-theme="dieter"] #btnThemes{--f:#c9c4b9;--of:var(--coal)}
+html[data-theme="dieter"] .dr-list li.me{background:var(--coal);color:var(--cream)}html[data-theme="dieter"] .dr-list .avatar{background:var(--coal)!important}html[data-theme="dieter"] .dr-list li.me .avatar{background:var(--cream)!important}html[data-theme="dieter"] .dr-list li.me .avatar :is(svg,svg *){fill:var(--coal);color:var(--coal)}

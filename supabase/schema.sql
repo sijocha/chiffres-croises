@@ -6,8 +6,13 @@
 --   cc_chat(id, code, pid, name, msg, at)                 discussion, effacée à la fin de la partie
 --   cc_push_subs(endpoint, pid, sub, …)                   abonnements aux notifications push
 --   cc_profiles(k, data, version, …)                      profils sauvegardés ; k = SHA-256 du code personnel (jamais le code), purge après 2 ans sans passage
+--   cc_players(pid, sec)                                  joueurs du classement ; sec = SHA-256 de leur clé secrète
+--   cc_daily(day, pid, score, pts, name, color, symbol, ip, at)  scores du défi, purge après 60 jours ; ip brouillée, effacée après 3 jours
 --
 -- Fonctions appelées par le jeu
+--   cc_daily_board(day, pid, friends[])  50 premiers, sa ligne et ses amis, sans aucun identifiant
+--   cc_daily_leave(pid, key)             retire tous ses scores
+--   cc_daily_add(…)                      réservée à la fonction serveur cc-daily, qui rejoue les coups
 --   cc_prof_save(code, data, version)    version 0 = création ; sinon verrou optimiste, renvoie -1 si dépassé
 --   cc_prof_load(code), cc_prof_delete(code)
 --   cc_create, cc_get, cc_update (verrou optimiste par version ; fin de partie → chat effacé)

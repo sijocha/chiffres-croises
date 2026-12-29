@@ -9,7 +9,7 @@
   // réunit deux profils ; l'ordre ne change rien au résultat (sauf égalité parfaite des dates)
   function merge(a, b) {
     a = obj(a); b = obj(b); const T = new Date(), day = T.getFullYear() + '-' + String(T.getMonth() + 1).padStart(2, '0') + '-' + String(T.getDate()).padStart(2, '0');
-    const m = { v: 1, pid: a.pid || b.pid, clr: Math.max(+a.clr || 0, +b.clr || 0) };
+    const m = { v: 1, pid: a.pid || b.pid, key: [a.key, b.key].filter(Boolean).sort()[0], clr: Math.max(+a.clr || 0, +b.clr || 0) };
     const n = (+b.pt || 0) > (+a.pt || 0) ? b : a; m.pt = +n.pt || 0; m.prefs = obj(n.prefs);
     // parties jouées : réunion, moins celles d'avant le dernier « Effacer mes statistiques »
     const S = new Map(); for (const g of [...arr(a.stats), ...arr(b.stats)]) if (g && g.id && g.d > m.clr && !S.has(g.id)) S.set(g.id, g);
@@ -18,6 +18,8 @@
     m.ach = {}; for (const o of [obj(a.ach), obj(b.ach)]) for (const k in o) m.ach[k] = Math.min(m.ach[k] || Infinity, +o[k] || 0);
     // défis du jour : le premier résultat, complété du meilleur coup possible s'il est connu
     m.hist = {}; for (const o of [obj(a.hist), obj(b.hist)]) for (const k in o) m.hist[k] = Object.assign({}, o[k], m.hist[k]);
+    // amis : joueurs déjà rencontrés en ligne, au dernier nom connu
+    m.friends = {}; for (const o of [obj(a.friends), obj(b.friends)]) for (const k in o) if (o[k] && (!m.friends[k] || o[k].t > m.friends[k].t)) m.friends[k] = o[k];
     // énigmes : le plus d'étoiles
     m.puz = {}; for (const o of [obj(a.puz), obj(b.puz)]) for (const k in o) { const x = m.puz[k], y = obj(o[k]); m.puz[k] = !x ? y : Object.assign({}, x, y, (x.s || 0) >= (y.s || 0) ? x : y, x.see || y.see ? { see: 1 } : {}); }
     // défi du jour : s'il est fini sur un téléphone, on ne le rejoue pas sur l'autre
@@ -43,7 +45,7 @@
       load: async (code) => { const r = await io.call('cc_prof_load', { p_code: code }); return r && r[0] || null; },
       async create() { const code = newCode(), d = io.collect(); await io.call('cc_prof_save', { p_code: code, p_data: d, p_version: 0 }); io.set({ code, v: 1, at: Date.now(), sig: sign(d) }); return code; },
       // relie ce téléphone à une sauvegarde : son identité et ses réglages l'emportent, le reste s'additionne
-      adopt(code, r) { const m = merge(io.collect(), r.data); m.pid = r.data.pid || m.pid; m.prefs = obj(r.data.prefs); m.pt = +r.data.pt || 0; io.apply(m); io.set({ code, v: r.version, at: 0, sig: '' }); },
+      adopt(code, r) { const m = merge(io.collect(), r.data); m.pid = r.data.pid || m.pid; m.key = r.data.key || m.key; m.prefs = obj(r.data.prefs); m.pt = +r.data.pt || 0; io.apply(m); io.set({ code, v: r.version, at: 0, sig: '' }); },
       stop() { clearTimeout(t); io.set(null); },
       async erase() { await io.call('cc_prof_delete', { p_code: B.code }); B.stop(); },
       later() { if (!B.code) return; clearTimeout(t); t = setTimeout(() => B.sync(), 4000); },

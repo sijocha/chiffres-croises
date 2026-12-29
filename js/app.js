@@ -9,7 +9,7 @@
   let BK = null; // sauvegarde du profil (js/backup.js), reliée plus bas
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (BK && /^cc_(prefs|stats|ach|dailyHist|puz|daily|mygames)$/.test(k)) BK.later(); },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (BK && /^cc_(prefs|stats|ach|dailyHist|puz|daily|mygames|friends)$/.test(k)) BK.later(); },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
@@ -17,8 +17,11 @@
   const savePrefs = () => store.set('cc_prefs', prefs);
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
+  // clé secrète : prouve au classement que le score vient bien de ce joueur (l'identifiant, lui, est visible des adversaires)
+  let KEY = store.get('cc_key', null);
+  if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '5.2 · 29 déc. 2026';
+  const VERSION = '5.3 · 29 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -317,7 +320,7 @@
   }
 
   // ---------- Sauvegarde du profil : un code personnel, à garder ou à saisir sur un autre téléphone ----------
-  const KEEP = ['name', 'color', 'symbol', 'theme', 'sounds', 'rack', 'tiles', 'tutoDone'];   // le reste (son, notifications…) dépend de l'appareil
+  const KEEP = ['name', 'color', 'symbol', 'theme', 'sounds', 'rack', 'tiles', 'tutoDone', 'rank'];   // le reste (son, notifications…) dépend de l'appareil
   BK = Backup.link({
     get: () => store.get('cc_bk', null), set: (k) => k ? store.set('cc_bk', k) : store.del('cc_bk'), call: (f, a) => Net.call(f, a),
     collect() {
@@ -326,13 +329,14 @@
       const T = store.get('cc_gamesT', {}), L = myGames(), games = {}; if (L.some(c => !T[c] || !T[c][1])) { L.forEach(c => { if (!T[c] || !T[c][1]) T[c] = [Date.now(), 1]; }); store.set('cc_gamesT', T); }
       for (const c in T) if (!T[c][1] || L.includes(c)) games[c] = T[c];
       const d = store.get('cc_daily', null);
-      return Backup.merge({ pid: PID, prefs: p, pt, clr: store.get('cc_clr', 0), stats: store.get('cc_stats', []), ach: store.get('cc_ach', {}), hist: store.get('cc_dailyHist', {}), puz: store.get('cc_puz', {}), daily: d && d.done ? d : null, games });
+      return Backup.merge({ pid: PID, key: KEY, friends: store.get('cc_friends', {}), prefs: p, pt, clr: store.get('cc_clr', 0), stats: store.get('cc_stats', []), ach: store.get('cc_ach', {}), hist: store.get('cc_dailyHist', {}), puz: store.get('cc_puz', {}), daily: d && d.done ? d : null, games });
     },
     apply(m) {
       const p = m.prefs, ok = { color: CC.PLAYER_COLORS.includes(p.color), symbol: CC.SYMBOLS.includes(p.symbol), theme: !!THEMES[p.theme], name: typeof p.name === 'string' };
       for (const k of KEEP) if (p[k] !== undefined && ok[k] !== false) prefs[k] = k === 'name' ? p[k].slice(0, 16) : p[k];
       const q = {}; for (const k of KEEP) if (prefs[k] !== undefined) q[k] = prefs[k]; store.set('cc_pt', { t: m.pt, j: JSON.stringify(q) }); savePrefs();
       if (/^[A-Z0-9]{6,16}$/.test(m.pid || '')) store.set('cc_pid', PID = m.pid);
+      if (/^[A-Z0-9]{20,40}$/.test(m.key || '')) store.set('cc_key', KEY = m.key); store.set('cc_friends', m.friends);
       store.set('cc_stats', m.stats); store.set('cc_ach', m.ach); store.set('cc_dailyHist', m.hist); store.set('cc_puz', m.puz); store.set('cc_clr', m.clr);
       const d = store.get('cc_daily', null); if (m.daily && (!d || d.key < m.daily.key || (d.key === m.daily.key && !d.done)) && G.kind !== 'daily') store.set('cc_daily', m.daily);
       const alive = Object.keys(m.games).filter(c => /^[A-Z0-9]{4,8}$/.test(c) && m.games[c][1]).sort((x, y) => m.games[y][0] - m.games[x][0]).slice(0, 20); store.set('cc_gamesT', m.games); store.set('cc_mygames', alive);
@@ -524,6 +528,12 @@
     for (const c in T) if (now - T[c][0] > 60 * 864e5 && !list.includes(c)) delete T[c];
     store.set('cc_gamesT', T); store.set('cc_mygames', list);
   }
+  // les personnes croisées en ligne deviennent les « amis » du classement
+  function meet(players) {
+    if (!players || !players.some(p => p.id === PID)) return; const F = store.get('cc_friends', {}); let n = 0;
+    for (const p of players) if (p.id && p.id !== PID && !p.bot && (!F[p.id] || F[p.id].n !== p.name)) { F[p.id] = { n: p.name, t: Date.now() }; n++; }
+    if (n) store.set('cc_friends', F);
+  }
   function rememberGame(code) { setGames([code].concat(myGames().filter(c => c !== code)).slice(0, 20)); }
   function forgetGame(code) { setGames(myGames().filter(c => c !== code)); }
   let myGamesBusy = false;
@@ -541,6 +551,7 @@
     const old = rows.filter(r => r.status === 'over' && Date.now() - new Date(r.updated_at).getTime() > 3 * 864e5).map(r => r.code);
     const keep = codes.filter(c => found.has(c) && !old.includes(c));
     if (keep.length !== codes.length) setGames(keep);
+    rows.forEach(r => { if (r.status !== 'lobby') meet(r.players); });
     const live = rows.filter(r => keep.includes(r.code));
     if (!live.length) { box.hidden = true; return; }
     const rank = (r) => { const me = r.players.findIndex(p => p.id === PID); return r.status === 'playing' && r.turn === me ? 0 : r.status === 'playing' ? 1 : r.status === 'lobby' ? 2 : 3; };
@@ -847,7 +858,7 @@
 
   // ---------- En ligne ----------
   function enterOnline(code, state, version) {
-    rememberGame(code);
+    rememberGame(code); if (state.status !== 'lobby') meet(state.players);
     store.del('cc_save');
     Object.assign(G, { missed: store.get('cc_miss_' + code, null), ghost: null, ghostTurn: null, ghostBack: false, kind: 'online', st: state, code, pending: [], order: [], selected: null, jv: {}, hintsUsed: store.get('cc_hints_' + code, {}), lastSeenMove: state.lastMove && state.lastMove.turnNo, ended: false, busy: false, hidden: false });
     chatReset();
@@ -1892,13 +1903,13 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     if (!myTurn()) return;
     const r = CC.play(G.st, G.st.turn, G.pending.map(p => ({ i: p.i, id: p.id, v: isJoker(p.id) ? G.jv[p.id] : undefined })));
     if (!r.ok) { sfx.error(); toast(G.st.settings.hardcore ? 'Coup refusé.' : r.error); return; }
-    G.pending = []; G.hintCells = null;
+    noteDaily({ p: G.pending.map(p => [p.id, p.i]) }); G.pending = []; G.hintCells = null;
     commit(r.state);
   };
   $('#btnPass').onclick = () => {
     if (!myTurn()) return;
     modal('Passer votre tour ?', h('p', null, G.kind === 'daily' ? 'Passer compte comme l’un de vos ' + CC.DAILY_TURNS + ' coups.' : 'Si tous les joueurs passent deux fois de suite, la partie s’arrête.'), [
-      { label: 'Annuler' }, { label: 'Passer', cls: 'primary', fn: () => { G.pending = []; commit(CC.pass(G.st, G.st.turn).state); } }]);
+      { label: 'Annuler' }, { label: 'Passer', cls: 'primary', fn: () => { G.pending = []; noteDaily({ s: 1 }); commit(CC.pass(G.st, G.st.turn).state); } }]);
   };
   $('#btnExchange').onclick = () => {
     if (!myTurn()) return;
@@ -1921,7 +1932,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
         closeModal(); G.pending = [];
         const r = CC.exchange(G.st, G.st.turn, Array.from(sel));
         if (!r.ok) { toast(r.error); return; }
-        commit(r.state);
+        noteDaily({ x: Array.from(sel) }); commit(r.state);
       } }]);
   };
   let hintBusy = false;
@@ -2447,10 +2458,12 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   function saveDaily() {
     const old = store.get('cc_daily', null) || {}, over = G.st.status === 'over';
-    const d = { key: G.dailyKey, st: G.st, ref: old.key === G.dailyKey ? old.ref : null };
+    const d = { key: G.dailyKey, st: G.st, ref: old.key === G.dailyKey ? old.ref : null, mv: G.mv, sent: old.key === G.dailyKey ? old.sent : 0 };
     if (over) { d.done = true; d.score = G.st.players[0].score; d.pts = dailyTurns(G.st); const H = dailyHist(); if (!H[d.key]) { H[d.key] = { s: d.score }; store.set('cc_dailyHist', H); setTimeout(checkAch, 1200); } }
-    store.set('cc_daily', d);
+    store.set('cc_daily', d); if (over && !d.sent) sendDaily();
   }
+  // les coups joués, tels que le serveur les rejouera pour recalculer le score
+  function noteDaily(m) { if (G.kind === 'daily' && G.mv) G.mv.push(m); }
   // score du bot Fort sur le même tirage, calculé en arrière-plan puis gardé
   let refBusy = null;
   function dailyRef(key) {
@@ -2479,7 +2492,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const start = () => {
       const me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol };
       const st = d ? d.st : CC.newDaily(key, me);
-      if (!d) store.del('cc_miss_D');
+      if (!d) store.del('cc_miss_D'); G.mv = d ? d.mv : [];
       Net.stop();
       Object.assign(G, { kind: 'daily', dailyKey: key, st, code: null, pending: [], order: [], selected: null, jv: {}, hintsUsed: {}, lastSeenMove: st.lastMove && st.lastMove.turnNo, ended: false, busy: false, missed: store.get('cc_miss_D', null), ghost: null, ghostTurn: null, ghostBack: false, lastHuman: undefined });
       enterGame(); saveLocal(); nextStep(!!d); dailyRef(key);
@@ -2501,9 +2514,38 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       h('dl', { class: 'gs' }, h('div', null, h('dt', null, 'Bot Fort, même tirage'), h('dd', null, d.ref != null ? d.ref + ' pts' : '…')),
         h('div', null, h('dt', null, 'Jours de suite'), h('dd', null, String(n))),
         h('div', null, h('dt', null, 'Prochain défi'), h('dd', null, 'à minuit'))),
+      rankBox(d),
       G.kind === 'daily' && curScreen === 'game' && G.st ? missBox() : null);
     modal('Défi n° ' + inf.no, body, [{ label: 'Accueil', fn: () => { if (curScreen !== 'home') leaveGame(); } }, { label: 'Partager', cls: 'primary', keep: true, fn: () => shareDaily(d) }]);
     if (d.ref == null) dailyRef(d.key).then(() => { if (dlg.open && dlg.querySelector('.daily-end')) showDailyResult(); });
+  }
+  // ---------- Classement du défi ----------
+  let sending = null;
+  // envoie les coups (jamais le score) ; sans réseau, on réessaie plus tard
+  function sendDaily() {
+    const d = store.get('cc_daily', null); if (!prefs.rank || !prefs.name || !d || !d.done || d.sent || !d.mv) return Promise.resolve();
+    return sending = sending || Net.dailySend({ day: d.key, pid: PID, key: KEY, name: prefs.name, color: prefs.color, symbol: prefs.symbol, mv: d.mv }).then(r => {
+      const c = store.get('cc_daily', null); if (c && c.key === d.key) { c.sent = r.ok ? 1 : -1; store.set('cc_daily', c); }
+    }, () => {}).then(() => { sending = null; });
+  }
+  function rankBox(d) {
+    const list = h('ol', { class: 'dr-list' }), tabs = h('div', { class: 'chips row3 dr-tabs' }), note = h('p', { class: 'muted dr-note' }), act = h('div'), box = h('div', { class: 'dr' }, h('span', { class: 'lbl' }, 'Classement du jour'), tabs, list, note, act);
+    let data = null, err = false;
+    const row = (p) => h('li', { class: p.me ? 'me' : '' }, h('b', { class: 'dr-n' }, String(p.r)), avatar({ color: CC.PLAYER_COLORS.includes(p.color) ? p.color : '#777', symbol: CC.SYMBOLS.includes(p.symbol) ? p.symbol : CC.SYMBOLS[0] }), h('span', { class: 'dr-p' }, p.name), h('b', { class: 'dr-s' }, String(p.score)));
+    const draw = () => {
+      const fr = prefs.rankTab === 'amis', L = data ? (fr ? data.friends : data.top) : [];
+      tabs.replaceChildren(...[['tous', 'Tout le monde'], ['amis', 'Mes amis']].map(([k, t]) => h('button', { type: 'button', class: 'chip' + ((k === 'amis') === fr ? ' on' : ''), 'aria-pressed': (k === 'amis') === fr ? 'true' : 'false', onclick: () => { prefs.rankTab = k; savePrefs(); draw(); } }, t)));
+      list.replaceChildren(...L.map((p, i) => row(fr ? Object.assign({}, p, { r: 1 + L.filter(q => q.score > p.score).length }) : p)), ...(!fr && data && data.me && !L.some(p => p.me) ? [row(data.me)] : []));
+      const alone = !L.some(p => !p.me), c = store.get('cc_daily', null) || {};
+      note.textContent = err ? 'Classement indisponible sans connexion.' : !data ? 'Chargement…' : c.key === d.key && c.sent === -1 ? 'Votre score n’a pas pu être vérifié : il n’est pas classé.' : !d.mv ? 'Ce défi a été joué avant l’arrivée du classement : il n’est pas classé.'
+        : fr && alone ? 'Vos amis sont les personnes avec qui vous avez joué en ligne. Personne d’autre n’est encore classé aujourd’hui.' : !fr && !L.length ? 'Personne n’est encore classé aujourd’hui.' : !fr && data.n > 1 ? data.n + ' joueurs classés' : '';
+      act.replaceChildren(prefs.rank ? h('button', { type: 'button', class: 'link st-del', onclick: leave }, 'Me retirer du classement')
+        : h('div', null, h('p', { class: 'muted' }, 'Votre pseudo, votre pion et votre score seront visibles de tous. Vous pourrez vous retirer quand vous voulez.'), h('button', { type: 'button', class: 'btn primary dr-go', onclick: join }, 'Participer au classement')));
+    };
+    const load = async () => { try { await sendDaily(); data = await Net.call('cc_daily_board', { p_day: d.key, p_pid: PID, p_friends: Object.keys(store.get('cc_friends', {})) }); err = false; } catch (e) { err = true; } draw(); };
+    const join = () => { if (!prefs.name) { toast('Choisissez d’abord un pseudo'); openProfile(); return; } prefs.rank = 1; savePrefs(); draw(); load(); };
+    const leave = async () => { try { await Net.call('cc_daily_leave', { p_pid: PID, p_key: KEY }); } catch (e) { toast('Connexion au serveur impossible. Réessayez.'); return; } prefs.rank = 0; savePrefs(); const c = store.get('cc_daily', null); if (c) { c.sent = 0; store.set('cc_daily', c); } toast('Vos scores ont été retirés'); load(); };
+    draw(); load(); return box;
   }
   async function shareDaily(d) {
     const m = medal(d.score, d.ref), url = location.origin + location.pathname + '?defi';
@@ -2977,7 +3019,7 @@ applyTiles(); }
   $('#btnPzBack').onclick = () => { G.toHome = false; goHome(); };
   setTimeout(() => checkAch(), 1500);
   // au lancement, puis au retour du réseau : on récupère ce que l'autre téléphone a pu ajouter
-  setTimeout(() => { if (BK.code) BK.sync(true); }, 3200); addEventListener('online', () => { if (BK.code) BK.sync(true); });
+  setTimeout(() => { if (BK.code) BK.sync(true); }, 3200); addEventListener('online', () => { if (BK.code) BK.sync(true); sendDaily(); }); setTimeout(sendDaily, 2600);
   document.addEventListener('visibilitychange', () => { if (document.hidden && BK.code) BK.sync(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
   $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));

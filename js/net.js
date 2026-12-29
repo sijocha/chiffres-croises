@@ -33,6 +33,11 @@
       const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d && d.message || 'Connexion au serveur impossible.'); return d;
     },
 
+    async dailySend(b) {
+      const r = await fetch(SUPABASE_URL + '/functions/v1/cc-daily', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify(b), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+      const d = await r.json().catch(() => null); if (!d || (!r.ok && !d.why)) throw new Error('réseau'); return d;
+    },
+
     async create(state) {
       await this.init();
       for (let k = 0; k < 6; k++) {

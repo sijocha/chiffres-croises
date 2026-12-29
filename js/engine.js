@@ -602,6 +602,20 @@
     return { ok: true, state: st };
   }
 
+  // ---------- Récit d'une partie finie ----------
+  // S : scores après chaque coup ; ev : les coups ; k : celui où le vainqueur prend la tête pour de bon
+  function story(st) {
+    const n = st.players.length, cum = new Array(n).fill(0), S = [cum.slice()], ev = [];
+    for (const e of st.log) if (e.p !== undefined && (e.t === 'play' || e.t === 'pass' || e.t === 'exchange')) { cum[e.p] += e.pts || 0; S.push(cum.slice()); ev.push({ p: e.p, pts: e.pts || 0, t: e.t, tour: Math.floor((e.n || 0) / n) + 1 }); }
+    const quit = st.players.some(p => p.resigned), fin = st.players.map(p => p.score);
+    if (st.status === 'over' && !quit && fin.some((v, i) => v !== cum[i])) { S.push(fin); ev.push({ end: true }); }
+    const lead = S.map(r => { const m = Math.max(...r), w = r.indexOf(m); return r.lastIndexOf(m) === w ? w : -1; });   // -1 : égalité en tête
+    let changes = 0, last = -1; for (const w of lead) if (w >= 0) { if (last >= 0 && w !== last) changes++; last = w; }
+    const best = ev.reduce((b, e) => (e.pts || 0) > (b ? b.pts : 0) ? e : b, null), out = { S, ev, quit, changes, best, k: null, w: null, wire: false };
+    if (st.status === 'over' && !quit && n > 1 && (st.winners || []).length === 1) { const w = out.w = st.winners[0]; out.k = lead.length - 1; while (out.k > 0 && lead[out.k - 1] === w) out.k--; out.wire = !lead.some(x => x >= 0 && x !== w); }
+    return out;
+  }
+
   // ---------- IA ----------
   function findMoves(st, pIdx, opts) {
     opts = opts || {};
@@ -845,7 +859,7 @@
   }
 
   const api = { BOTS, season, seeded: seedRnd, withSeed, DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
-    buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
+    story, buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;
 })(typeof window !== 'undefined' ? window : globalThis);

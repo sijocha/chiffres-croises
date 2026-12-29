@@ -163,3 +163,13 @@ console.log('OK — dizaines et super-bonus');
   assert.strictEqual(st.players[0].score, 423, 'les règles du défi ont changé : redéployer cc-daily avec la nouvelle version du moteur');
   console.log('OK — défi rejoué comme sur le serveur');
 }
+// ---------- récit d'une partie ----------
+{
+  const mk = (L, fin, w, x) => Object.assign({ players: fin.map(score => ({ score })), status: 'over', winners: w, log: [{ t: 'start' }, ...L.map(([p, pts], n) => ({ t: pts ? 'play' : 'pass', p, pts, n })), { t: 'end' }] }, x);
+  let s = CC.story(mk([[0, 10], [1, 20], [0, 5], [1, 0], [0, 30], [1, 4]], [45, 24], [0])); assert.strictEqual(s.k, 5); assert.strictEqual(s.changes, 2); assert.strictEqual(s.best.pts, 30); assert.strictEqual(s.ev[s.k - 1].tour, 3); assert(!s.wire);
+  s = CC.story(mk([[0, 10], [1, 5], [0, 5], [1, 5]], [15, 10], [0])); assert(s.wire);
+  s = CC.story(mk([[0, 10], [1, 9], [0, 5], [1, 5]], [3, 12], [1])); assert(s.ev[s.k - 1].end);
+  s = CC.story(mk([[0, 10], [1, 10]], [10, 10], [0, 1])); assert.strictEqual(s.w, null);
+  const q = mk([[0, 10], [1, 20]], [-9999, 20], [1]); q.players[0].resigned = true; s = CC.story(q); assert(s.quit && s.k === null && s.S.length === 3);
+  console.log('OK — récit de partie');
+}

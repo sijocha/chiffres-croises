@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '5.3 · 29 déc. 2026';
+  const VERSION = '5.4 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -2417,7 +2417,46 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const tb = !prefs.quiet && (G.kind === 'solo' || G.kind === 'local') ? st.players.filter(p => p.bot && TALK[p.who]) : [];
     const talker = tb.find(p => st.winners.includes(st.players.indexOf(p))) || tb[0];
     const quote = talker ? h('div', { class: 'bot-quote' }, avatar(talker), h('p', null, '« ' + TALK[talker.who][st.winners.includes(st.players.indexOf(talker)) ? 'win' : 'lose'] + ' »')) : null;
-    modal(title, h('div', null, ol, quote, missBox()), btns);
+    modal(title, h('div', null, ol, quote, curveBox(st), missBox()), btns);
+  }
+  // ---------- La partie en courbe : les scores coup par coup, et le moment où elle a basculé ----------
+  function curveBox(st) {
+    const Y = CC.story(st), N = Y.S.length - 1; if (st.players.length < 2 || N < 4) return null;
+    const vi = viewerIdx(), mine = (i) => i === vi && G.kind !== 'local', who = (i) => mine(i) ? 'vous' : st.players[i].name, cap = (t) => t[0].toUpperCase() + t.slice(1);
+    const W = 340, H = 176, L = 30, R = 24, T = 20, B = 20, all = Y.S.flat(), lo = Math.min(0, ...all), top = Math.max(10, ...all), step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => top / x <= 4) || 2000;
+    const x = (k) => L + (W - L - R) * k / N, y = (v) => T + (H - T - B) * (1 - (v - lo) / (top * 1.04 - lo));
+    const NS = 'http://www.w3.org/2000/svg', el = (n, a, ...c) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); e.append(...c); return e; };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'gc', role: 'img', tabindex: 0 });
+    for (let v = 0; v <= top; v += step) svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v ? 'gc-g' : 'gc-0' }), el('text', { x: L - 6, y: y(v) + 3.5, class: 'gc-t', 'text-anchor': 'end' }, String(v)));
+    const tours = Y.ev.filter(e => !e.end), lastT = tours[tours.length - 1].tour;
+    svg.append(el('text', { x: L, y: H - 4, class: 'gc-t' }, 'Tour 1'), el('text', { x: W - R, y: H - 4, class: 'gc-t', 'text-anchor': 'end' }, 'Tour ' + lastT));
+    if (Y.k && !Y.wire) svg.append(el('line', { x1: x(Y.k), x2: x(Y.k), y1: T - 4, y2: H - B, class: 'gc-k' }), el('text', { x: Math.max(L + 24, Math.min(W - R - 24, x(Y.k))), y: 11, class: 'gc-b', 'text-anchor': 'middle' }, 'Bascule'));
+    // une couleur et un tracé par joueur, son symbole au bout : jamais la couleur seule
+    const DASH = ['', '7 4', '2 4', '10 4 2 4'], order = st.players.map((p, i) => i).sort((a, b) => mine(a) - mine(b)); let d = 1;
+    const g = el('g', { class: 'gc-in' }), ends = order.map(i => ({ i, y: y(Y.S[N][i]) })).sort((a, b) => a.y - b.y);
+    for (const i of order) { const me = mine(i) || (vi === null || G.kind === 'local') && i === 0; g.append(el('polyline', { points: Y.S.map((r, k) => x(k).toFixed(1) + ',' + y(r[i]).toFixed(1)).join(' '), class: 'gc-l' + (me ? ' me' : ''), style: '--c:' + st.players[i].color, 'stroke-dasharray': me ? '' : DASH[d++ % 4] })); }
+    ends.forEach((e, k) => { if (k) e.y = Math.max(e.y, ends[k - 1].y + 16); }); for (let k = ends.length - 1, m = H - B + 4; k >= 0; k--) { ends[k].y = Math.min(ends[k].y, m); m = ends[k].y - 16; }
+    for (const e of ends) { const s = symSvg(st.players[e.i].symbol); s.setAttribute('x', W - R + 7); s.setAttribute('y', e.y - 7); s.setAttribute('width', 14); s.setAttribute('height', 14); s.setAttribute('class', 'gc-s' + (mine(e.i) ? ' me' : '')); s.style.setProperty('--c', st.players[e.i].color); svg.append(s); }
+    svg.append(g); if (Y.k && !Y.wire) svg.append(el('circle', { cx: x(Y.k), cy: y(Y.S[Y.k][Y.w]), r: 4.5, class: 'gc-d' }));
+    const cur = el('line', { y1: T, y2: H - B, class: 'gc-c', visibility: 'hidden' }); svg.append(cur);
+    // la phrase
+    const t = Y.k ? Y.ev[Y.k - 1] : null; let say = '';
+    if (Y.w !== null) say = Y.wire ? cap(mine(Y.w) ? 'vous avez mené du début à la fin.' : who(Y.w) + ' a mené du début à la fin.')
+      : t.end ? 'Tout s’est joué au décompte des jetons restants : ' + (mine(Y.w) ? 'vous passez devant.' : who(Y.w) + ' passe devant.')
+      : 'Tour ' + t.tour + ' : ' + (mine(Y.w) ? 'vous passez devant avec +' + t.pts + ', et vous y restez.' : who(Y.w) + ' passe devant avec +' + t.pts + ', et y reste.');
+    else if (!Y.quit) say = 'Égalité parfaite.';
+    const b = Y.best, facts = [b ? 'Plus gros coup : ' + who(b.p) + ', +' + b.pts + ' au tour ' + b.tour : '', Y.changes ? Y.changes + '\u00a0changement' + (Y.changes > 1 ? 's' : '') + '\u00a0de\u00a0meneur' : ''].filter(Boolean).join(' · ');
+    svg.setAttribute('aria-label', 'Courbe des scores. ' + say + ' ' + facts);
+    const read = h('p', { class: 'gc-read', 'aria-live': 'polite' }, facts); let at = null;
+    // un doigt sur la courbe : les scores à ce moment-là
+    const look = (k) => { at = k; if (k === null) { cur.setAttribute('visibility', 'hidden'); read.textContent = facts; return; }
+      cur.setAttribute('visibility', 'visible'); cur.setAttribute('x1', x(k)); cur.setAttribute('x2', x(k)); const e = k ? Y.ev[k - 1] : null;
+      read.replaceChildren(h('b', null, !e ? 'Départ' : e.end ? 'Jetons restants' : 'Tour ' + e.tour + ' · ' + cap(who(e.p)) + (e.t === 'play' ? ' +' + e.pts : e.t === 'pass' ? ' passe' : ' échange')), h('br'), st.players.map((p, i) => cap(who(i)) + ' ' + Y.S[k][i]).join(' · ')); };
+    const from = (e) => { const r = svg.getBoundingClientRect(); look(Math.max(0, Math.min(N, Math.round(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * N)))); };
+    svg.addEventListener('pointerdown', from); svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) from(e); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => svg.addEventListener(n, () => look(null)));
+    svg.addEventListener('keydown', (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); look(Math.max(0, Math.min(N, (at === null ? (s > 0 ? -1 : N + 1) : at) + s))); } }); svg.addEventListener('blur', () => look(null));
+    return h('div', { class: 'gc-box' }, h('span', { class: 'lbl' }, 'La partie en courbe'), say ? h('p', { class: 'gc-say' }, say) : null, svg, read);
   }
   // ---------- Événements de saison ----------
   const SEASONS = {

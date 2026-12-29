@@ -2,7 +2,7 @@
    La page vient du réseau (copie gardée hors ligne ou si la connexion traîne) ; tout le reste sort du téléphone.
    Chaque mise en ligne a son numéro : les fichiers marqués ?v= ne changent jamais, inutile de les redemander. */
 const CACHE = 'st-v18', V = CACHE.slice(3);
-const CODE = ['css/app.css', 'css/craie.css', 'css/dieter.css', 'fonts/fonts.css', 'js/engine.js', 'js/puzzles.js', 'js/net.js', 'js/app.js', 'js/touch.js', 'js/warp.js', 'js/splash.js', 'js/worker.js'].map(f => f + '?v=' + V);
+const CODE = ['css/app.css', 'css/craie.css', 'css/dieter.css', 'fonts/fonts.css', 'js/engine.js', 'js/puzzles.js', 'js/net.js', 'js/backup.js', 'js/app.js', 'js/touch.js', 'js/warp.js', 'js/splash.js', 'js/worker.js'].map(f => f + '?v=' + V);
 const ASSETS = ['./', 'index.html', ...CODE, 'vendor/supabase-2.119.0.js', 'vendor/qrcode-2.0.4.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

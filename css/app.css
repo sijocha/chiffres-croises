@@ -1088,3 +1088,8 @@ html[data-tiles=clavier] #game .rack .tile{font-size:min(calc(100vw / var(--n,6)
 #splash .a{stroke:var(--sp1,var(--blue,var(--p10,#1f4dd8)))}#splash .b{stroke:var(--sp2,var(--red,var(--accent,#cb2a2a)))}#splash .c{stroke:var(--sp3,var(--yel,var(--r2,#eab30c)))}
 #splash .lt{animation:none!important;opacity:0}#splash .logo{transform-origin:50% 50%}
 [data-theme="dieter"]{--sp1:#eeebe4;--sp2:#e65a00;--sp3:#55534e}
+
+/* ---------- sauvegarde du profil ---------- */
+.bk p{margin:0 2px 12px}.bk-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.bk .st-del{display:block;margin:12px auto 0}
+.bk-code{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;user-select:all;-webkit-user-select:all}.bk-code b{padding:13px 0;border-radius:var(--r-sm);text-align:center;font:700 21px/1 var(--num);letter-spacing:.08em;color:var(--ink);background:var(--paper-lo)}
+.join-code.bk-in{font-size:23px!important;letter-spacing:.05em}

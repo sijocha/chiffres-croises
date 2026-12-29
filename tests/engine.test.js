@@ -129,3 +129,30 @@ console.log('OK — dizaines et super-bonus');
   assert.strictEqual(CC.season(new Date(2026, 11, 25)), 'noel'); assert.strictEqual(CC.season(new Date(2027, 0, 7)), null); assert.strictEqual(CC.season(new Date(2026, 9, 31)), 'halloween');
   console.log('OK — bots à caractère et saisons');
 }
+// ---------- sauvegarde du profil : fusion de deux téléphones ----------
+(async () => {
+  const B = require('../js/backup.js'), now = Date.now(), eq = assert.deepStrictEqual;
+  const g = (id, d) => ({ id, d, w: 1 });
+  const a = { pid: 'AAAAAAAA', pt: 5, prefs: { name: 'A' }, clr: 0, stats: [g('x', 1), g('y', 2)], ach: { p1: 10, v1: 30 }, hist: { '2026-12-01': { s: 40 } }, puz: { 1: { s: 2 }, 2: { s: 3 } }, games: { KKKKK: [now - 9, 1] } };
+  const b = { pid: 'AAAAAAAA', pt: 9, prefs: { name: 'B' }, clr: 0, stats: [g('y', 2), g('z', 3)], ach: { v1: 20 }, hist: { '2026-12-01': { s: 40, r: 60 }, '2026-12-02': { s: 10 } }, puz: { 1: { s: 3, d: 'k' }, 3: { see: 1 } }, games: { KKKKK: [now - 5, 0], LLLLL: [now, 1] } };
+  const m = B.merge(a, b);
+  eq(m.stats.map(x => x.id), ['x', 'y', 'z']); eq(m.ach, { p1: 10, v1: 20 }); assert.strictEqual(m.prefs.name, 'B'); eq(m.hist['2026-12-01'], { s: 40, r: 60 }); assert.strictEqual(m.puz[1].s, 3); assert.strictEqual(m.puz[2].s, 3); assert.strictEqual(m.games.KKKKK[1], 0);
+  assert.strictEqual(B.sign(m), B.sign(B.merge(b, a)), 'l’ordre ne compte pas'); assert.strictEqual(B.sign(m), B.sign(B.merge(m, a)), 'refusionner ne change rien');
+  eq(B.merge(Object.assign({}, a, { clr: 2, stats: [] }), b).stats.map(x => x.id), ['z'], 'effacer mes statistiques vaut pour les deux');
+  B.merge(null, { stats: 'x', ach: [], games: { Q: 3 } });
+  for (let i = 0; i < 300; i++) assert(B.valid(B.newCode())); const c = B.newCode(); assert.strictEqual(B.clean(B.pretty(c).toLowerCase()), c);
+  // deux téléphones sur un faux serveur, avec écritures croisées et coupures
+  const db = {}; let down = false;
+  const call = async (f, p) => { await null; if (down) throw new Error('réseau'); const r = db[p.p_code];
+    if (f === 'cc_prof_load') return r ? [JSON.parse(JSON.stringify(r))] : []; if (f === 'cc_prof_delete') return delete db[p.p_code];
+    if (!p.p_version) { db[p.p_code] = { data: p.p_data, version: 1 }; return 1; } if (!r || r.version !== p.p_version) return -1; r.data = JSON.parse(JSON.stringify(p.p_data)); return ++r.version; };
+  const phone = (d) => { let k = null; const P = { d, gone: 0 }; P.B = B.link({ get: () => k, set: v => { k = v; }, collect: () => B.merge(P.d), apply: m => { P.d = m; }, call, gone: () => P.gone++ }); return P; };
+  const P1 = phone(a), P2 = phone({ pid: 'ZZZZZZZZ', pt: now, prefs: { name: 'neuf' }, stats: [g('w', 7)] }), code = await P1.B.create();
+  P2.B.adopt(code, await P2.B.load(code)); assert.strictEqual(P2.d.pid, 'AAAAAAAA'); assert.strictEqual(P2.d.prefs.name, 'A');
+  await P2.B.sync(true); await P1.B.sync(true); eq(P1.d.stats.map(x => x.id), ['x', 'y', 'w']);
+  P1.d.stats.push(g('p1', 11)); P2.d.stats.push(g('p2', 12)); await Promise.all([P1.B.sync(), P2.B.sync()]); await P1.B.sync(true); await P2.B.sync(true); assert.strictEqual(B.sign(P1.d), B.sign(P2.d)); assert.strictEqual(P1.d.stats.length, 5);
+  const v = db[code].version; await P1.B.sync(); await P1.B.sync(true); assert.strictEqual(db[code].version, v, 'rien de neuf : rien d’écrit');
+  down = true; P1.d.stats.push(g('hors', 13)); await P1.B.sync(); assert(P1.B.failed); down = false; await P1.B.sync(true); assert(!P1.B.failed); assert.strictEqual(db[code].data.stats.length, 6);
+  await P1.B.erase(); assert(!P1.B.code); await P2.B.sync(true); assert.strictEqual(P2.gone, 1); assert.strictEqual(P2.d.stats.length >= 5, true);
+  P1.B.stop(); P2.B.stop(); console.log('OK — sauvegarde du profil');
+})().catch(e => { console.error(e); process.exit(1); });

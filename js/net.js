@@ -27,6 +27,12 @@
       return this.sb;
     },
 
+    // appel direct d'une fonction du serveur, sans charger la bibliothèque
+    async call(fn, args) {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify(args), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+      const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d && d.message || 'Connexion au serveur impossible.'); return d;
+    },
+
     async create(state) {
       await this.init();
       for (let k = 0; k < 6; k++) {

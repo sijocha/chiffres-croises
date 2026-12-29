@@ -6,9 +6,10 @@
   const $$ = (s) => Array.from(document.querySelectorAll(s));
 
   // ---------- Préférences ----------
+  let BK = null; // sauvegarde du profil (js/backup.js), reliée plus bas
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (BK && /^cc_(prefs|stats|ach|dailyHist|puz|daily|mygames)$/.test(k)) BK.later(); },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   const prefs = Object.assign({ theme: 'auto', sound: true, name: '', zoomBtn: false }, store.get('cc_prefs', {}));
@@ -17,7 +18,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '5.1 · 29 déc. 2026';
+  const VERSION = '5.2 · 29 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -310,9 +311,76 @@
   function saveProfile(p) { if (p.name) prefs.name = p.name; prefs.color = p.color; prefs.symbol = p.symbol; savePrefs(); renderMe(); }
   function openProfile() {
     const ed = profileEditor({ name: prefs.name, color: prefs.color, symbol: prefs.symbol });
-    modal('Mon profil', h('div', null, h('p', { class: 'muted' }, 'Votre pseudo et votre pion, utilisés par défaut dans chaque partie.'), ed.el), [
+    modal('Mon profil', h('div', null, h('p', { class: 'muted' }, 'Votre pseudo et votre pion, utilisés par défaut dans chaque partie.'), ed.el, h('span', { class: 'lbl' }, 'Sauvegarde'), backupBox()), [
       { label: 'Annuler' },
       { label: 'Enregistrer', cls: 'primary', keep: true, fn: () => { const p = ed.get(); if (!p.name) { toast('Choisissez un pseudo'); ed.name.focus(); return; } saveProfile(p); closeModal(); toast('Profil enregistré'); } }]);
+  }
+
+  // ---------- Sauvegarde du profil : un code personnel, à garder ou à saisir sur un autre téléphone ----------
+  const KEEP = ['name', 'color', 'symbol', 'theme', 'sounds', 'rack', 'tiles', 'tutoDone'];   // le reste (son, notifications…) dépend de l'appareil
+  BK = Backup.link({
+    get: () => store.get('cc_bk', null), set: (k) => k ? store.set('cc_bk', k) : store.del('cc_bk'), call: (f, a) => Net.call(f, a),
+    collect() {
+      const p = {}; for (const k of KEEP) if (prefs[k] !== undefined) p[k] = prefs[k];
+      const was = store.get('cc_pt', null), pj = JSON.stringify(p); let pt = was && was.j === pj ? was.t : Date.now(); if (!was || was.j !== pj) store.set('cc_pt', { t: pt, j: pj });
+      const T = store.get('cc_gamesT', {}), L = myGames(), games = {}; if (L.some(c => !T[c] || !T[c][1])) { L.forEach(c => { if (!T[c] || !T[c][1]) T[c] = [Date.now(), 1]; }); store.set('cc_gamesT', T); }
+      for (const c in T) if (!T[c][1] || L.includes(c)) games[c] = T[c];
+      const d = store.get('cc_daily', null);
+      return Backup.merge({ pid: PID, prefs: p, pt, clr: store.get('cc_clr', 0), stats: store.get('cc_stats', []), ach: store.get('cc_ach', {}), hist: store.get('cc_dailyHist', {}), puz: store.get('cc_puz', {}), daily: d && d.done ? d : null, games });
+    },
+    apply(m) {
+      const p = m.prefs, ok = { color: CC.PLAYER_COLORS.includes(p.color), symbol: CC.SYMBOLS.includes(p.symbol), theme: !!THEMES[p.theme], name: typeof p.name === 'string' };
+      for (const k of KEEP) if (p[k] !== undefined && ok[k] !== false) prefs[k] = k === 'name' ? p[k].slice(0, 16) : p[k];
+      const q = {}; for (const k of KEEP) if (prefs[k] !== undefined) q[k] = prefs[k]; store.set('cc_pt', { t: m.pt, j: JSON.stringify(q) }); savePrefs();
+      if (/^[A-Z0-9]{6,16}$/.test(m.pid || '')) store.set('cc_pid', PID = m.pid);
+      store.set('cc_stats', m.stats); store.set('cc_ach', m.ach); store.set('cc_dailyHist', m.hist); store.set('cc_puz', m.puz); store.set('cc_clr', m.clr);
+      const d = store.get('cc_daily', null); if (m.daily && (!d || d.key < m.daily.key || (d.key === m.daily.key && !d.done)) && G.kind !== 'daily') store.set('cc_daily', m.daily);
+      const alive = Object.keys(m.games).filter(c => /^[A-Z0-9]{4,8}$/.test(c) && m.games[c][1]).sort((x, y) => m.games[y][0] - m.games[x][0]).slice(0, 20); store.set('cc_gamesT', m.games); store.set('cc_mygames', alive);
+      if (curScreen === 'home' && !dlg.open) { applyTheme(prefs.theme); renderMe(); refreshHome(); }
+    },
+    gone() { toast('Votre sauvegarde a été effacée depuis un autre appareil', 4500); }
+  });
+  function backupBox() {
+    const box = h('div', { class: 'bk' });
+    const ago = (t) => { const d = new Date(t), hm = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); return dayKey(d) === dayKey() ? 'à ' + hm : 'le ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' à ' + hm; };
+    const wait = (b, f) => async () => { b.disabled = true; try { await f(); } catch (e) { toast('Connexion au serveur impossible. Réessayez.'); } b.disabled = false; };
+    const draw = () => {
+      if (!BK.code) {
+        const go = h('button', { type: 'button', class: 'btn' }, 'Créer mon code'); go.onclick = wait(go, async () => { await BK.create(); draw(); });
+        box.replaceChildren(h('p', { class: 'muted' }, 'Pour l’instant, vos statistiques, succès et récompenses n’existent que sur ce téléphone. Un code personnel les met à l’abri et les retrouve ailleurs.'),
+          h('div', { class: 'bk-row' }, go, h('button', { type: 'button', class: 'btn', onclick: restoreDialog }, 'J’ai déjà un code')));
+        return;
+      }
+      const code = Backup.pretty(BK.code), say = 'Mon code de sauvegarde Somme Toute : ' + code;
+      box.replaceChildren(h('div', { class: 'bk-code', 'aria-label': 'Code personnel' }, ...code.split('-').map(x => h('b', null, x))),
+        h('p', { class: 'muted' }, BK.failed ? 'Pas de connexion : la sauvegarde se fera au retour du réseau.' : BK.at ? 'Sauvegardé ' + ago(BK.at) + ', puis tout seul après chaque partie.' : 'Sauvegarde en cours…'),
+        h('p', { class: 'muted' }, 'Gardez ce code pour vous : il ouvre votre profil sur n’importe quel téléphone, et nous ne pouvons pas le retrouver à votre place.'),
+        h('div', { class: 'bk-row' }, h('button', { type: 'button', class: 'btn', onclick: () => copy(code, 'Code copié') }, 'Copier'), navigator.share ? h('button', { type: 'button', class: 'btn', onclick: () => navigator.share({ title: 'Somme Toute', text: say }).catch(() => {}) }, 'M’envoyer le code') : null),
+        h('button', { type: 'button', class: 'link st-del', onclick: stopDialog }, 'Arrêter la sauvegarde'));
+    };
+    BK.onchange = () => { if (box.isConnected) draw(); }; draw(); if (BK.code) BK.sync(true);
+    return box;
+  }
+  function stopDialog() {
+    modal('Arrêter la sauvegarde ?', h('div', null, h('p', null, 'Votre profil reste sur ce téléphone dans les deux cas.'), h('p', { class: 'muted' }, 'Garder la copie : le code continue de marcher. Effacer la copie : elle est supprimée du serveur et le code ne sert plus à rien.')), [
+      { label: 'Garder la copie', fn: () => { BK.stop(); toast('Ce téléphone n’est plus relié à la sauvegarde'); } },
+      { label: 'Effacer la copie', cls: 'primary', keep: true, fn: async () => { try { await BK.erase(); closeModal(); toast('Sauvegarde effacée'); } catch (e) { toast('Connexion au serveur impossible. Réessayez.'); } } }]);
+  }
+  function restoreDialog() {
+    const inp = h('input', { class: 'join-code bk-in', maxlength: 20, placeholder: 'XXXX-XXXX-XXXX', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Code personnel' });
+    inp.addEventListener('input', (e) => { if ((e.inputType || '').startsWith('delete')) return; const s = Backup.clean(inp.value).slice(0, 12); if (inp.selectionStart === inp.value.length) inp.value = Backup.pretty(s); });
+    let busy = false;
+    modal('Retrouver mon profil', h('div', null, h('p', { class: 'muted' }, 'Tapez le code personnel affiché dans « Mon profil » sur l’autre téléphone.'), inp), [{ label: 'Annuler', keep: true, fn: openProfile }, { label: 'Chercher', cls: 'primary', keep: true, fn: async () => {
+      const code = Backup.clean(inp.value); if (!Backup.valid(code)) { toast(code.length < 12 ? 'Code incomplet : il a 12 caractères' : 'Ce code n’est pas valable'); inp.focus(); return; }
+      if (busy) return; busy = true; let r; try { r = await BK.load(code); } catch (e) { busy = false; toast('Connexion au serveur impossible. Réessayez.'); return; } busy = false;
+      if (!r) { toast('Aucun profil avec ce code. Vérifiez-le.'); return; }
+      const d = r.data || {}, p = d.prefs || {}, n = (d.stats || []).length, a = Object.keys(d.ach || {}).length, mine = store.get('cc_stats', []).length;
+      modal('Retrouver mon profil', h('div', null, h('div', { class: 'pick-preview big' }, avatar({ color: CC.PLAYER_COLORS.includes(p.color) ? p.color : CC.PLAYER_COLORS[0], symbol: CC.SYMBOLS.includes(p.symbol) ? p.symbol : CC.SYMBOLS[0] }), h('span', null, p.name || 'Joueur')),
+        h('p', { class: 'center' }, n + (n > 1 ? ' parties, ' : ' partie, ') + a + ' succès'), mine ? h('p', { class: 'muted center' }, 'Les parties et succès de ce téléphone s’y ajouteront.') : null,
+        myGames().length && d.pid !== PID ? h('p', { class: 'center' }, 'Attention : vous avez des parties en ligne ouvertes sur ce téléphone. Terminez-les d’abord, vous n’y aurez plus votre place.') : null), [{ label: 'Annuler', keep: true, fn: openProfile },
+        { label: 'C’est moi', cls: 'primary', keep: true, fn: async () => { BK.adopt(code, r); await BK.sync(true); location.reload(); } }]);
+    } }]);
+    setTimeout(() => inp.focus(), 100);
   }
   // pastille profil de l'accueil
   function renderMe() {
@@ -449,8 +517,15 @@
     if (!list) { const on = store.get('cc_online', null); list = on && on.code ? [on.code] : []; store.set('cc_mygames', list); store.del('cc_online'); }
     return list;
   }
-  function rememberGame(code) { store.set('cc_mygames', [code].concat(myGames().filter(c => c !== code)).slice(0, 20)); }
-  function forgetGame(code) { store.set('cc_mygames', myGames().filter(c => c !== code)); }
+  // chaque ajout ou retrait est daté : c'est ce qui permet de réunir les listes de deux téléphones
+  function setGames(list) {
+    const T = store.get('cc_gamesT', {}), was = myGames(), now = Date.now();
+    was.filter(c => !list.includes(c)).forEach(c => { T[c] = [now, 0]; }); list.filter(c => !was.includes(c) || !T[c] || !T[c][1]).forEach(c => { T[c] = [now, 1]; });
+    for (const c in T) if (now - T[c][0] > 60 * 864e5 && !list.includes(c)) delete T[c];
+    store.set('cc_gamesT', T); store.set('cc_mygames', list);
+  }
+  function rememberGame(code) { setGames([code].concat(myGames().filter(c => c !== code)).slice(0, 20)); }
+  function forgetGame(code) { setGames(myGames().filter(c => c !== code)); }
   let myGamesBusy = false;
   async function renderMyGames() {
     const box = $('#myGames');
@@ -465,7 +540,7 @@
     // parties disparues, ou terminées depuis plus de 3 jours : on les retire de la liste
     const old = rows.filter(r => r.status === 'over' && Date.now() - new Date(r.updated_at).getTime() > 3 * 864e5).map(r => r.code);
     const keep = codes.filter(c => found.has(c) && !old.includes(c));
-    if (keep.length !== codes.length) store.set('cc_mygames', keep);
+    if (keep.length !== codes.length) setGames(keep);
     const live = rows.filter(r => keep.includes(r.code));
     if (!live.length) { box.hidden = true; return; }
     const rank = (r) => { const me = r.players.findIndex(p => p.id === PID); return r.status === 'playing' && r.turn === me ? 0 : r.status === 'playing' ? 1 : r.status === 'lobby' ? 2 : 3; };
@@ -1095,9 +1170,9 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     copy(text + '\n' + url);
   };
   $('#btnCopy').onclick = () => copy(inviteLink(G.code));
-  function copy(t) {
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Lien copié !'), () => {
-      const ta = h('textarea', null, t); document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Lien copié !'); } catch (e) { toast(t, 6000); } ta.remove();
+  function copy(t, done = 'Lien copié !') {
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(done), () => {
+      const ta = h('textarea', null, t); document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast(done); } catch (e) { toast(t, 6000); } ta.remove();
     });
   }
   $('#lobbyBack').onclick = () => {
@@ -2667,7 +2742,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
         h('div', null, h('dt', null, 'Défis joués'), h('dd', null, String(D.length))), h('div', null, h('dt', null, 'Jours de suite'), h('dd', null, String(dailyStreak()))),
         h('div', null, h('dt', null, 'Meilleur score'), h('dd', null, Math.max(...D.map(x => x.s)) + ' pts')), h('div', null, h('dt', null, 'Bot Fort égalé ou battu'), h('dd', null, D.filter(x => x.r && x.s >= x.r).length + ' fois'))));
     }
-    if (all.length) box.append(h('button', { class: 'link st-del', onclick: () => modal('Tout effacer ?', h('p', null, 'Vos statistiques de parties seront effacées de ce téléphone. Les résultats du défi du jour sont gardés.'), [{ label: 'Annuler', keep: true, fn: () => showStats(filter) }, { label: 'Effacer', cls: 'primary', keep: true, fn: () => { store.del('cc_stats'); showStats(); } }]) }, 'Effacer mes statistiques'));
+    if (all.length) box.append(h('button', { class: 'link st-del', onclick: () => modal('Tout effacer ?', h('p', null, 'Vos statistiques de parties seront effacées' + (BK.code ? ', y compris de votre sauvegarde' : ' de ce téléphone') + '. Les résultats du défi du jour sont gardés.'), [{ label: 'Annuler', keep: true, fn: () => showStats(filter) }, { label: 'Effacer', cls: 'primary', keep: true, fn: () => { store.del('cc_stats'); store.set('cc_clr', Date.now()); BK.later(); showStats(); } }]) }, 'Effacer mes statistiques'));
     modal('Statistiques', box);
   }
 
@@ -2901,6 +2976,9 @@ applyTiles(); }
   $('#btnPuzzles').onclick = showPuzzles;
   $('#btnPzBack').onclick = () => { G.toHome = false; goHome(); };
   setTimeout(() => checkAch(), 1500);
+  // au lancement, puis au retour du réseau : on récupère ce que l'autre téléphone a pu ajouter
+  setTimeout(() => { if (BK.code) BK.sync(true); }, 3200); addEventListener('online', () => { if (BK.code) BK.sync(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && BK.code) BK.sync(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && curScreen === 'home') renderDaily(); });
   $('#myName').addEventListener('input', (e) => easterCheck(e.target.value));
   refreshHome();

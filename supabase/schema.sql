@@ -5,8 +5,11 @@
 --   cc_games(code, state, version, notified_version, …)  parties (purge après 14 jours d'inactivité)
 --   cc_chat(id, code, pid, name, msg, at)                 discussion, effacée à la fin de la partie
 --   cc_push_subs(endpoint, pid, sub, …)                   abonnements aux notifications push
+--   cc_profiles(k, data, version, …)                      profils sauvegardés ; k = SHA-256 du code personnel (jamais le code), purge après 2 ans sans passage
 --
 -- Fonctions appelées par le jeu
+--   cc_prof_save(code, data, version)    version 0 = création ; sinon verrou optimiste, renvoie -1 si dépassé
+--   cc_prof_load(code), cc_prof_delete(code)
 --   cc_create, cc_get, cc_update (verrou optimiste par version ; fin de partie → chat effacé)
 --   cc_list(codes[])                     résumé des parties pour l'accueil
 --   cc_chat_send(code, pid, msg)         1 à 200 caractères, joueurs de la partie uniquement, anti-rafale

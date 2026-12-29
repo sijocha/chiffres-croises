@@ -6,7 +6,7 @@
   'use strict';
   const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)'), NS = 'http://www.w3.org/2000/svg';
   const on = () => root.dataset.theme === 'dieter' && !still.matches && !root.classList.contains('tv');
-  const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-row,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.qr-card,.sel:not(.tile),.hero,.lt,.pchip,.tcard,.prow';
+  const SEL = '.btn,.act,.pill,.chip:not(.seg>.chip),.iconbtn,.play,.me-row,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.qr-card,.hero,.lt,.pchip,.tcard';
   const K = 235, D = 8.2, K2 = 640, MAX = 58;                       // rappel, amorti, cohésion entre voisins, étirement maximal (px)
   const bodies = new Map(); let raf = 0, last = 0, uid = 0;
   const P = { x: 0, y: 0, vx: 0, vy: 0, t: 0, el: null, x0: 0, y0: 0 };                 // doigt
@@ -34,6 +34,8 @@
     const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path'); svg.setAttribute('class', 'wbody'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('class', 'wb'); svg.append(path);
     const sc = el.closest('.home-wrap,.setup-body,.lobby-body,.sheet-body');
     b = { el, w, h, pts, N, u: new Float32Array(N * 4), seg: pts.map((p, i) => { const n = pts[(i + 1) % N]; return Math.hypot(n.x - p.x, n.y - p.y); }), sxx, syy, svg, path, cx: rc.left + rc.width / 2, cy: rc.top + rc.height / 2, sc, st: sc ? sc.scrollTop : 0, calm: 0, soft: el.matches('.lt') ? .7 : el.matches('.hero') ? .55 : 1 };
+    // posé dans un cadre (Stats dans la carte du joueur) : il se tord sans jamais en sortir
+    const fr = el.parentElement.matches('.me-row') && el.parentElement; if (fr) b.lim = [4 - el.offsetLeft - w / 2, 4 - el.offsetTop - h / 2, fr.clientWidth - 4 - el.offsetLeft - w / 2, fr.clientHeight - 4 - el.offsetTop - h / 2];
     if (cs.position === 'static') el.classList.add('wp-rel');
     el.prepend(svg); draw(b); el.classList.add('wp'); bodies.set(el, b); run(); return b;
   }
@@ -63,6 +65,7 @@
     for (let i = 0; i < N; i++) {
       const j = i * 4; u[j + 2] += F[i * 2] * dt; u[j + 3] += F[i * 2 + 1] * dt; u[j] += u[j + 2] * dt; u[j + 1] += u[j + 3] * dt;
       const m = Math.hypot(u[j], u[j + 1]); if (m > MAX) { u[j] *= MAX / m; u[j + 1] *= MAX / m; u[j + 2] *= .5; u[j + 3] *= .5; }
+      if (b.lim) { const p = pts[i], L = b.lim; for (const [o, c, lo, hi] of [[0, p.x, L[0], L[2]], [1, p.y, L[1], L[3]]]) { const q = Math.max(lo, Math.min(hi, c + u[j + o])) - c; if (q !== u[j + o]) { u[j + o] = q; u[j + o + 2] *= -.2; } } }
       mv = Math.max(mv, m * 8 + Math.abs(u[j + 2]) + Math.abs(u[j + 3]));
     }
     return mv;
@@ -76,7 +79,8 @@
     const ix = (x, y) => (d * x - c * y) / det, iy = (x, y) => (a * y - e * x) / det, hw = b.w / 2, hh = b.h / 2, Q = b.q || (b.q = new Float32Array(N * 4));
     for (let i = 0; i < N; i++) {
       const j = i * 4, l = (i + N - 1) % N, n = (i + 1) % N, p = pts[i], X = p.x + u[j] - tx, Y = p.y + u[j + 1] - ty, L = seg[l] + seg[i];
-      const gx = p.tx + (u[n * 4] - u[l * 4]) / L, gy = p.ty + (u[n * 4 + 1] - u[l * 4 + 1]) / L;
+      let gx = p.tx + (u[n * 4] - u[l * 4]) / L, gy = p.ty + (u[n * 4 + 1] - u[l * 4 + 1]) / L;
+      if (b.lim && (p.x + u[j] <= b.lim[0] + .5 || p.x + u[j] >= b.lim[2] - .5)) gx = 0; if (b.lim && (p.y + u[j + 1] <= b.lim[1] + .5 || p.y + u[j + 1] >= b.lim[3] - .5)) gy = 0;   // collé au cadre : le bord reste droit
       Q[j] = ix(X, Y) + hw; Q[j + 1] = iy(X, Y) + hh; Q[j + 2] = ix(gx, gy); Q[j + 3] = iy(gx, gy);
     }
     let s = 'M' + Q[0].toFixed(1) + ' ' + Q[1].toFixed(1);

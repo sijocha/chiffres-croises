@@ -4,7 +4,7 @@
    pour redessiner la même forme, déformée.
    ===================================================================== */
 [data-theme="dieter"]{
-  --cream:#eeebe4;--coal:#1a1a19;--or:#e65a00;--ash:#8e8b84;
+  --cream:#eeebe4;--coal:#1a1a19;--or:#e65a00;
   --k:#1a1a19;--o:#3b3a37;--red:#e65a00;--blue:#1a1a19;--yel:#cfcabf;--on-k:#eeebe4;--on-1:#fffaf2;--on-2:#eeebe4;--on-3:#1a1a19;--lt-y:#1a1a19;--mix:#fff;--tr:1.5px;
   --table-a:#1a1a19;--table-b:#1a1a19;--on-table:#eeebe4;--on-table-soft:#a5a29a;
   --paper:#eeebe4;--paper-hi:#eeebe4;--paper-lo:#e0dcd3;--paper-edge:#3b3a37;--ink:#1a1a19;--ink-soft:#66635d;--faint:#98948b;--line:#cdc8be;--head:#1a1a19;--shine:#fff;--dim:#bdb8ad;
@@ -16,9 +16,9 @@
 }
 html[data-theme="dieter"]{--rw:0px;--ro:transparent}
 /* touches : aplat crème sans trait sur le noir, trait fin sur le papier */
-html[data-theme="dieter"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-row,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile)),:where(.rules) summary){--f:var(--or);--of:#fffaf2;--rw:0px;--ro:var(--o);box-shadow:inset 0 0 0 var(--rw) var(--ro);color:var(--k)}
-html[data-theme="dieter"] :is(dialog,.setup-body,.lobby-body) :is(.btn,.pill,.chip,.iconbtn,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile)),:where(.rules) summary){--rw:1.5px}
-html[data-theme="dieter"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile)),:where(.rules) summary).press{color:var(--of)}
+html[data-theme="dieter"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-row,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile))){--f:var(--or);--of:#fffaf2;--rw:0px;--ro:var(--o);box-shadow:inset 0 0 0 var(--rw) var(--ro);color:var(--k)}
+html[data-theme="dieter"] :is(dialog,.setup-body,.lobby-body) :is(.btn,.pill,.chip,.iconbtn,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile))){--rw:1.5px}
+html[data-theme="dieter"] :is(.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel:where(:not(.tile))).press{color:var(--of)}
 html[data-theme="dieter"] :is(.btn.primary,.btn.accent,.play:not(:disabled)):is(*,dialog *,.setup-body *){--bgc:var(--or);--f:#f6f3ec;--of:var(--coal);--rw:0px;color:#fffaf2}
 html[data-theme="dieter"] :is(.btn.primary,.btn.accent,.play:not(:disabled)).press{color:var(--coal)}
 html[data-theme="dieter"] :is(.setup-body,dialog) .chip.on{--bgc:var(--coal);--f:var(--or);color:var(--cream)}
@@ -37,7 +37,7 @@ html[data-theme="dieter"] .btn.big .ico{--ico-o:var(--coal);font-weight:600;box-
 html[data-theme="dieter"] #btnResume{justify-content:center;gap:12px;border-radius:31px;font-weight:600}
 html[data-theme="dieter"] :is(#btnResume,#btnStart,#btnLaunch)::after{content:"";width:18px;height:14px;margin:0;border:0;rotate:none;opacity:1;background:currentColor;-webkit-mask:var(--arr) center/contain no-repeat;mask:var(--arr) center/contain no-repeat;--arr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 7h16M11 1l6 6-6 6'/%3E%3C/svg%3E")}
 html[data-theme="dieter"] :is(#btnStart,#btnLaunch){border-radius:29px;justify-content:center;gap:12px}
-html[data-theme="dieter"] .me-row{--bgc:var(--cream);background:var(--bgc);border-radius:13px;padding:7px;gap:6px;align-items:center}
+html[data-theme="dieter"] .me-row{position:relative;--bgc:var(--cream);background:var(--bgc);border-radius:13px;padding:7px;gap:6px;align-items:center}
 html[data-theme="dieter"] .me-chip{--bgc:transparent;padding:4px 8px 4px 5px;border-radius:10px;font-weight:600}html[data-theme="dieter"] .me-chip .me-n{font-weight:600}html[data-theme="dieter"] .me-e{color:var(--ink-soft);font-weight:400;font-size:14px}html[data-theme="dieter"] .me-chip.press .me-e{color:inherit}
 html[data-theme="dieter"] .me-stats{--bgc:var(--coal);color:var(--cream);height:46px;font-weight:600}
 html[data-theme="dieter"] .me-chip .avatar{border-radius:11px;width:44px;height:44px}
@@ -72,8 +72,8 @@ html[data-theme="dieter"]:not([data-tiles],[data-ev]) .board .tile.pending{--sk:
 html[data-theme="dieter"]:not([data-tiles],[data-ev]) .board .tile.pending.okm,html[data-theme="dieter"]:not([data-tiles],[data-ev]) :is(.rack .tile.sel,.jgrid .tile.on,.ex-rack .tile.xsel){--sk:linear-gradient(180deg,#ff8a3d,#d95400 50%,#a03e00);--fa:#f2690f;--fb:#dd5600;--fe:rgba(255,255,255,.35);color:#fffaf2}
 html[data-theme="dieter"]:not([data-tiles],[data-ev]) .board .tile.pending.badm{color:#8a867d}
 html[data-theme="dieter"] .board .tile .own{display:none}html[data-theme="dieter"]:not([data-tiles]) .board .tile .sym{filter:grayscale(1) brightness(0) invert(.72);right:5%;top:4%;width:22%;height:22%}
-html[data-theme="dieter"][data-rack=trait] #game .rack{isolation:isolate}html[data-theme="dieter"][data-rack=trait] #game .rack::before,html[data-theme="dieter"] [data-rack-prev=trait] .rack::before{content:none}
-html[data-theme="dieter"][data-rack=trait] #game .rack::after{left:2px;right:2px;bottom:8px;height:34px;z-index:-1;border-radius:11px;background:#dcd8ce}
+:is(html[data-theme="dieter"][data-rack=trait] #game,html[data-theme="dieter"] .rk-demo[data-rack-prev=trait]) .rack{isolation:isolate}html[data-theme="dieter"][data-rack=trait] #game .rack::before,html[data-theme="dieter"] [data-rack-prev=trait] .rack::before{content:none}
+:is(html[data-theme="dieter"][data-rack=trait] #game,html[data-theme="dieter"] .rk-demo[data-rack-prev=trait]) .rack::after{left:2px;right:2px;bottom:8px;height:34px;z-index:-1;border-radius:11px;background:#dcd8ce}
 html[data-theme="dieter"] .act{border-radius:12px}html[data-theme="dieter"] .act i,html[data-theme="dieter"] .act b{background:none;color:inherit;box-shadow:none;font-weight:600;font-size:13px;top:5px;right:4px}
 html[data-theme="dieter"] .play{--bgc:var(--or);border-radius:12px;font-weight:600}html[data-theme="dieter"] .play:disabled{--bgc:#2a2a28;--rw:1.5px;--ro:#4a4946;color:#8e8b84;background:var(--bgc);box-shadow:inset 0 0 0 var(--rw) var(--ro)}
 html[data-theme="dieter"] #infoText:not(:empty){background:none;color:var(--cream);font-weight:500}html[data-theme="dieter"] #infoText:has(.ok,.bad){padding:0}html[data-theme="dieter"] .info .ok{background:var(--cream);color:var(--coal)}html[data-theme="dieter"] .info .bad{background:none;color:#bdb9b0;box-shadow:inset 0 0 0 1.5px #55534e}
@@ -82,17 +82,23 @@ html[data-theme="dieter"] .pz-goal{background:var(--cream);box-shadow:none}
 /* réglages : le papier commence sous le titre */
 html[data-theme="dieter"] :is(.setup-body,.lobby-body){--on-table:#1a1a19;--on-table-soft:#55534e;background:#e2dfd8;-webkit-mask:none;mask:none;padding-top:20px}html[data-theme="dieter"] :is(.setup-body,.lobby-body)+.setup-foot{margin-top:0;background:#e2dfd8}html[data-theme="dieter"] :is(#setup,#lobby) .bar{padding-bottom:14px}html[data-theme="dieter"] .bar h2{font-weight:700}
 html[data-theme="dieter"] .field>label{font-weight:600;letter-spacing:.08em}
-html[data-theme="dieter"] .prow{--bgc:var(--cream);--rw:1.5px;--ro:var(--o)}
-html[data-theme="dieter"] :is(#btnAddBot,#btnAddPlayer){--rw:0px;border:1.5px dashed var(--o)}
-html[data-theme="dieter"] .chips.three{padding:5px;gap:4px;border-radius:14px;background:var(--cream);box-shadow:inset 0 0 0 1.5px var(--o)}html[data-theme="dieter"] .chips.three .chip{--rw:0px;border-radius:10px;font-weight:600}
-html[data-theme="dieter"] :is(.bcard,.botcard,.rkcard,.sdcard).on{--rw:1.5px;box-shadow:inset 0 0 0 1.5px var(--coal),inset 0 0 0 4px var(--cream),inset 0 0 0 5.5px var(--coal)}html[data-theme="dieter"] .bcard.ev:not(.on){box-shadow:inset 0 0 0 1.5px var(--o)}
+/* pointillé : une bordure au repos, le même trait dans le tracé élastique */
+html[data-theme="dieter"] :is(#btnAddBot,#btnAddPlayer){border:1.5px dashed var(--o);box-shadow:none}html[data-theme="dieter"] :is(#btnAddBot,#btnAddPlayer).wp{border-color:transparent}:is(#btnAddBot,#btnAddPlayer)>svg.wbody{inset:-1.5px;width:calc(100% + 3px)!important;height:calc(100% + 3px)!important}:is(#btnAddBot,#btnAddPlayer) .wb{stroke-dasharray:4.5 3.2}
+/* curseur à trois crans : il glisse, on peut le tirer */
+html[data-theme="dieter"] .seg{--i:0;position:relative;gap:0;padding:5px;border-radius:14px;background:var(--cream);box-shadow:inset 0 0 0 1.5px var(--o);touch-action:pan-y;isolation:isolate}
+html[data-theme="dieter"] .seg .thumb{--e:0px;--w:calc((100% - 10px) / 3);position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);padding:5px;pointer-events:none;color:var(--cream);background:var(--coal);clip-path:inset(5px calc(5px + (2 - var(--i)) * var(--w) - var(--e) * min(1,2 - var(--i))) 5px calc(5px + var(--i) * var(--w) - var(--e) * min(1,var(--i))) round 10px);transition:clip-path .25s cubic-bezier(.3,1.15,.45,1)}
+html[data-theme="dieter"] .seg.drag .thumb{transition:none}
+html[data-theme="dieter"] .seg .thumb span{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;text-align:center;font:600 15px/1.1 var(--ui)}html[data-theme="dieter"] .seg .thumb small{display:block;margin-top:4px;white-space:pre-line;font:500 11px/1.35 var(--num);opacity:.75}
+html[data-theme="dieter"] .setup-body .seg .chip:is(*,.on){--rw:0px;background:none;box-shadow:none;border-radius:10px;font-weight:600;scale:none;color:var(--coal)}
+html[data-theme="dieter"] :is(.setup-body,dialog) :is(.bcard,.botcard,.rkcard,.sdcard).on{--rw:3px;--ro:var(--coal);box-shadow:inset 0 0 0 var(--rw) var(--ro)}html[data-theme="dieter"] .bcard.ev:not(.on){box-shadow:inset 0 0 0 1.5px var(--o)}
 html[data-theme="dieter"] .bcard b{font-weight:600}
 html[data-theme="dieter"] .bot-lv:is(*,.l-moyen,.l-expert){background:#3b3a37;color:var(--cream)}
-html[data-theme="dieter"] .opt input[type=checkbox]:checked{background:var(--or)}
+html[data-theme="dieter"] .opt input[type=checkbox]{--on:var(--or)}html[data-theme="dieter"] .opt input[type=checkbox]:checked{box-shadow:inset 0 0 0 1.5px var(--or)}
+html[data-theme="dieter"] .sel-list .thumb{background:var(--coal)}html[data-theme="dieter"] .sel-pop.in button[aria-selected=true]{color:var(--cream)}
 /* fenêtres */
 html[data-theme="dieter"] .sheet{border:0;border-radius:26px 26px 0 0}html[data-theme="dieter"] .sheet-head{border-bottom:1.5px solid #d2cec4}html[data-theme="dieter"] .sheet-head h2{font-weight:700}html[data-theme="dieter"] .sheet-foot{border-top:1.5px solid #d2cec4}
 html[data-theme="dieter"] .swatches button{box-shadow:none}html[data-theme="dieter"] .swatches:last-of-type button{box-shadow:inset 0 0 0 1.5px var(--o)}html[data-theme="dieter"] .swatches:last-of-type svg{fill:#3b3a37}html[data-theme="dieter"] .swatches button.on{outline:2.5px solid var(--coal)}
-html[data-theme="dieter"] .thcard{box-shadow:inset 0 0 0 1.5px var(--o)}html[data-theme="dieter"] .thcard.on{box-shadow:inset 0 0 0 3px var(--or)}
+html[data-theme="dieter"] .thcard{border-width:1.5px}html[data-theme="dieter"] .thcard.on{border-color:var(--coal);box-shadow:0 0 0 1.5px var(--coal)}
 html[data-theme="dieter"] .rank li.win{background:var(--coal);color:var(--cream)}html[data-theme="dieter"] .rank li.win *{color:inherit}
 html[data-theme="dieter"] .peek>div{box-shadow:none}
 
@@ -113,7 +119,10 @@ svg.wbody>.wb{fill:var(--bgc);stroke:var(--ro);stroke-width:var(--rw)}svg.wbody 
 #spill p{position:absolute;left:0;right:0;top:calc(50% + 178px);margin:0;opacity:0;transition:opacity .4s .35s}#spill.in p{opacity:1}
 body.spilled :is(.home-wrap,.setup-body){overflow:hidden!important;-webkit-mask:none!important;mask:none!important}body.spilled .screen.active{pointer-events:none}
 html[data-theme="dieter"] #btnHint :is(i,b){background:none!important;color:inherit!important;box-shadow:none!important}
-html[data-theme="dieter"] #btnThemes .pi svg{filter:grayscale(1) contrast(1.6)}
+/* icône Thèmes : quatre touches rangées, une seule orange */
+html[data-theme="dieter"] #btnThemes circle{r:3.7px;fill:currentColor;transition:fill .16s}html[data-theme="dieter"] #btnThemes circle:nth-child(1){cx:7px;cy:7px}html[data-theme="dieter"] #btnThemes circle:nth-child(2){cx:17px;cy:7px;fill:var(--or)}html[data-theme="dieter"] #btnThemes circle:nth-child(3){cx:17px;cy:17px}html[data-theme="dieter"] #btnThemes circle:nth-child(4){cx:7px;cy:17px}html[data-theme="dieter"] #btnThemes.press circle:nth-child(2){fill:var(--coal)}
+/* bulles du défi : toutes crème une fois jouées */
+html[data-theme="dieter"] .dturns i{border-radius:9px;box-shadow:inset 0 0 0 1.5px #55534e}html[data-theme="dieter"] .dturns i.now{box-shadow:inset 0 0 0 2.5px var(--or)}html[data-theme="dieter"] .dturns i.done:nth-child(n){background:var(--cream);color:var(--coal);box-shadow:none}html[data-theme="dieter"] dialog .dturns i.done:nth-child(n){background:var(--coal);color:var(--cream)}
 html[data-theme="dieter"]:not([data-tiles]) #game .rack .tile{font-size:min(calc(100vw / var(--n,6) * .47),34px)}
 body.spilled .hero{overflow:visible!important}body.spilled .logo{position:relative;z-index:2}body.spilled .lt{animation:none!important}
 html[data-theme="dieter"] .lt{animation:none}html[data-theme="dieter"] .big-score{color:var(--coal)!important;box-shadow:none}html[data-theme="dieter"] .big-score *{color:inherit!important}
@@ -121,3 +130,8 @@ html[data-theme="dieter"] .lt{animation:none}html[data-theme="dieter"] .big-scor
 html[data-theme="dieter"] .lt{transition:color .2s,scale .25s var(--spring),rotate .25s var(--spring)}html[data-theme="dieter"] :is(.pchip,.tcard,.hero,.me-row,.prow){transition:none}
 .hero.wp{overflow:visible}.hero.wp p{margin-left:-11px!important;margin-right:-11px!important;padding-left:3px!important;padding-right:3px!important}
 .hero.wp .ruler{margin-left:-14px!important;margin-right:-14px!important}
+/* repère de zoom : le plateau est un carré noir, la partie visible un carré orange. Rien d'autre, ni flou aux bords */
+html[data-theme="dieter"] .zoom-map{width:60px;height:60px;left:12px;bottom:12px;border-radius:11px;background:var(--coal);box-shadow:0 0 0 4px var(--cream);transition:opacity .2s}
+html[data-theme="dieter"] .zoom-map::before{content:none}html[data-theme="dieter"] .zoom-map span{inset:7px}
+html[data-theme="dieter"] .zoom-map i{border:0;border-radius:4px;background:var(--or)}
+html[data-theme="dieter"] .zoom-pill{display:none}html[data-theme="dieter"] .board-area.zoomed .board-scroll{-webkit-mask:none;mask:none}

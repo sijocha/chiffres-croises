@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '4.9 · 28 déc. 2026';
+  const VERSION = '5.0 · 29 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -35,9 +35,10 @@
   // matière du chevalet : celle choisie, sinon celle qui va avec le thème
   const THEME_RACK = { papier: 'trait', encre: 'noyer', chantier: 'noyer', plan: 'chrome', vice: 'trait', aube: 'trait', dieter: 'trait', synth: 'nuit' };
   function rackMat(k) { return k && k !== 'theme' ? k : THEME_RACK[document.documentElement.dataset.theme] || 'chene'; }
+  function setTheme(k) { const d = document.documentElement.dataset; d.theme = k; if (LIVE_THEMES.includes(k)) d.live = ''; else delete d.live; }
   function applyTheme(t) {
     if (document.documentElement.classList.contains('tv') && prefs.tvTheme) t = prefs.tvTheme; // la télé a son propre thème
-    document.documentElement.dataset.theme = resolveTheme(t);
+    setTheme(resolveTheme(t));
     const c = getComputedStyle(document.documentElement).getPropertyValue('--table-b').trim() || '#e6e0d3';
     $$('meta[name=theme-color]').forEach(m => { m.content = c; });
     document.documentElement.style.backgroundColor = c;
@@ -160,27 +161,76 @@
   // Symboles des joueurs (SVG, rendu identique partout)
   const ICO = {"down": "<path d=\"m6 9.5 6 6 6-6\"/>", "check": "<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>", "close": "<path d=\"m6.5 6.5 11 11m0-11-11 11\"/>", "back": "<path d=\"M14.5 5.5 8 12l6.5 6.5\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
   function ico(n, sz = 18) { const t = document.createElement('template'); t.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" aria-hidden="true">' + ICO[n] + '</svg>'; return t.content.firstChild; }
-  // liste déroulante aux couleurs du jeu : options = [valeur, libellé, précision]
+  // ---------- volets : tout ce qui se déplie le fait en un quart de seconde ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), FOLD = () => ({ duration: calm.matches ? 0 : 250, easing: 'cubic-bezier(.3,.75,.25,1)' });
+  // affiche ou cache une ligne d'options ; animé seulement si elle est déjà sous les yeux
+  function setRow(el, show) {
+    if ((el.folding ? el.want : !el.hidden) === show) return; el.want = show;
+    const seen = el.closest('.screen').classList.contains('active'); if (el.folding) { el.folding.cancel(); el.folding = null; }
+    el.hidden = false; if (!seen) { el.hidden = !show; return; }
+    const K = [{ height: '0px', paddingBlock: '0px', opacity: 0, overflow: 'hidden' }, { height: el.offsetHeight + 'px', opacity: 1, overflow: 'hidden' }], A = el.folding = el.animate(show ? K : K.reverse(), FOLD());
+    A.onfinish = () => { el.folding = null; el.hidden = !show; };
+  }
+  // chapitre de règles : le bouton lui-même s'agrandit pour montrer son texte
+  function fold(d, open) {
+    const from = d.offsetHeight; if (d.folding) d.folding.cancel();
+    d.open = true; d.classList.toggle('shut', !open);
+    const to = open ? d.offsetHeight : d.firstElementChild.offsetHeight + d.offsetHeight - d.clientHeight, A = d.folding = d.animate([{ height: from + 'px' }, { height: to + 'px' }], FOLD());
+    A.onfinish = () => { d.folding = null; if (!open) { d.open = false; d.classList.remove('shut'); } };
+  }
+  function accordion(box) {
+    box.addEventListener('click', (e) => {
+      const s = e.target.closest('summary'); if (!s) return; e.preventDefault();
+      const d = s.parentElement, was = box.querySelector('details[open]:not(.shut)'), y = s.getBoundingClientRect().top, sc = box.closest('.sheet-body'), end = performance.now() + 300;
+      if (was) fold(was, false); if (was !== d) fold(d, true);
+      // le titre touché reste sous le doigt pendant que le chapitre du dessus se referme
+      if (was && was !== d && sc) (function hold() { sc.scrollTop += s.getBoundingClientRect().top - y; if (performance.now() < end) requestAnimationFrame(hold); })();
+    });
+  }
+  // choix parmi trois : dans Dieter, un curseur qui glisse sous le doigt ; ailleurs, trois boutons
+  function segments(box, items, value, onpick) {
+    const at = (v) => Math.max(0, items.findIndex(i => i[0] === v));
+    const show = (k) => { box.style.setProperty('--i', k); box.querySelectorAll('.chip').forEach((b, n) => { const on = n === Math.round(k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
+    box.pick = onpick; if (box.childElementCount) { show(at(value)); return; }
+    // le curseur est une copie du sélecteur, en négatif, vue à travers une fenêtre qui glisse : les mots s'inversent au passage
+    const face = ([, t, d]) => [t, d ? h('small', null, d) : null], thumb = h('div', { class: 'thumb', 'aria-hidden': 'true' }, ...items.map(i => h('span', null, ...face(i))));
+    box.append(...items.map(i => h('button', { class: 'chip', type: 'button', onclick: () => box.pick(i[0]) }, ...face(i))), thumb); show(at(value));
+    let g = null; const N = items.length;
+    box.addEventListener('pointerdown', (e) => { if (e.isPrimary && thumb.offsetWidth) g = { x: e.clientX, i: +box.style.getPropertyValue('--i'), w: box.clientWidth / N, id: e.pointerId, lx: e.clientX }; });
+    box.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x;
+      if (!g.on) { if (Math.abs(dx) < 6) return; g.on = true; box.setPointerCapture(g.id); box.classList.add('drag');
+        const k = Math.min(N - 1, Math.max(0, Math.floor((g.x - box.getBoundingClientRect().left) / g.w))); g.i = k === g.i ? g.i : k; }   // attrapé ailleurs que sur le curseur : il vient sous le doigt
+      const k = Math.min(N - 1, Math.max(0, g.i + dx / g.w)), was = Math.round(+box.style.getPropertyValue('--i')); thumb.style.setProperty('--e', Math.min(9, Math.abs(e.clientX - g.lx)).toFixed(1) + 'px'); g.lx = e.clientX;
+      show(k.toFixed(3)); if (Math.round(k) !== was) { if (navigator.vibrate) navigator.vibrate(5); }
+    });
+    const drop = (e) => { if (!g || e.pointerId !== g.id) return; const o = g; g = null; if (!o.on) return; box.classList.remove('drag'); thumb.style.removeProperty('--e');
+      const k = Math.round(+box.style.getPropertyValue('--i')); show(k); box.skip = performance.now(); if (e.type === 'pointerup') box.pick(items[k][0]); else renderSetup(); };
+    box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
+    box.addEventListener('click', (e) => { if (performance.now() - (box.skip || -999) < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  // choix dans une liste : le bouton s'agrandit sur place, la valeur choisie reste à sa hauteur, puis il se referme sur elle
   function picker(label, value, options, onpick) {
-    const txt = h('span', null, (options.find(o => o[0] === value) || options[0])[1]);
-    const btn = h('button', { type: 'button', class: 'sel', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': label + ' : ' + txt.textContent }, txt, ico('down'));
+    const txt = h('span'), btn = h('button', { type: 'button', class: 'sel', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, txt, ico('down')), L = [...options].reverse(), ROW = 44;
+    const say = () => { txt.textContent = options.find(o => o[0] === value)[1]; btn.setAttribute('aria-label', label + ' : ' + txt.textContent); };
+    if (!options.some(o => o[0] === value)) value = options[0][0];
+    say();
     btn.onclick = () => {
-      const pop = h('div', { class: 'sel-pop', popover: 'auto', role: 'listbox', 'aria-label': label });
-      options.forEach(([v, t, d]) => pop.append(h('button', { type: 'button', role: 'option', 'aria-selected': v === value ? 'true' : 'false', onclick: () => {
-        value = v; txt.textContent = t; btn.setAttribute('aria-label', label + ' : ' + t); pop.hidePopover(); onpick(v);
-      } }, h('span', null, t, d ? h('small', null, d) : null), v === value ? ico('check') : null)));
-      document.body.append(pop);
-      pop.addEventListener('toggle', (e) => { if (e.newState === 'closed') { btn.setAttribute('aria-expanded', 'false'); pop.remove(); } });
-      pop.showPopover();
-      btn.setAttribute('aria-expanded', 'true');
-      // sous le bouton, ou au-dessus s'il manque de place
-      const r = btn.getBoundingClientRect(), w = Math.max(r.width, pop.offsetWidth), ph = pop.offsetHeight;
-      const up = r.bottom + 6 + ph > innerHeight - 10 && r.top - 6 - ph > 10;
-      pop.classList.toggle('up', up);
-      pop.style.width = w + 'px';
-      pop.style.left = Math.max(10, Math.min(r.right - w, innerWidth - w - 10)) + 'px';
-      pop.style.top = (up ? r.top - 6 - ph : Math.min(r.bottom + 6, innerHeight - ph - 10)) + 'px';
-      const on = pop.querySelector('[aria-selected=true]'); if (on) on.focus({ preventScroll: true });
+      const r = btn.getBoundingClientRect(), thumb = h('i', { class: 'thumb' }), rows = L.map(([v, t]) => h('button', { type: 'button', role: 'option', onclick: () => pick(v) }, t)), list = h('div', { class: 'sel-list' }, thumb, ...rows);
+      const pop = h('div', { class: 'sel-pop', popover: 'manual', role: 'listbox', 'aria-label': label }, list); let shut = false;
+      const at = () => L.findIndex(o => o[0] === value), mark = () => { thumb.style.translate = `0 ${at() * ROW}px`; rows.forEach((b, k) => b.setAttribute('aria-selected', k === at() ? 'true' : 'false')); };
+      mark(); document.body.append(pop); pop.showPopover(); btn.setAttribute('aria-expanded', 'true'); btn.classList.add('open');
+      const bw = pop.clientTop, pad = rows[0].offsetTop, full = L.length * ROW + 2 * (pad + bw), mid = () => pad + (at() + .5) * ROW;
+      const top = Math.max(10, Math.min(innerHeight - full - 10, r.top + r.height / 2 - bw - mid()));
+      Object.assign(pop.style, { left: r.left + 'px', width: r.width + 'px', top: top + 'px', height: full + 'px' });
+      const play = (back) => { const A = [{ top: r.top + 'px', height: r.height + 'px' }, { top: top + 'px', height: full + 'px' }], B = [{ transform: `translateY(${r.height / 2 - bw - mid()}px)` }, { transform: 'none' }], o = Object.assign({ fill: 'forwards' }, FOLD());
+        list.animate(back ? B.reverse() : B, o); return pop.animate(back ? A.reverse() : A, o); };
+      const end = () => { removeEventListener('pointerdown', out, true); removeEventListener('keydown', key, true); removeEventListener('scroll', end, true); removeEventListener('resize', end); pop.remove(); btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
+      const close = () => { if (shut) return; shut = true; say(); pop.classList.remove('in'); play(true).onfinish = end; };
+      const pick = (v) => { if (shut) return; value = v; mark(); onpick(v); setTimeout(close, calm.matches ? 0 : 130); };
+      const out = (e) => { if (!pop.contains(e.target)) close(); }, key = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); } };
+      addEventListener('pointerdown', out, true); addEventListener('keydown', key, true); addEventListener('scroll', end, true); addEventListener('resize', end);
+      play(false); void pop.offsetWidth; pop.classList.add('in'); rows[at()].focus({ preventScroll: true });
     };
     return btn;
   }
@@ -295,14 +345,14 @@
   }
   // Jeux de sons (menu Thème) : bruit filtré + petit choc, réglés pour chaque matière
   const SOUNDS = {
-    plastique: { name: 'Plastique', desc: 'Le « clac » des pions de la boîte', bf: 2400, q: 2.5, nd: .07, nv: .55, of: [190, 90], ot: 'triangle', od: .06, ov: .28, wave: 'triangle', tr: 1 },
-    bois: { name: 'Bois', desc: 'Pions en bois, son mat et chaud', bf: 950, q: 3, nd: .09, nv: .6, of: [330, 150], ot: 'sine', od: .12, ov: .45, wave: 'triangle', tr: .75 },
-    verre: { name: 'Verre', desc: 'Tintement clair de billes', bf: 5200, q: 6, nd: .035, nv: .3, of: [2100, 2060], ot: 'sine', od: .32, ov: .11, ring: 3170, wave: 'sine', tr: 1.5 },
-    galet: { name: 'Galets', desc: 'Deux petites pierres qui s’entrechoquent', bf: 3400, q: 1.2, nd: .03, nv: .7, of: [260, 180], ot: 'triangle', od: .04, ov: .2, dbl: .038, wave: 'triangle', tr: 1.25 },
-    feutre: { name: 'Feutrine', desc: 'Tout en douceur, sur un tapis', bf: 520, q: 1, nd: .05, nv: .45, of: [120, 70], ot: 'sine', od: .08, ov: .35, wave: 'sine', tr: .6 },
-    thock: { name: 'Clavier', desc: 'Le « thock » rond et feutré d’un beau clavier', wave: 'sine', tr: .8, fn(X, t, v, k) { X.n(t, 620 * k, 1.1, .034, 1.15 * v); X.o(t, 'sine', 178 * k, 92 * k, .085, .62 * v); X.o(t, 'triangle', 402 * k, 330 * k, .032, .16 * v); X.n(t, 2300 * k, 1.4, .008, .2 * v); X.n(t + .078, 1500 * k, 1.6, .012, .17 * v); X.o(t + .078, 'sine', 260 * k, 210 * k, .022, .08 * v); } },
-    molette: { name: 'Molette alu', desc: 'Les crans d’une molette en aluminium qu’on fait tourner', wave: 'sine', tr: 1.4, fn(X, t, v, k) { let d = 0; for (let i = 0; i < 7; i++) { const u = v * (1 - i * .09) * (.8 + Math.random() * .3), q = k * (1 + (Math.random() - .5) * .05); X.n(t + d, 6400 * q, 3.2, .009, .5 * u); X.o(t + d, 'sine', 3920 * q, 3890 * q, .038, .05 * u); X.o(t + d, 'sine', 6270 * q, 6240 * q, .026, .032 * u); X.o(t + d, 'triangle', 940 * q, 700 * q, .008, .1 * u); d += .02 + i * .0072; } } },
-    arcade: { name: 'Arcade', desc: 'Bips de console 8 bits', bf: 0, of: [880, 440], ot: 'square', od: .05, ov: .1, wave: 'square', tr: 1 }
+    plastique: { name: 'Plastique', bf: 2400, q: 2.5, nd: .07, nv: .55, of: [190, 90], ot: 'triangle', od: .06, ov: .28, wave: 'triangle', tr: 1 },
+    bois: { name: 'Bois', bf: 950, q: 3, nd: .09, nv: .6, of: [330, 150], ot: 'sine', od: .12, ov: .45, wave: 'triangle', tr: .75 },
+    verre: { name: 'Verre', bf: 5200, q: 6, nd: .035, nv: .3, of: [2100, 2060], ot: 'sine', od: .32, ov: .11, ring: 3170, wave: 'sine', tr: 1.5 },
+    galet: { name: 'Galets', bf: 3400, q: 1.2, nd: .03, nv: .7, of: [260, 180], ot: 'triangle', od: .04, ov: .2, dbl: .038, wave: 'triangle', tr: 1.25 },
+    feutre: { name: 'Feutrine', bf: 520, q: 1, nd: .05, nv: .45, of: [120, 70], ot: 'sine', od: .08, ov: .35, wave: 'sine', tr: .6 },
+    thock: { name: 'Clavier', wave: 'sine', tr: .8, fn(X, t, v, k) { X.n(t, 620 * k, 1.1, .034, 1.15 * v); X.o(t, 'sine', 178 * k, 92 * k, .085, .62 * v); X.o(t, 'triangle', 402 * k, 330 * k, .032, .16 * v); X.n(t, 2300 * k, 1.4, .008, .2 * v); X.n(t + .078, 1500 * k, 1.6, .012, .17 * v); X.o(t + .078, 'sine', 260 * k, 210 * k, .022, .08 * v); } },
+    molette: { name: 'Molette alu', wave: 'sine', tr: 1.4, fn(X, t, v, k) { let d = 0; for (let i = 0; i < 7; i++) { const u = v * (1 - i * .09) * (.8 + Math.random() * .3), q = k * (1 + (Math.random() - .5) * .05); X.n(t + d, 6400 * q, 3.2, .009, .5 * u); X.o(t + d, 'sine', 3920 * q, 3890 * q, .038, .05 * u); X.o(t + d, 'sine', 6270 * q, 6240 * q, .026, .032 * u); X.o(t + d, 'triangle', 940 * q, 700 * q, .008, .1 * u); d += .02 + i * .0072; } } },
+    arcade: { name: 'Arcade', bf: 0, of: [880, 440], ot: 'square', od: .05, ov: .1, wave: 'square', tr: 1 }
   };
   const pack = () => SOUNDS[prefs.sounds] || SOUNDS.plastique;
   let noiseBuf = null;
@@ -529,35 +579,36 @@
       fillIdentities(); renderSetup();
     };
     // modes
-    const mc = $('#modeChips'); mc.innerHTML = '';
-    for (const k in CC.MODES) mc.append(h('button', { class: 'chip' + (s.mode === k ? ' on' : ''), 'aria-pressed': s.mode === k ? 'true' : 'false', onclick: () => { s.mode = k; renderSetup(); } }, CC.MODES[k].name));
+    segments($('#modeChips'), Object.entries(CC.MODES).map(([k, M]) => [k, M.name]), s.mode, (k) => { S.settings.mode = k; renderSetup(); });
     $('#modeDesc').textContent = CC.MODES[s.mode].desc;
     $('#fGoal').hidden = s.mode !== 'duel';
-    const gc = $('#goalChips'); gc.innerHTML = '';
-    for (const g of [300, 500, 800]) gc.append(h('button', { class: 'chip' + (s.goal === g ? ' on' : ''), onclick: () => { s.goal = g; renderSetup(); } }, g + ' pts'));
-    // plateaux
-    const bc = $('#boardCards'); bc.innerHTML = '';
-    for (const k in CC.BOARDS) {
-      const B = CC.BOARDS[k];
-      if (B.hidden && !(B.season && B.season === CC.season())) continue;
-      const cv = h('canvas', { width: 120, height: 120 });
-      drawPreview(cv, k);
-      bc[B.season ? 'prepend' : 'append'](h('button', { class: 'bcard' + (s.board === k ? ' on' : '') + (B.season ? ' ev' : ''), 'data-board': k, 'data-name': B.name, onclick: () => { s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
+    segments($('#goalChips'), [300, 500, 800].map(g => [g, g + ' pts']), s.goal, (g) => { S.settings.goal = g; renderSetup(); });
+    // plateaux : dessinés une fois par thème, ensuite seul le cadre change
+    const bc = $('#boardCards'), look = document.documentElement.dataset.theme + CC.season();
+    if (bc.dataset.look !== look) {
+      bc.dataset.look = look; bc.innerHTML = '';
+      for (const k in CC.BOARDS) {
+        const B = CC.BOARDS[k];
+        if (B.hidden && !(B.season && B.season === CC.season())) continue;
+        const cv = h('canvas', { width: 200, height: 200 });
+        drawPreview(cv, k);
+        bc[B.season ? 'prepend' : 'append'](h('button', { class: 'bcard' + (B.season ? ' ev' : ''), 'data-board': k, 'data-name': B.name, onclick: () => { const s = S.settings; s.board = k; if (k === 'express' && s.range === 'normal') s.range = 'facile'; renderSetup(); } }, cv, B.name, h('small', null, B.desc)));
+      }
     }
-    const rc = $('#rangeChips'); rc.innerHTML = '';
-    for (const k in CC.RANGES) { const R = CC.RANGES[k]; rc.append(h('button', { class: 'chip' + (s.range === k ? ' on' : ''), 'aria-pressed': s.range === k ? 'true' : 'false', onclick: () => { s.range = k; renderSetup(); } }, R.name, h('small', null, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles))); }
+    for (const b of bc.children) b.classList.toggle('on', b.dataset.board === s.board);
+    segments($('#rangeChips'), Object.entries(CC.RANGES).map(([k, R]) => [k, R.name, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles]), s.range, (k) => { S.settings.range = k; renderSetup(); });
     const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Les cibles et les jetons de la boîte de 1975.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
     $('#rangeHint').textContent = 'Une carte cible par dizaine. ' + RH[s.range];
     $('#optSecret').checked = !!s.secret;
-    $('#optSecretSpinRow').hidden = !s.secret;
+    setRow($('#optSecretSpinRow'), !!s.secret);
     $('#optSecretSpin').checked = !!s.secretSpin;
     $('#optSecretSpinTxt').textContent = s.mode === 'tournantes' ? 'En Tournantes, il change de dizaine à chaque tour' : 'Une fois réalisé, il passe à la dizaine suivante';
     $('#optHints').checked = !!s.hints;
     $('#optExchange').checked = s.exchangeMax > 3;
-    $('#optTimer').replaceChildren(picker('Chrono par tour', s.timer || 0, [[0, 'Sans'], [45, '45 s'], [90, '1 min 30'], [180, '3 min']], (v) => { S.settings.timer = v; }));
+    if (!$('#optTimer .sel.open')) $('#optTimer').replaceChildren(picker('Chrono par tour', s.timer || 0, [[0, 'Sans'], [45, '45 s'], [90, '1 min 30'], [180, '3 min']], (v) => { S.settings.timer = v; }));
     $('#optNeutral').checked = !!s.neutral;
     $('#optJokers').checked = !!s.jokers;
-    $('#optJokerAutoRow').hidden = !s.jokers;
+    setRow($('#optJokerAutoRow'), !!s.jokers);
     $('#optJokerAuto').checked = !!s.jokerAuto && !s.hardcore;
     $('#optJokerAuto').disabled = !!s.hardcore;
     $('#optHardcore').checked = !!s.hardcore;
@@ -577,7 +628,7 @@
   window.ccPreview = (cv, key) => drawPreview(cv, key);
   function drawPreview(cv, key) {
     const b = CC.buildCells(key), n = b.size, ctx = cv.getContext('2d');
-    const W = cv.width, s = W / n, soft = !!ctx.roundRect && LIVE_THEMES.includes(document.documentElement.dataset.theme);
+    const W = cv.width, s = W / n, soft = !!ctx.roundRect && 'live' in document.documentElement.dataset;
     ctx.fillStyle = cssVar(soft ? '--paper' : '--frame'); ctx.fillRect(0, 0, W, W);
     const line = cssVar('--cell-line'); ctx.lineWidth = Math.max(0.6, s * 0.04);
     const col = { '': cssVar('--cell'), R2: cssVar('--r2'), R3: cssVar('--r3'), P10: cssVar('--p10'), S: cssVar('--start'), X: cssVar('--blocked') };
@@ -963,8 +1014,11 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code du lien d’invitation');
-    if (typeof window.qrcode !== 'function') return svg;
-    const qr = window.qrcode(0, 'M');
+    window.ccLoad('vendor/qrcode-2.0.4.js').then(() => drawQr(svg, text)).catch(() => {});
+    return svg;
+  }
+  function drawQr(svg, text) {
+    const NS = svg.namespaceURI, qr = window.qrcode(0, 'M');
     qr.addData(text); qr.make();
     const n = qr.getModuleCount(), q = 4, size = n + q * 2;
     let d = '';
@@ -974,7 +1028,6 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', size); bg.setAttribute('height', size); bg.setAttribute('fill', '#fff');
     const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); path.setAttribute('fill', '#1a120a');
     svg.append(bg, path);
-    return svg;
   }
   // écran allumé tant que le QR est affiché, pour que les amis aient le temps de flasher
   let wakeLock = null;
@@ -1544,7 +1597,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       const ann = mine && st.turnNo > 0 && !G.hidden ? announceLast() : null;
       if (ann) info.append(h('span', { class: 'last-ann' }, ann));
       else if (mine && G.kind === 'puzzle') info.append(h('span', null, 'Un seul coup : trouvez le meilleur'));
-      else if (mine) info.append(h('span', null, (st.turnNo === 0 && !st.tiles.some(Boolean)) ? 'À vous ! Posez une combinaison sur la case ★' : 'À vous de jouer !' ));
+      else if (mine) info.append(h('span', null, (st.turnNo === 0 && !st.tiles.some(Boolean)) ? 'À vous ! Posez une combinaison sur la case\u00a0★' : 'À vous de jouer !' ));
       else if (G.kind === 'online' || cur.bot) info.append(h('span', { class: 'muted' }, (lm && st.turnNo > 0 ? lm.msg + ' · ' : '') + 'Au tour de ' + cur.name));
       else info.append(h('span', { class: 'muted' }, lm ? lm.msg : ''));
     }
@@ -1748,14 +1801,6 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     if (isJoker(id) && !jokerAuto() && !G.jv[id]) pickJoker(id, true);
   }
   function recall(id) { G.pending = G.pending.filter(p => p.id !== id); if (jokerAuto()) delete G.jv[id]; }
-  function reorder(id, x) {
-    const tiles = $$('#rack .tile').filter(t => +t.dataset.id !== id);
-    let before = null;
-    for (const t of tiles) { const r = t.getBoundingClientRect(); if (x < r.left + r.width / 2) { before = +t.dataset.id; break; } }
-    G.order = G.order.filter(k => k !== id);
-    const k = before === null ? G.order.length : G.order.indexOf(before);
-    G.order.splice(k, 0, id);
-  }
   document.addEventListener('pointerdown', onDown, { passive: false });
   document.addEventListener('pointermove', onMove, { passive: false });
   document.addEventListener('pointerup', onUp);
@@ -2640,13 +2685,14 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 
   function showRules() {
     const R = h('div', { class: 'rules' });
-    // chapitres repliables : un seul ouvert à la fois (attribut name des <details>)
+    // chapitres repliables : un seul ouvert à la fois
+    accordion(R);
     R.innerHTML = `
 <p class="rules-intro">Posez des jetons numérotés sur le plateau pour que chaque ligne ou colonne formée tombe pile sur un <b>nombre cible</b>.</p>
-<details name="regles" open><summary><span class="no">1</span>But du jeu</summary>
+<details open><summary><span class="no">1</span>But du jeu</summary>
 <p>Marquer le plus de points. Chaque ligne ou colonne de jetons que vous formez doit avoir pour <b>somme</b> l’un des nombres cibles affichés sur les cartes.</p>
 </details>
-<details name="regles"><summary><span class="no">2</span>Mise en place</summary>
+<details><summary><span class="no">2</span>Mise en place</summary>
 <ul>
 <li>On tire <b>3 cartes cibles, une par dizaine</b> (par exemple 23, 37 et 44).</li>
 <li>Chaque joueur prend <b>6 jetons</b> dans la pioche et les garde cachés devant lui.</li>
@@ -2659,7 +2705,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 </tbody></table>
 <p class="note">Avec de petites cibles, les grands jetons sont difficiles à placer : c’est ce qui rend le niveau Expert redoutable.</p>
 </details>
-<details name="regles"><summary><span class="no">3</span>Jouer un coup</summary>
+<details><summary><span class="no">3</span>Jouer un coup</summary>
 <ul>
 <li>Posez un ou plusieurs jetons <b>sur une même ligne ou une même colonne</b>, sans laisser de trou.</li>
 <li>Le premier coup couvre la case centrale <span class="legend ls" style="background:var(--start)">★</span> et aligne au moins 2 jetons.</li>
@@ -2668,7 +2714,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li>Vous reprenez ensuite dans la pioche de quoi revenir à 6 jetons.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">4</span>Compter les points</summary>
+<details><summary><span class="no">4</span>Compter les points</summary>
 <ul>
 <li>Chaque combinaison rapporte <b>la valeur de la cible + le nombre de jetons</b> qui la composent.</li>
 <li><span class="legend l2" style="background:var(--r2);color:var(--ink)">×2</span> et <span class="legend l3" style="background:var(--r3)">×3</span> multiplient la combinaison qui passe par la case, si vous y posez un jeton.</li>
@@ -2677,23 +2723,23 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li><b>Super-bonus</b> : +10 si vous posez vos 6 jetons en un seul coup.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">5</span>Bloqué ?</summary>
+<details><summary><span class="no">5</span>Bloqué ?</summary>
 <ul>
 <li><b>Échanger</b> : remettez 1 à 3 jetons dans la pioche et piochez-en autant. Vous passez votre tour.</li>
 <li><b>Passer</b> : vous ne jouez pas ce tour-ci.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">6</span>Fin de partie</summary>
+<details><summary><span class="no">6</span>Fin de partie</summary>
 <p>La partie s’arrête quand la pioche est vide et qu’un joueur a posé tous ses jetons, ou quand plus personne ne peut jouer. Chacun retire la valeur des jetons qu’il lui reste ; celui qui a tout posé récupère ces points.</p>
 </details>
-<details name="regles"><summary><span class="no">7</span>Modes de jeu</summary>
+<details><summary><span class="no">7</span>Modes de jeu</summary>
 <ul>
 <li><b>Classique</b> : les 3 cibles restent les mêmes toute la partie.</li>
 <li><b>Tournantes</b> : une cible atteinte est remplacée aussitôt par une carte de la même dizaine.</li>
 <li><b>Course</b> : le premier à 300, 500 ou 800 points gagne.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">8</span>Options</summary>
+<details><summary><span class="no">8</span>Options</summary>
 <ul>
 <li><b>Cibles secrètes</b> : chacun reçoit une cible cachée en plus, valable pour lui seul (+15 points).</li>
 <li><b>Chiffre secret tournant</b> : une fois réalisé, votre chiffre secret passe à la dizaine suivante. En mode Tournantes, il change de dizaine à chaque tour.</li>
@@ -2703,7 +2749,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li><b>Hardcore</b> : aucune aide. Pas de somme, pas de score annoncé, pas d’indice, et un coup faux est simplement refusé.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">9</span>Sur le téléphone</summary>
+<details><summary><span class="no">9</span>Sur le téléphone</summary>
 <ul>
 <li>Touchez un jeton puis une case, ou faites-le glisser sur le plateau.</li>
 <li>Faites glisser un jeton le long de votre rangée pour le ranger : les autres s’écartent.</li>
@@ -2716,7 +2762,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li>Une visite guidée s’affiche à la première partie ; revoyez-la depuis le menu ☰.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">10</span>À plusieurs et en ligne</summary>
+<details><summary><span class="no">10</span>À plusieurs et en ligne</summary>
 <ul>
 <li><b>Contre des bots</b> : jusqu’à 3 bots, du niveau facile à fort.</li>
 <li><b>Sur un seul téléphone</b> : jusqu’à 4 joueurs, bots compris. Les jetons sont cachés entre deux tours.</li>
@@ -2724,7 +2770,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li>Vous pouvez mener <b>plusieurs parties en ligne</b> à la fois : elles s’affichent sur l’accueil, celles où c’est votre tour en premier.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">11</span>Défi, énigmes et succès</summary>
+<details><summary><span class="no">11</span>Défi, énigmes et succès</summary>
 <ul>
 <li><b>Défi du jour</b> : le plus de points en 5 coups. Tout le monde a le même tirage, et un seul essai par jour.</li>
 <li><b>Énigmes</b> : un plateau déjà rempli, 6 jetons, un seul coup. Il faut trouver celui qui rapporte le plus. Vous pouvez recommencer autant que vous voulez.</li>
@@ -2732,14 +2778,14 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 <li><b>Succès</b> : gagnés pour toujours, ils débloquent des chevalets et des pions. Trois <b>défis du mois</b> changent le 1er de chaque mois.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">12</span>Les bots et la télé</summary>
+<details><summary><span class="no">12</span>Les bots et la télé</summary>
 <ul>
 <li><b>Six bots</b>, chacun son caractère : Armand et Arielle sont faciles, Patrice et Gisèle moyens, Bertrand et Colette redoutables. Ils commentent la partie ; le menu permet de les faire taire.</li>
 <li><b>Écran de télé</b> : en ligne, une télé ou un ordinateur peut montrer le plateau et les scores en grand pendant que chacun joue depuis son téléphone. Menu de la partie, « Afficher sur une télé ».</li>
 <li><b>Événements</b> : à Noël et à Halloween, un plateau spécial apparaît, avec des jetons à gagner.</li>
 </ul>
 </details>
-<details name="regles"><summary><span class="no">i</span>À propos</summary>
+<details><summary><span class="no">i</span>À propos</summary>
 <p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
 <p>Adaptation libre et non officielle.</p>
 <p class="version">Version ${VERSION}</p>
@@ -2750,7 +2796,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function liveIco() { const e = h('span', { class: 'th-live', role: 'img', 'aria-label': 'thème animé' }); e.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9.500 13V7.200a1.900 1.900 0 0 1 3.800 0V12l4.300 1a2.300 2.300 0 0 1 1.700 2.600l-.9 5.400H10l-4-5.200a1.700 1.700 0 0 1 2.500-2.200z"/><path d="M6 9.300a5.800 5.800 0 1 1 10.800-.2"/></svg>'; return e; }
   function themeCard(k, on, fn) {
     const root = document.documentElement, prev = root.dataset.theme;
-    root.dataset.theme = resolveTheme(k);
+    setTheme(resolveTheme(k));
     const v = (n) => getComputedStyle(root).getPropertyValue(n).trim();
     const COL = { papier: '#f7f0e1', dieter: '#1a1a19', encre: '#1b4636', aube: 'radial-gradient(120% 130% at 8% 20%,#a0c9cb,transparent 58%),radial-gradient(90% 120% at 70% 118%,#ffb39b,transparent 62%),#f5f4ed', chantier: '#f2c04a', plan: '#1d4069', vice: 'linear-gradient(180deg,#19102f,#5b2656 45%,#c8455f 78%,#f47e64)', synth: '#06070a' }, bg = COL[k === 'auto' ? 'papier' : k];
     const sw = h('div', { class: 'sw', style: 'background:' + bg }, k === 'auto' ? h('span', { class: 'half', style: 'background:' + COL.encre }) : null,
@@ -2758,7 +2804,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
       h('i', { style: 'background:' + v('--frame') + ';color:' + v('--frame-ink') }, '×2'),
       h('i', { style: 'background:' + v('--rack-a') }),
       h('i', { style: 'background:' + v('--accent') + ';color:' + v('--accent-ink') }, k === 'auto' ? '☾' : '★'));
-    root.dataset.theme = prev;
+    setTheme(prev);
     return h('button', { class: 'thcard' + (on ? ' on' : ''), onclick: fn }, sw, h('b', null, THEMES[k][0], LIVE_THEMES.includes(k) ? liveIco() : null, h('small', null, THEMES[k][1])));
   }
   function showThemes() {
@@ -2803,7 +2849,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     const sl = h('div', { class: 'sound-list' });
     for (const k in SOUNDS) sl.append(h('button', { class: 'sdcard' + ((prefs.sounds || 'plastique') === k ? ' on' : ''), onclick: (e) => {
       prefs.sounds = k; savePrefs(); sl.querySelectorAll('.sdcard').forEach(b => b.classList.toggle('on', b === e.currentTarget)); previewSound();
-    } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('span', null, h('b', null, SOUNDS[k].name), h('small', null, SOUNDS[k].desc))));
+    } }, h('span', { class: 'sd-play', 'aria-hidden': 'true' }, '▶'), h('b', null, SOUNDS[k].name)));
     const note = prefs.sound ? null : h('p', { class: 'muted' }, 'Le son est coupé : l’écoute marche quand même, mais le jeu restera muet.');
     modal('Thème', h('div', null, h('span', { class: 'lbl' }, 'Couleurs'), g, h('p', { class: 'th-key' }, liveIco(), 'Thèmes animés : les boutons se remplissent sous le doigt. Dans Dieter, ils se tordent aussi : tirez, défilez vite, secouez le téléphone.'), h('span', { class: 'lbl' }, 'Chevalet'), demo, rk, h('span', { class: 'lbl' }, 'Pions'), tk, h('span', { class: 'lbl' }, 'Sons'), note, sl));
   }

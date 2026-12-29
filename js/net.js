@@ -5,15 +5,21 @@
   const SUPABASE_KEY = 'sb_publishable_9_yaHYN_EhOCNmy6fYA6jA_8LCMISRA';
 
   const VAPID_PUBLIC = 'BDXydBr3yIzNShRCay_Q4Bvu39qkyzZFIleyPKj1OSJOjcXnUyzPJ8c9dqFckwmF6LuI8pXolRUK0_kPOSQ0QKo';
+  // charge un script une seule fois ; un échec (hors ligne) pourra être retenté
+  const loading = {};
+  window.ccLoad = (src) => loading[src] || (loading[src] = new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete loading[src]; s.remove(); ko(new Error(src)); }; document.head.append(s);
+  }));
+
   const Net = {
     vapidPublic: VAPID_PUBLIC,
     sb: null, channel: null, live: false, pollTimer: null, code: null, version: 0, onState: null,
 
-    available() { return !!(window.supabase && window.supabase.createClient); },
-
-    init() {
+    // la bibliothèque du serveur ne se charge qu'au premier besoin : une partie contre les bots s'en passe
+    async init() {
       if (this.sb) return this.sb;
-      if (!this.available()) throw new Error('Connexion au serveur impossible (bibliothèque non chargée).');
+      try { if (!window.supabase) await window.ccLoad('vendor/supabase-2.119.0.js'); } catch (e) { throw new Error('Connexion au serveur impossible.'); }
+      if (this.sb) return this.sb;
       this.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: { persistSession: false },
         realtime: { params: { eventsPerSecond: 10 } }
@@ -22,7 +28,7 @@
     },
 
     async create(state) {
-      this.init();
+      await this.init();
       for (let k = 0; k < 6; k++) {
         const code = window.CC.uid(5);
         const { error } = await this.sb.rpc('cc_create', { p_code: code, p_state: state });
@@ -33,7 +39,7 @@
     },
 
     async get(code) {
-      this.init();
+      await this.init();
       const { data, error } = await this.sb.rpc('cc_get', { p_code: code });
       if (error) throw new Error(error.message);
       if (!data || !data.length) return null;
@@ -41,7 +47,7 @@
     },
 
     async update(code, state, version) {
-      this.init();
+      await this.init();
       const { data, error } = await this.sb.rpc('cc_update', { p_code: code, p_state: state, p_version: version });
       if (error) throw new Error(error.message);
       return data; // nouvelle version, ou -1 si quelqu'un a joué entre-temps
@@ -50,7 +56,7 @@
     // Abonnement : diffusion instantanée + relève périodique de sécurité
     watch(code, version, onState) {
       this.stop();
-      this.init();
+      // toujours appelé après une lecture ou une création : la bibliothèque est là
       this.code = code; this.version = version; this.onState = onState;
       const ch = this.sb.channel('cc-' + code, { config: { broadcast: { self: false } } });
       // réactions emoji : messages éphémères, non enregistrés
@@ -106,17 +112,17 @@
       } catch (e) {}
     },
     async subscribePush(pid, sub) {
-      this.init();
+      await this.init();
       const { error } = await this.sb.rpc('cc_push_subscribe', { p_pid: pid, p_sub: sub });
       if (error) throw new Error(error.message);
     },
     async unsubscribePush(endpoint) {
-      this.init();
+      await this.init();
       await this.sb.rpc('cc_push_unsubscribe', { p_endpoint: endpoint });
     },
     // résumé de plusieurs parties pour l'accueil
     async list(codes) {
-      this.init();
+      await this.init();
       if (!codes.length) return [];
       const { data, error } = await this.sb.rpc('cc_list', { p_codes: codes });
       if (error) throw new Error(error.message);
@@ -125,14 +131,14 @@
 
     // ---- chat de la partie (effacé côté serveur à la fin de la partie) ----
     async chatSend(code, pid, msg) {
-      this.init();
+      await this.init();
       const { data, error } = await this.sb.rpc('cc_chat_send', { p_code: code, p_pid: pid, p_msg: msg });
       if (error) throw new Error(error.message);
       if (this.channel) this.channel.send({ type: 'broadcast', event: 'chat', payload: { id: data } });
       return data;
     },
     async chatList(code, after) {
-      this.init();
+      await this.init();
       const { data, error } = await this.sb.rpc('cc_chat_list', { p_code: code, p_after: after || 0 });
       if (error) throw new Error(error.message);
       return data || [];

@@ -1,8 +1,8 @@
 /* Sensations au toucher : un bouton maintenu se remplit depuis le doigt et le suit ; les lettres du titre changent de couleur. */
 (() => {
   'use strict';
-  const root = document.documentElement, on = () => ['papier', 'vice', 'aube', 'dieter'].includes(root.dataset.theme);
-  const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card,.sel,.rules summary';
+  const root = document.documentElement, on = () => 'live' in root.dataset;
+  const SEL = '.btn,.act,.pill,.chip,.iconbtn,.play,.me-chip,.me-stats,.mg,.botpick,.botcard,.bcard,.rkcard,.sdcard,.rm,.qr-card';
   // boutons qui font avancer : l'action part quand le bouton est plein, pas quand le doigt se lève
   const GO = '#home .btn.big,#btnStart,#btnLaunch,#btnReady,.play,.mg-open,dialog .btn.primary';
   const LIFT = /partager|copier|envoyer|abandonner|effacer/i;      // ceux-là attendent toujours le doigt levé
@@ -61,7 +61,7 @@
     if (g && e.pointerId !== g.id) { const f = fills.get(g.el); if (f && !g.spent) empty(f); closePeek(); g.dead = true; return; }   // deuxième doigt
     if (!on() || e.button || !e.isPrimary) return;
     const el = e.target.closest && e.target.closest(SEL);
-    if (!el || el.disabled || el.classList.contains('tile') || e.target.closest('.mg-x')) return;
+    if (!el || el.disabled || e.target.closest('.mg-x') || (root.dataset.theme === 'dieter' && el.closest('.seg'))) return;
     const go = e.target.closest(GO), lift = !go || LIFT.test(go.textContent) || go.id === 'chatSendBtn';
     g = { el, from: e.target, go: lift ? null : go, id: e.pointerId, t: performance.now(), x: e.clientX, y: e.clientY, ly: e.clientY, lt: 0, vy: 0, moved: false, scroll: null, spent: false, dead: false };
     const f = fillOf(el); place(f, e.clientX, e.clientY); grow(f, FULL, onFull);

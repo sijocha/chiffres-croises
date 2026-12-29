@@ -1,13 +1,22 @@
-/* Somme Toute — service worker : réseau d'abord, cache en secours (jeu hors ligne en solo) */
-const CACHE = 'st-v18';
-const ASSETS = ['./', 'index.html', 'css/app.css', 'css/craie.css', 'css/dieter.css', 'js/engine.js', 'js/puzzles.js', 'js/net.js', 'js/app.js', 'js/touch.js', 'js/warp.js', 'js/splash.js', 'js/worker.js', 'fonts/fonts.css', 'vendor/supabase-2.119.0.js', 'vendor/qrcode-2.0.4.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+/* Somme Toute — service worker.
+   La page vient du réseau (copie gardée hors ligne ou si la connexion traîne) ; tout le reste sort du téléphone.
+   Chaque mise en ligne a son numéro : les fichiers marqués ?v= ne changent jamais, inutile de les redemander. */
+const CACHE = 'st-v18', V = CACHE.slice(3);
+const CODE = ['css/app.css', 'css/craie.css', 'css/dieter.css', 'fonts/fonts.css', 'js/engine.js', 'js/puzzles.js', 'js/net.js', 'js/app.js', 'js/touch.js', 'js/warp.js', 'js/splash.js', 'js/worker.js'].map(f => f + '?v=' + V);
+const ASSETS = ['./', 'index.html', ...CODE, 'vendor/supabase-2.119.0.js', 'vendor/qrcode-2.0.4.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // no-cache : toujours vérifier auprès du serveur, pour ne jamais mélanger deux versions
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  const q = e.request, u = new URL(q.url);
+  if (q.method !== 'GET' || u.origin !== location.origin) return;
+  const net = () => fetch(q, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(q, c)); } return r; });
+  const old = () => caches.match(q, { ignoreSearch: true });
+  // fichiers numérotés, images, polices : la copie d'abord
+  if (/^(?!dev$)\w+$/.test(u.searchParams.get('v') || '') || /\/(tex|fonts|vendor|icons)\//.test(u.pathname)) { e.respondWith(caches.match(q).then(r => r || net().catch(old))); return; }
+  // la page : le réseau, sinon la copie ; au bout de trois secondes d'attente aussi
+  const live = net(); e.waitUntil(live.catch(() => {}));
+  const slow = q.mode === 'navigate' ? new Promise(ok => setTimeout(ok, 3000)).then(old).then(r => r || live) : live;
+  e.respondWith(Promise.race([live, slow]).catch(old));
 });
 
 // notification push envoyée par le serveur (coup joué, ami qui rejoint…)

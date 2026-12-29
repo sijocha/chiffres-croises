@@ -17,7 +17,7 @@
   let PID = store.get('cc_pid', null);
   if (!PID) { PID = CC.uid(10); store.set('cc_pid', PID); }
 
-  const VERSION = '5.0 · 29 déc. 2026';
+  const VERSION = '5.1 · 29 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -181,13 +181,10 @@
   function accordion(box) {
     box.addEventListener('click', (e) => {
       const s = e.target.closest('summary'); if (!s) return; e.preventDefault();
-      const d = s.parentElement, was = box.querySelector('details[open]:not(.shut)'), y = s.getBoundingClientRect().top, sc = box.closest('.sheet-body'), end = performance.now() + 300;
-      if (was) fold(was, false); if (was !== d) fold(d, true);
-      // le titre touché reste sous le doigt pendant que le chapitre du dessus se referme
-      if (was && was !== d && sc) (function hold() { sc.scrollTop += s.getBoundingClientRect().top - y; if (performance.now() < end) requestAnimationFrame(hold); })();
+      const d = s.parentElement; fold(d, !d.open || d.classList.contains('shut'));   // chacun pour soi : on peut tous les laisser ouverts
     });
   }
-  // choix parmi trois : dans Dieter, un curseur qui glisse sous le doigt ; ailleurs, trois boutons
+  // choix parmi trois : un curseur qui glisse sous le doigt dans les thèmes animés ; ailleurs, trois boutons
   function segments(box, items, value, onpick) {
     const at = (v) => Math.max(0, items.findIndex(i => i[0] === v));
     const show = (k) => { box.style.setProperty('--i', k); box.querySelectorAll('.chip').forEach((b, n) => { const on = n === Math.round(k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
@@ -2685,7 +2682,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 
   function showRules() {
     const R = h('div', { class: 'rules' });
-    // chapitres repliables : un seul ouvert à la fois
+    // chapitres repliables
     accordion(R);
     R.innerHTML = `
 <p class="rules-intro">Posez des jetons numérotés sur le plateau pour que chaque ligne ou colonne formée tombe pile sur un <b>nombre cible</b>.</p>

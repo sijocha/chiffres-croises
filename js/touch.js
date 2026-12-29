@@ -61,7 +61,7 @@
     if (g && e.pointerId !== g.id) { const f = fills.get(g.el); if (f && !g.spent) empty(f); closePeek(); g.dead = true; return; }   // deuxième doigt
     if (!on() || e.button || !e.isPrimary) return;
     const el = e.target.closest && e.target.closest(SEL);
-    if (!el || el.disabled || e.target.closest('.mg-x') || (root.dataset.theme === 'dieter' && el.closest('.seg'))) return;
+    if (!el || el.disabled || e.target.closest('.mg-x') || el.closest('.seg')) return;
     const go = e.target.closest(GO), lift = !go || LIFT.test(go.textContent) || go.id === 'chatSendBtn';
     g = { el, from: e.target, go: lift ? null : go, id: e.pointerId, t: performance.now(), x: e.clientX, y: e.clientY, ly: e.clientY, lt: 0, vy: 0, moved: false, scroll: null, spent: false, dead: false };
     const f = fillOf(el); place(f, e.clientX, e.clientY); grow(f, FULL, onFull);

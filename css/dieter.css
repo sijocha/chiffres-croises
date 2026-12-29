@@ -84,12 +84,7 @@ html[data-theme="dieter"] :is(.setup-body,.lobby-body){--on-table:#1a1a19;--on-t
 html[data-theme="dieter"] .field>label{font-weight:600;letter-spacing:.08em}
 /* pointillé : une bordure au repos, le même trait dans le tracé élastique */
 html[data-theme="dieter"] :is(#btnAddBot,#btnAddPlayer){border:1.5px dashed var(--o);box-shadow:none}html[data-theme="dieter"] :is(#btnAddBot,#btnAddPlayer).wp{border-color:transparent}:is(#btnAddBot,#btnAddPlayer)>svg.wbody{inset:-1.5px;width:calc(100% + 3px)!important;height:calc(100% + 3px)!important}:is(#btnAddBot,#btnAddPlayer) .wb{stroke-dasharray:4.5 3.2}
-/* curseur à trois crans : il glisse, on peut le tirer */
-html[data-theme="dieter"] .seg{--i:0;position:relative;gap:0;padding:5px;border-radius:14px;background:var(--cream);box-shadow:inset 0 0 0 1.5px var(--o);touch-action:pan-y;isolation:isolate}
-html[data-theme="dieter"] .seg .thumb{--e:0px;--w:calc((100% - 10px) / 3);position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);padding:5px;pointer-events:none;color:var(--cream);background:var(--coal);clip-path:inset(5px calc(5px + (2 - var(--i)) * var(--w) - var(--e) * min(1,2 - var(--i))) 5px calc(5px + var(--i) * var(--w) - var(--e) * min(1,var(--i))) round 10px);transition:clip-path .25s cubic-bezier(.3,1.15,.45,1)}
-html[data-theme="dieter"] .seg.drag .thumb{transition:none}
-html[data-theme="dieter"] .seg .thumb span{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;text-align:center;font:600 15px/1.1 var(--ui)}html[data-theme="dieter"] .seg .thumb small{display:block;margin-top:4px;white-space:pre-line;font:500 11px/1.35 var(--num);opacity:.75}
-html[data-theme="dieter"] .setup-body .seg .chip:is(*,.on){--rw:0px;background:none;box-shadow:none;border-radius:10px;font-weight:600;scale:none;color:var(--coal)}
+html[data-theme="dieter"] .seg{--sg:var(--cream);--sgon:var(--coal);--sgtx:var(--cream);--fw:600}
 html[data-theme="dieter"] :is(.setup-body,dialog) :is(.bcard,.botcard,.rkcard,.sdcard).on{--rw:3px;--ro:var(--coal);box-shadow:inset 0 0 0 var(--rw) var(--ro)}html[data-theme="dieter"] .bcard.ev:not(.on){box-shadow:inset 0 0 0 1.5px var(--o)}
 html[data-theme="dieter"] .bcard b{font-weight:600}
 html[data-theme="dieter"] .bot-lv:is(*,.l-moyen,.l-expert){background:#3b3a37;color:var(--cream)}
@@ -119,8 +114,6 @@ svg.wbody>.wb{fill:var(--bgc);stroke:var(--ro);stroke-width:var(--rw)}svg.wbody 
 #spill p{position:absolute;left:0;right:0;top:calc(50% + 178px);margin:0;opacity:0;transition:opacity .4s .35s}#spill.in p{opacity:1}
 body.spilled :is(.home-wrap,.setup-body){overflow:hidden!important;-webkit-mask:none!important;mask:none!important}body.spilled .screen.active{pointer-events:none}
 html[data-theme="dieter"] #btnHint :is(i,b){background:none!important;color:inherit!important;box-shadow:none!important}
-/* icône Thèmes : quatre touches rangées, une seule orange */
-html[data-theme="dieter"] #btnThemes circle{r:3.7px;fill:currentColor;transition:fill .16s}html[data-theme="dieter"] #btnThemes circle:nth-child(1){cx:7px;cy:7px}html[data-theme="dieter"] #btnThemes circle:nth-child(2){cx:17px;cy:7px;fill:var(--or)}html[data-theme="dieter"] #btnThemes circle:nth-child(3){cx:17px;cy:17px}html[data-theme="dieter"] #btnThemes circle:nth-child(4){cx:7px;cy:17px}html[data-theme="dieter"] #btnThemes.press circle:nth-child(2){fill:var(--coal)}
 /* bulles du défi : toutes crème une fois jouées */
 html[data-theme="dieter"] .dturns i{border-radius:9px;box-shadow:inset 0 0 0 1.5px #55534e}html[data-theme="dieter"] .dturns i.now{box-shadow:inset 0 0 0 2.5px var(--or)}html[data-theme="dieter"] .dturns i.done:nth-child(n){background:var(--cream);color:var(--coal);box-shadow:none}html[data-theme="dieter"] dialog .dturns i.done:nth-child(n){background:var(--coal);color:var(--cream)}
 html[data-theme="dieter"]:not([data-tiles]) #game .rack .tile{font-size:min(calc(100vw / var(--n,6) * .47),34px)}
@@ -135,3 +128,4 @@ html[data-theme="dieter"] .zoom-map{width:60px;height:60px;left:12px;bottom:12px
 html[data-theme="dieter"] .zoom-map::before{content:none}html[data-theme="dieter"] .zoom-map span{inset:7px}
 html[data-theme="dieter"] .zoom-map i{border:0;border-radius:4px;background:var(--or)}
 html[data-theme="dieter"] .zoom-pill{display:none}html[data-theme="dieter"] .board-area.zoomed .board-scroll{-webkit-mask:none;mask:none}
+html[data-theme="dieter"] #btnThemes{--f:#c9c4b9;--of:var(--coal)}

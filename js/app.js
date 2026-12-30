@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '6.1.1 · 30 déc. 2026';
+  const VERSION = '6.2 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -2537,15 +2537,15 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   }
   // ---------- Tournoi : les six bots à la suite ----------
   // i : manche en cours ; miss : défaites (trois et l'on repart du début) ; won : tournois gagnés ; clean : sans défaite
-  const CUP = [['armand', 'express', 'facile'], ['arielle', 'classique', 'facile'], ['patrice', 'coeur', 'normal'], ['gisele', 'croix', 'normal'], ['bertrand', 'archipel', 'normal'], ['colette', 'original', 'normal']];
+  const CUP = [['armand', 'express', 'facile'], ['arielle', 'classique', 'facile'], ['patrice', 'coeur', 'normal'], ['gisele', 'croix', 'normal'], ['bertrand', 'archipel', 'normal', .55], ['colette', 'original', 'normal', .55]];
   const getCup = () => Object.assign({ i: 0, miss: 0, won: 0, clean: 0 }, store.get('cc_cup', {}));
   const cupSave = () => { const v = store.get('cc_cupSave', null), c = getCup(); return v && v.st && v.st.status === 'playing' && v.st.cup === c.i ? v : null; };
   function renderCup() { const c = getCup(), on = c.i || c.miss || cupSave(); $('#cupSub').textContent = on ? 'Manche ' + (c.i + 1) + ' sur 6 · ' + CC.BOTS[CUP[c.i][0]].name : c.won ? 'Gagné ' + c.won + ' fois' : 'Du plus doux au plus fort'; }
   function startCup() {
     const v = cupSave(); if (v) { resumeLocal(v); return; }
-    const c = getCup(), [id, board, range] = CUP[c.i], me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol }, B = botPlayer(id);
+    const c = getCup(), [id, board, range, slip] = CUP[c.i], me = { name: prefs.name || 'Vous', color: prefs.color, symbol: prefs.symbol }, B = botPlayer(id);
     if (B.color === (me.color || CC.PLAYER_COLORS[0])) delete B.color; if (B.symbol === (me.symbol || CC.SYMBOLS[0])) delete B.symbol;
-    const st = CC.newGame({ board, range }, [me, B]); st.cup = c.i; startLocal('solo', st);
+    const st = CC.newGame({ board, range }, [me, B]); st.cup = c.i; if (slip) st.players.find(p => p.bot).slip = slip; startLocal('solo', st);
   }
   function cupResult(st) {
     const c = getCup(), me = st.players.findIndex(p => !p.bot); if (st.cup !== c.i) return; c.t = Date.now(); c.n = c.i;
@@ -2562,7 +2562,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   function showCup() {
     const c = getCup(), v = cupSave(), going = c.i || c.miss || v;
     const list = h('ol', { class: 'cup-list' }, ...CUP.map(([id, b], k) => { const B = CC.BOTS[id], done = k < c.i; return h('li', { class: done ? 'done' : k === c.i ? 'now' : '' }, avatar(B), h('span', null, h('b', null, B.name + ', ' + B.trait), h('small', null, 'Plateau ' + CC.BOARDS[b].name)), done ? ico('check', 22) : h('span', { class: 'bot-lv l-' + B.level }, LEVELS[B.level])); }));
-    const box = h('div', { class: 'cup' }, h('p', { class: 'muted' }, 'Battez les six bots à la suite, chacun sur son plateau. À la troisième défaite, tout recommence.'),
+    const box = h('div', { class: 'cup' }, h('p', { class: 'muted' }, 'Battez les six bots à la suite, chacun sur son plateau. À la troisième défaite, tout recommence. Bertrand et Colette y sont un peu plus distraits que d’habitude.'),
       h('div', { class: 'cup-miss' }, h('span', null, 'Défaites'), ...[0, 1, 2].map(k => h('i', { class: k < c.miss ? 'on' : '' })), h('span', { class: 'cup-won' }, c.won ? 'Tournois gagnés : ' + c.won : 'À gagner : pions Laurier')), list);
     modal('Tournoi des bots', box, [{ label: 'Plus tard' }, { label: v ? 'Reprendre la manche' : (going ? 'Affronter ' : 'Commencer contre ') + CC.BOTS[CUP[c.i][0]].name, cls: 'primary', fn: startCup }]);
   }

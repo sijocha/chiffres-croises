@@ -764,18 +764,20 @@
     }
     let m;
     const who = st.players[pIdx].who, near = (list, k) => list[Math.min(list.length - 1, Math.floor(list.length * k))];
-    if (who === 'armand') {
+    // réglages mesurés sur des milliers de parties simulées (tools/simulate.js) ; slip : part de coups distraits, pour le tournoi
+    if (st.players[pIdx].slip && RND() < st.players[pIdx].slip) m = near(moves, RND() * 0.6);
+    else if (who === 'armand') {
       // le prudent : peu de jetons à la fois, jamais les gros coups
       const small = moves.filter(x => x.placements.length <= 2);
       m = near(small.length ? small : moves, 0.25 + RND() * 0.5);
     } else if (who === 'arielle') {
       // la rêveuse : aime les longues lignes, peu importe les points
       const len = Math.max(...moves.map(x => x.placements.length));
-      m = near(moves.filter(x => x.placements.length >= len - 1), 0.35 + RND() * 0.6);
+      m = near(moves.filter(x => x.placements.length >= len - 1), 0.15 + RND() * 0.5);
     } else if (who === 'gisele') {
       // la gourmande : court après les cases ×2 et ×3
       const mult = (x) => Math.max(1, ...x.ev.runs.map(r => r.mult)), pool = [];
-      for (let k = 0; k < 14; k++) pool.push(near(moves, RND() * 0.5));
+      for (let k = 0; k < 3; k++) pool.push(near(moves, RND() * 0.6));
       m = pool.sort((x, y) => mult(y) - mult(x) || y.score - x.score)[0];
     } else if (who === 'colette') {
       // la stratège : gros score, mais sans ouvrir une case ×3 ou ×2 à l'adversaire
@@ -793,7 +795,7 @@
       m = moves.slice(0, 40).map(x => ({ x, v: x.score - open(x) })).sort((p, q) => q.v - p.v)[0].x;
     } else if (level === 'expert') m = moves[0];
     else if (level === 'facile') m = near(moves, 0.4 + RND() * 0.6);
-    else m = near(moves, RND() * 0.35);
+    else m = near(moves, RND() * 0.45);
     return { type: 'play', placements: m.placements.map(x => ({ i: x.i, id: x.id, v: x.v })) };
   }
 

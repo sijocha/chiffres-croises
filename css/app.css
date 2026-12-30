@@ -1124,3 +1124,13 @@ html[data-tiles=clavier] #game .rack .tile{font-size:min(calc(100vw / var(--n,6)
 html[data-tiles=laurier] :is(.board,.rack,.ex-rack,.jgrid) .tile,html[data-tiles=laurier] .ghost-tile,.tl-sw[data-tiles=laurier] .tile{--ivory-hi:#24543f;--ivory:#1d4735;--ivory-lo:#143526;--ivory-ink:#f0cc74;color:#f0cc74!important;background:#1d4735!important;text-shadow:none}
 :is(html[data-tiles=laurier] :is(.board,.rack,.ex-rack,.jgrid),.tl-sw[data-tiles=laurier]) .tile::before{content:none}:is(html[data-tiles=laurier] :is(.board,.rack,.ex-rack,.jgrid),.tl-sw[data-tiles=laurier]) .tile{font-weight:700}
 #btnCup>span:last-child{line-height:1.15}#btnCup small{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;font:600 12.5px/1.25 var(--ui);color:var(--ink-soft)}#btnCup.press small{color:inherit}
+
+/* accueil progressif, bots dans le salon, pseudos masqués */
+#home[data-lv="0"] :is(.duo,#btnStats,#btnSeason,#btnCup),#home[data-lv="1"] #btnCup{display:none!important}#home[data-lv="0"] .me-row{grid-template-columns:1fr}#home[data-lv="0"] #meChip{flex:1}
+#btnLobbyBot{margin:10px auto 4px;display:flex}#btnLobbyBot[hidden]{display:none}.lb-bot>span{flex:1;min-width:0}.lb-bot small{display:block;font:600 12.5px var(--ui);color:var(--ink-soft)}.lobby-players .lb-bot :is(.rm,.btn){margin-left:auto}
+.dr-list li.hid .dr-p{color:var(--ink-soft);font-style:italic;font-weight:600}
+.lobby-players .rm{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r-sm)}
+/* trois ou quatre joueurs : le pion devant le nom, le score dessous sur toute la largeur */
+.scores:has(.pchip:nth-child(3)){gap:5px}.scores:has(.pchip:nth-child(3)) .pchip{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;gap:2px 4px;padding:5px 7px;min-width:0}.scores:has(.pchip:nth-child(3)) .pbox{display:contents}
+.scores:has(.pchip:nth-child(3)) .pchip .avatar{width:16px;height:16px}.scores:has(.pchip:nth-child(3)) .pn{align-self:center}.scores:has(.pchip:nth-child(3)) .ps{grid-column:1/-1;font-size:20px;letter-spacing:-.02em}.scores:has(.pchip:nth-child(4)) .pchip{padding:5px}.scores:has(.pchip:nth-child(4)) .pchip .avatar{width:14px;height:14px}
+.scores:has(.pchip:nth-child(4)) .pchip .ps{font-size:clamp(16px,4.7vw,19px);letter-spacing:-.04em}

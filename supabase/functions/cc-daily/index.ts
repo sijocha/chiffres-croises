@@ -26,6 +26,15 @@ async function blur(ip: string, day: string) {
   return [...new Uint8Array(s)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// pseudos refusés : on enlève accents, chiffres déguisés et répétitions avant de comparer
+const STEMS = ["salope", "encule", "conard", "conase", "putain", "hitler", "bougnoul", "youpin", "pedofil", "pedophil", "fuck", "bitch", "porn", "batard"];
+const WORDS = ["pute", "putes", "nique", "niquer", "niquetamere", "ntm", "fdp", "bite", "con", "cul", "pd", "pede", "merde", "nazi", "negro", "negre", "viol", "violeur", "cunt", "nigger", "niger", "niga", "couille", "couilles"];
+function rude(name: string) {
+  const flat = name.normalize("NFD").toLowerCase().replace(/[01345789@$!|]/g, (c) => ({ "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g", "@": "a", "$": "s", "!": "i", "|": "i" }[c]!)).replace(/[^a-z ]/g, "");
+  const one = (x: string) => x.replace(/(.)\1+/g, "$1"), joined = one(flat.replace(/ /g, ""));
+  return STEMS.some((w) => joined.includes(w)) || [joined, ...flat.split(" ").map(one)].some((x) => WORDS.some((w) => one(w) === x));
+}
+
 // un coup : { p: [[identifiant du jeton, case], …] }, { x: [identifiants échangés] } ou { s: 1 } (passer)
 // deno-lint-ignore no-explicit-any
 function replay(day: string, mv: any[]) {
@@ -63,7 +72,7 @@ Deno.serve(async (req) => {
     if (!(now >= t - 14 * H && now <= t + (24 + 12 + 36) * H)) return no("jour");
     if (!/^[A-Z0-9]{6,16}$/.test(b.pid || "") || !/^[A-Z0-9]{20,40}$/.test(b.key || "")) return no("joueur");
     const name = String(b.name || "").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 16);
-    if (!name) return no("pseudo");
+    if (!name || rude(name)) return no("pseudo");
     const color = CC.PLAYER_COLORS.includes(b.color) ? b.color : CC.PLAYER_COLORS[0];
     const symbol = CC.SYMBOLS.includes(b.symbol) ? b.symbol : CC.SYMBOLS[0];
     if (!Array.isArray(b.mv) || b.mv.length !== CC.DAILY_TURNS) return no("coups");

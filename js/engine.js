@@ -6,7 +6,7 @@
   // ---------- Plateaux ----------
   const BOARDS = {
     classique: { name: 'Classique', size: 15, shape: 'square', tiles: 80, desc: '15×15, l’équilibre idéal sur mobile' },
-    original:  { name: 'Original', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons comme la boîte Laffont' },
+    original:  { name: 'Original', size: 17, shape: 'square', tiles: 90, desc: '17×17 et 90 jetons, le plus grand plateau' },
     express:   { name: 'Express', size: 11, shape: 'square', tiles: 50, desc: '11×11, une partie en 10 minutes' },
     coeur:     { name: 'Cœur', size: 17, shape: 'heart', tiles: 75, desc: 'Deux lobes et une pointe, départ au cœur' },
     // plateaux de saison, proposés seulement pendant l'événement
@@ -121,15 +121,15 @@
   };
 
   const MODES = {
-    classique: { name: 'Classique', desc: 'Les 3 cartes cibles tirées au début restent valables toute la partie (règle de 1975).' },
+    classique: { name: 'Classique', desc: 'Les 3 cartes cibles tirées au début restent valables toute la partie.' },
     tournantes: { name: 'Tournantes', desc: 'Chaque cible atteinte est aussitôt remplacée par une nouvelle carte de la même dizaine.' },
     duel: { name: 'Course', desc: 'Le premier qui atteint le score fixé gagne la partie.' }
   };
 
-  // Chaque carte cible a sa dizaine (une carte par tranche, comme en 1975).
+  // Chaque carte cible a sa dizaine (une carte par tranche).
   // La pioche est adaptée aux cibles : la difficulté vient du nombre de combinaisons possibles.
   //  - Facile : petites cibles et petits jetons (1–12) → beaucoup de combinaisons, calculs simples
-  //  - Normal : cibles et jetons de la boîte de 1975 (1–20)
+  //  - Normal : grandes cibles et jetons de 1 à 20
   //  - Expert : petites cibles mais grands jetons (1–20, plutôt hauts) → peu de combinaisons
   const RANGES = {
     facile: { name: 'Facile', bands: [[10, 19], [20, 29], [30, 39]], tiles: '1–12', weights: (v) => v <= 6 ? 7 : v <= 12 ? 5 : 0 },
@@ -242,7 +242,7 @@
   }
 
   function buildBag(count, rangeKey) {
-    // Normal = distribution 1975 adaptée : 1–10 en 5 exemplaires, 11–20 en 4 (= 90 jetons)
+    // Normal = 1–10 en 5 exemplaires, 11–20 en 4 (= 90 jetons)
     const w = (RANGES[rangeKey] || RANGES.normal).weights;
     const total = Array.from({ length: 20 }, (_, i) => w(i + 1)).reduce((a, b) => a + b, 0);
     const bag = [];

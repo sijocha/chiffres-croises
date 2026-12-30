@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '6.3 · 30 déc. 2026';
+  const VERSION = '6.3.1 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -705,7 +705,7 @@
     }
     for (const b of bc.children) b.classList.toggle('on', b.dataset.board === s.board);
     segments($('#rangeChips'), Object.entries(CC.RANGES).map(([k, R]) => [k, R.name, 'cibles ' + R.bands.map(b => b[0]).join('·') + '\njetons ' + R.tiles]), s.range, (k) => { S.settings.range = k; renderSetup(); });
-    const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Les cibles et les jetons de la boîte de 1975.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
+    const RH = { facile: 'Petites cibles et petits jetons (1 à 12) : beaucoup de combinaisons, calculs simples.', normal: 'Des cibles jusqu’à 50 et des jetons de 1 à 20 : le bon équilibre.', expert: 'Petites cibles mais grands jetons : très peu de combinaisons possibles.' };
     $('#rangeHint').textContent = 'Une carte cible par dizaine. ' + RH[s.range];
     $('#optSecret').checked = !!s.secret;
     setRow($('#optSecretSpinRow'), !!s.secret);
@@ -2824,7 +2824,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     { id: 's3', c: 0, i: 'fire', t: 1, n: 'Sur la lancée', d: 'Gagner 3 parties de suite', f: D => [D.run, 3] },
     { id: 's7', c: 0, i: 'fire', t: 3, n: 'Intouchable', d: 'Gagner 7 parties de suite', f: D => [D.run, 7] },
     { id: 'bf', c: 0, i: 'bolt', t: 2, n: 'Tombeur de bot', d: 'Battre un bot Fort', f: D => [D.W.filter(g => g.lv === 'expert').length, 1], r: ['rack', 'chrome'] },
-    { id: 'bfo', c: 0, i: 'crown', t: 3, n: 'La boîte de 1975', d: 'Battre un bot Fort sur le plateau Original', f: D => [D.W.filter(g => g.lv === 'expert' && g.b === 'original').length, 1], r: ['rack', 'velours'] },
+    { id: 'bfo', c: 0, i: 'crown', t: 3, n: 'Sur le grand plateau', d: 'Battre un bot Fort sur le plateau Original', f: D => [D.W.filter(g => g.lv === 'expert' && g.b === 'original').length, 1], r: ['rack', 'velours'] },
     { id: 'hc', c: 0, i: 'bolt', t: 2, n: 'Sans filet', d: 'Gagner une partie en Hardcore', f: D => [D.W.filter(g => g.hc).length, 1] },
     { id: 'on', c: 0, i: 'people', t: 1, n: 'Entre amis', d: 'Gagner une partie en ligne', f: D => [D.W.filter(g => g.k === 'online').length, 1] },
     { id: 'q4', c: 0, i: 'people', t: 2, n: 'Seul contre tous', d: 'Gagner une partie à 4 joueurs', f: D => [D.W.filter(g => g.np >= 4).length, 1] },
@@ -3121,8 +3121,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
 </ul>
 </details>
 <details><summary><span class="no">i</span>À propos</summary>
-<p><b>Somme Toute</b> s’inspire des <b>Chiffres Croisés</b> d’Armand Jammot, créateur de « Des chiffres et des lettres », Jeux Robert Laffont, 1975. La boîte d’origine contenait un plateau de 17×17 cases, 90 jetons de 1 à 20 et 36 cartes de 15 à 50.</p>
-<p>Adaptation libre et non officielle.</p>
+<p><b>Somme Toute</b> est un jeu de calcul croisé, gratuit et sans publicité.</p>
 <p class="version">Version ${VERSION}</p>
 </details>`;
     modal('Règles du jeu', R);

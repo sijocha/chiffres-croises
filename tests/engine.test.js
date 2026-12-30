@@ -163,6 +163,24 @@ console.log('OK — dizaines et super-bonus');
   assert.strictEqual(st.players[0].score, 423, 'les règles du défi ont changé : redéployer cc-daily avec la nouvelle version du moteur');
   console.log('OK — défi rejoué comme sur le serveur');
 }
+// ---------- défi de la semaine : 10 coups, une règle spéciale, le même tirage pour tous ----------
+{
+  const seen = new Set();
+  for (let w = 0; w < 10; w++) {
+    const key = 'S' + new Date(Date.parse('2026-12-28T00:00:00Z') + w * 6048e5).toISOString().slice(0, 10), inf = CC.dailyInfo(key); seen.add(inf.rule); assert.strictEqual(inf.no, w + 1);
+    const strip = (s) => JSON.stringify([s.cells, s.bag, s.targets, s.players[0].rack, s.players[0].secret]);
+    let st = CC.newDaily(key, { name: 'J' }); assert.strictEqual(strip(st), strip(CC.newDaily(key, { name: 'K' })));
+    if (inf.rule === 'joker') assert.strictEqual(st.players[0].rack.filter(t => t.j).length + st.bag.filter(t => t.j).length, 2);
+    if (inf.rule === 'joker') assert(st.players[0].rack.some(t => t.j));
+    if (inf.rule === 'triple') assert(!st.cells.includes('R2') && st.cells.includes('R3'));
+    if (inf.rule === 'secret') assert(st.players[0].secret);
+    const mv = []; while (st.status === 'playing') { const m = CC.findMoves(st, 0, { ms: 9000 })[3] || CC.findMoves(st, 0, { ms: 9000 })[0], r = m ? CC.play(st, 0, m.placements.map(x => ({ id: x.id, i: x.i, v: x.v }))) : CC.pass(st, 0); assert(r.ok, r.error); mv.push(m && m.placements.map(x => [x.id, x.i, x.v])); st = r.state; }
+    assert.strictEqual(mv.length, 10);
+    let s2 = CC.newDaily(key, { name: 'Serveur' }); for (const m of mv) s2 = (m ? CC.play(s2, 0, m.map(x => ({ id: x[0], i: x[1], v: x[2] }))) : CC.pass(s2, 0)).state;
+    assert.strictEqual(s2.players[0].score, st.players[0].score);
+  }
+  assert.strictEqual(seen.size, 5); console.log('OK — défi de la semaine');
+}
 // ---------- récit d'une partie ----------
 {
   const mk = (L, fin, w, x) => Object.assign({ players: fin.map(score => ({ score })), status: 'over', winners: w, log: [{ t: 'start' }, ...L.map(([p, pts], n) => ({ t: pts ? 'play' : 'pass', p, pts, n })), { t: 'end' }] }, x);

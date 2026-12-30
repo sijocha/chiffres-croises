@@ -822,17 +822,35 @@
   const DAILY_TURNS = 5;
   const DAILY_BOARDS = ['classique', 'coeur', 'croix', 'archipel', 'golf', 'spirale', 'sablier'];
   // le plateau tourne selon le jour, la difficulté est plus douce un jour sur trois
+  // Défi de la semaine : même principe, 10 coups et une règle spéciale. Sa clé est « S » suivi de la date du lundi.
+  const WEEK_TURNS = 10;
+  const WEEK_BOARDS = ['original', 'archipel', 'coeur', 'spirale', 'croix', 'golf', 'classique', 'sablier'];
+  const WEEK_RULES = {
+    joker: { name: 'Joker en main', desc: 'Vous commencez avec un joker, et un autre attend dans la pioche.', set: { jokers: true } },
+    triple: { name: 'Tout en ×3', desc: 'Toutes les cases ×2 deviennent des cases ×3.', set: {} },
+    tourne: { name: 'Cibles tournantes', desc: 'Chaque cible atteinte est aussitôt remplacée par une autre.', set: { mode: 'tournantes' } },
+    secret: { name: 'Chiffre secret', desc: 'Une quatrième cible, qui rapporte 15 points de plus et change à chaque réussite.', set: { secret: true, secretSpin: true } },
+    grands: { name: 'Grands jetons', desc: 'De petites cibles, mais des jetons plutôt hauts : les combinaisons se cachent.', set: { range: 'expert' } }
+  };
+  const isWeek = (key) => String(key)[0] === 'S';
+  function weekInfo(key) {
+    const w = Math.round((Date.parse(key.slice(1) + 'T00:00:00Z') - Date.parse('2026-12-28T00:00:00Z')) / 6048e5), L = Object.keys(WEEK_RULES), at = (n) => ((w % n) + n) % n, rule = L[at(L.length)];
+    return { week: true, no: w + 1, board: WEEK_BOARDS[at(WEEK_BOARDS.length)], range: 'normal', turns: WEEK_TURNS, rule, ruleName: WEEK_RULES[rule].name, ruleDesc: WEEK_RULES[rule].desc };
+  }
   function dailyInfo(key) {
+    if (isWeek(key)) return weekInfo(key);
     const d = Math.round(Date.parse(key + 'T00:00:00Z') / 864e5);
-    return { no: d - Math.round(Date.parse('2026-12-22T00:00:00Z') / 864e5), board: DAILY_BOARDS[d % DAILY_BOARDS.length], range: d % 3 === 0 ? 'facile' : 'normal' };
+    return { no: d - Math.round(Date.parse('2026-12-22T00:00:00Z') / 864e5), board: DAILY_BOARDS[d % DAILY_BOARDS.length], range: d % 3 === 0 ? 'facile' : 'normal', turns: DAILY_TURNS };
   }
   function newDaily(key, player) {
     const inf = dailyInfo(key);
-    const set = { board: inf.board, range: inf.range, hints: false, maxTurns: DAILY_TURNS };
+    const set = Object.assign({ board: inf.board, range: inf.range, hints: false, maxTurns: inf.turns }, inf.rule ? WEEK_RULES[inf.rule].set : null);
     // tirage de départ sans aucun coup possible : on prend le suivant (le même pour tous)
     for (let k = 0; k < 30; k++) {
       const seed = 'somme-toute:' + key + ':' + k;
       const st = withSeed(seed, () => newGame(Object.assign({ seed }, set), [player || { name: 'Vous' }]));
+      if (inf.rule === 'triple') st.cells = st.cells.map(c => c === 'R2' ? 'R3' : c);
+      if (inf.rule === 'joker' && !st.players[0].rack.some(t => t.j)) { const R = st.players[0].rack, b = st.bag.findIndex(t => t.j), out = R[0]; R[0] = st.bag[b]; st.bag[b] = out; }
       if (findMoves(st, 0, { max: 1, ms: 5000 }).length || k === 29) return st;
     }
   }
@@ -863,7 +881,7 @@
     return k >= 1201 || k <= 106 ? 'noel' : k >= 1017 && k <= 1102 ? 'halloween' : null;
   }
 
-  const api = { BOTS, season, seeded: seedRnd, withSeed, DAILY_TURNS, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
+  const api = { BOTS, season, seeded: seedRnd, withSeed, DAILY_TURNS, WEEK_TURNS, WEEK_RULES, dailyInfo, newDaily, dailyReference, BOARDS, MODES, RANGES, DEFAULT_SETTINGS, PLAYER_COLORS, SYMBOLS, BINGO_BONUS, SECRET_BONUS,
     story, sides, buildCells, newGame, evaluate, play, exchange, pass, resign, findMoves, botMove, targetsFor, bestJokerValues, JOKER_MIN, JOKER_MAX, uid, clone, shuffle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CC = api;

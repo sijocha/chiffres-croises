@@ -11,6 +11,7 @@
 --
 -- Fonctions appelées par le jeu
 --   cc_daily_board(day, pid, friends[])  50 premiers, sa ligne et ses amis, sans aucun identifiant
+--   cc_daily_report(day, id, pid, key)   signale un pseudo ; à trois joueurs différents, cc_players.bad_name le masque pour tous (table cc_reports)
 --   cc_daily_leave(pid, key)             retire tous ses scores
 --   cc_daily_add(…)                      réservée à la fonction serveur cc-daily, qui rejoue les coups
 --   cc_prof_save(code, data, version)    version 0 = création ; sinon verrou optimiste, renvoie -1 si dépassé

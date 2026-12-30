@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '6.1 · 30 déc. 2026';
+  const VERSION = '6.1.1 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -2693,7 +2693,7 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
     };
     // un pseudo déplacé : masqué tout de suite sur ce téléphone, et pour tous à trois signalements
     const report = (p) => modal('Signaler « ' + p.name + ' » ?', h('p', null, 'Ce pseudo sera masqué sur votre téléphone. Si trois joueurs le signalent, il le sera pour tout le monde.'), [{ label: 'Annuler', keep: true, fn: showDailyResult }, { label: 'Signaler', cls: 'primary', keep: true, fn: async () => {
-      store.set('cc_mute', mute.concat(p.name).slice(-50)); try { await Net.call('cc_daily_report', { p_day: d.key, p_id: p.id, p_pid: PID, p_key: KEY }); toast('Merci, c’est signalé'); } catch (e) { toast('Masqué ici, mais le signalement n’est pas parti'); } showDailyResult(); } }]);
+      store.set('cc_mute', mute.concat(p.name).slice(-50)); try { const r = await Net.call('cc_daily_report', { p_day: d.key, p_id: p.id, p_pid: PID, p_key: KEY }); toast(r === 'inconnu' ? 'Pseudo masqué ici. Participez au classement pour que votre signalement compte.' : 'Merci, c’est signalé', 3500); } catch (e) { toast('Masqué ici, mais le signalement n’est pas parti'); } showDailyResult(); } }]);
     const load = async () => { try { await sendDaily(); data = await Net.call('cc_daily_board', { p_day: d.key, p_pid: PID, p_friends: Object.entries(store.get('cc_friends', {})).filter(([, f]) => !f.x).map(([id]) => id) }); err = false; } catch (e) { err = true; } draw(); };
     const join = () => { if (!prefs.name) { toast('Choisissez d’abord un pseudo'); openProfile(); return; } prefs.rank = 1; savePrefs(); draw(); load(); };
     const leave = async () => { try { await Net.call('cc_daily_leave', { p_pid: PID, p_key: KEY }); } catch (e) { toast('Connexion au serveur impossible. Réessayez.'); return; } prefs.rank = 0; savePrefs(); const c = store.get('cc_daily', null); if (c) { c.sent = 0; store.set('cc_daily', c); } toast('Vos scores ont été retirés'); load(); };

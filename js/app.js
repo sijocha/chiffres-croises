@@ -21,7 +21,7 @@
   let KEY = store.get('cc_key', null);
   if (!KEY) { KEY = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join(''); store.set('cc_key', KEY); }
 
-  const VERSION = '6.3.1 · 30 déc. 2026';
+  const VERSION = '6.3.2 · 30 déc. 2026';
   const THEMES = {
     auto: ['Automatique', 'Craie le jour, Nuit le soir'],
     papier: ['Craie', 'Rouge, bleu, jaune et noir'],
@@ -2665,10 +2665,10 @@ syncCards($('#tvTargets'), st.targets.map((t, k) => ({ k: 'c' + k, v: t, band: s
   // l'accueil annonce toujours ce qui reste à faire : le jour d'abord, puis la semaine
   const dailyNext = () => { const d = getDaily(); return !!(d && d.done && !(getDaily(true) || {}).done); };
   function renderDaily() {
-    const d = getDaily(), w = getDaily(true), n = dailyStreak(), left = (x) => 'coup ' + (x.st.turnNo + 1) + ' sur ' + x.st.settings.maxTurns;
+    // textes courts : le bouton n'a qu'une demi-largeur d'écran
+    const d = getDaily(), w = getDaily(true), n = dailyStreak(), at = (x, N) => (x ? x.st.turnNo : 0) + '/' + N;
     $('#dailyDay').textContent = String(new Date().getDate());
-    $('#dailySub').textContent = dailyNext() ? (w ? 'Semaine : ' + left(w) : 'Reste la semaine') : d && d.done ? d.score + ' pts' + (n > 1 ? ' · ' + n + ' jours' : ' · fait ✓')
-      : d ? 'Jour : ' + left(d) : w && w.done ? 'Reste celui du jour' : 'Jour et semaine';
+    $('#dailySub').textContent = dailyNext() ? 'Semaine ' + at(w, CC.WEEK_TURNS) : d && d.done ? d.score + ' pts' + (n > 1 ? ' · ' + n + ' j' : '') : d ? 'Jour ' + at(d, CC.DAILY_TURNS) : 'En ' + CC.DAILY_TURNS + ' coups';
     $('#btnDaily').classList.toggle('done', !!(d && d.done));
   }
   const dailyTabs = (w) => { const box = h('div', { class: 'chips three two seg dy-tabs' }); segments(box, [[false, 'Du jour'], [true, 'De la semaine']], !!w, (v) => { if (v !== !!w) openDaily(v); }); return box; };

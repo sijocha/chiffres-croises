@@ -840,7 +840,7 @@ svg.ico{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;s
 .ach-pop small{display:block;font:800 11px var(--ui);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft)}.ach-pop b{display:block;font:900 18px/1.15 var(--title)}.ach-pop span:not(.med){font:700 13px var(--ui)}
 @keyframes achIn{from{opacity:0;transform:translateY(-50px) scale(.9)}}
 .duo{grid-template-columns:repeat(2,minmax(0,1fr))}
-.duo .btn.big>span:last-child,.duo .btn.big small{overflow:hidden}
+.duo .btn.big>span:last-child,.duo .btn.big small{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:359px){.duo .btn.big{gap:7px;padding:0 5px 0 6px;font-size:14px}.duo .btn.big .ico{min-width:34px;height:36px;font-size:17px}.duo .btn.big small{font-size:11px}}
 .st-tabs .chip{justify-content:center;text-align:center}
 
@@ -1149,3 +1149,4 @@ html[data-big]:not(.x) :is(body,.sheet,.ach-pop,.bot-say,.handoff .card){--ink-s
 html[data-big][data-theme=aube]:not(.x){--red:#d63f16}html[data-big]:is([data-theme=encre],[data-theme=chantier],[data-theme=plan]){--accent:#c64a14}html[data-big]:is([data-theme=encre],[data-theme=chantier],[data-theme=plan]) :is(.cell.P10 .lab,.legend.l10){color:#08231f!important;text-shadow:none}
 html[data-big]:not(.x) .board .cell .tile{font-size:calc(var(--cs) * .74);font-weight:800;letter-spacing:-.075em}html[data-big]:not(.x) #game .rack .tile{font-size:min(calc(100vw / var(--n,6) * .59),43px);font-weight:800;letter-spacing:-.06em}html[data-big][data-theme=dieter]:not(.x,[data-tiles]) #game .rack .tile{font-size:min(calc(100vw / var(--n,6) * .54),39px)}html[data-big] .tcard small{letter-spacing:0}
 html[data-big]:not(.x) .targets .tcard{font-size:39px;font-weight:800;letter-spacing:-.05em}html[data-big] .cell .lab{font-size:calc(var(--cs) * .42);opacity:1}html[data-big]:not(.x) .pchip .ps{font-weight:800}
+@media (max-width:345px){html .duo .btn.big{gap:7px!important;padding:0 5px 0 6px!important}html .duo .btn.big .ico{min-width:34px!important;width:34px;font-size:17px}html .duo .btn.big small{font-size:10.5px!important}html #btnDaily.done .ico::after{margin-right:-26px!important}}

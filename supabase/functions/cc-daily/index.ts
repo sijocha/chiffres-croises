@@ -1,8 +1,8 @@
-// Somme Toute — classement du Défi du jour.
+// Somme Toute — classement du Défi du jour et du Défi de la semaine (jour « S » + date du lundi).
 // Le téléphone envoie ses coups, jamais son score : le serveur refait le tirage du jour, rejoue la partie
 // avec le moteur du jeu et enregistre le résultat qu'il a lui-même calculé.
 // Le moteur est figé sur une version précise du dépôt : à redéployer si les règles du défi changent.
-import "https://cdn.jsdelivr.net/gh/sijocha/chiffres-croises@64f69308b3d69a56f143a773d40e6ea983bd72e7/js/engine.js";
+import "https://cdn.jsdelivr.net/gh/sijocha/chiffres-croises@29c7a01c95cf0d99e0041b601e3dfb3d7e4f43d4/js/engine.js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // deno-lint-ignore no-explicit-any
@@ -44,8 +44,8 @@ function replay(day: string, mv: any[]) {
     if (st.status !== "playing" || !m || typeof m !== "object") return null;
     let r;
     if (Array.isArray(m.p)) {
-      if (!m.p.length || m.p.length > 6 || !m.p.every((x: unknown) => Array.isArray(x) && int(x[0], 5000) && int(x[1], st.size * st.size))) return null;
-      r = CC.play(st, 0, m.p.map((x: number[]) => ({ id: x[0], i: x[1] })));
+      if (!m.p.length || m.p.length > 6 || !m.p.every((x: unknown) => Array.isArray(x) && int(x[0], 5000) && int(x[1], st.size * st.size) && (x[2] === undefined || int(x[2], 21)))) return null;
+      r = CC.play(st, 0, m.p.map((x: number[]) => ({ id: x[0], i: x[1], v: x[2] })));
     } else if (Array.isArray(m.x)) {
       const have = new Set(st.players[0].rack.map((t: { id: number }) => t.id));
       if (new Set(m.x).size !== m.x.length || !m.x.every((id: unknown) => have.has(id as number))) return null;
@@ -66,16 +66,18 @@ Deno.serve(async (req) => {
     const text = await req.text();
     if (text.length > 4000) return no("taille");
     const b = JSON.parse(text);
-    if (!/^\d{4}-\d\d-\d\d$/.test(b.day || "")) return no("jour");
-    // le jour doit avoir commencé quelque part sur Terre, et être fini depuis moins d'un jour et demi
-    const t = Date.parse(b.day + "T00:00:00Z"), H = 36e5, now = Date.now();
-    if (!(now >= t - 14 * H && now <= t + (24 + 12 + 36) * H)) return no("jour");
+    if (!/^S?\d{4}-\d\d-\d\d$/.test(b.day || "")) return no("jour");
+    const week = b.day[0] === "S";
+    // le jour (ou la semaine) doit avoir commencé quelque part sur Terre, et être fini depuis moins d'un jour et demi
+    const t = Date.parse(b.day.slice(-10) + "T00:00:00Z"), H = 36e5, now = Date.now();
+    if (week && new Date(t).getUTCDay() !== 1) return no("jour");
+    if (!(now >= t - 14 * H && now <= t + ((week ? 7 : 1) * 24 + 12 + 36) * H)) return no("jour");
     if (!/^[A-Z0-9]{6,16}$/.test(b.pid || "") || !/^[A-Z0-9]{20,40}$/.test(b.key || "")) return no("joueur");
     const name = String(b.name || "").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 16);
     if (!name || rude(name)) return no("pseudo");
     const color = CC.PLAYER_COLORS.includes(b.color) ? b.color : CC.PLAYER_COLORS[0];
     const symbol = CC.SYMBOLS.includes(b.symbol) ? b.symbol : CC.SYMBOLS[0];
-    if (!Array.isArray(b.mv) || b.mv.length !== CC.DAILY_TURNS) return no("coups");
+    if (!Array.isArray(b.mv) || b.mv.length !== CC.dailyInfo(b.day).turns) return no("coups");
     const res = replay(b.day, b.mv);
     if (!res) return no("coups");
     const ip = await blur((req.headers.get("x-forwarded-for") || "").split(",")[0].trim(), b.day);

@@ -7,6 +7,7 @@
 --   cc_push_subs(endpoint, pid, sub, …)                   abonnements aux notifications push
 --   cc_profiles(k, data, version, …)                      profils sauvegardés ; k = SHA-256 du code personnel (jamais le code), purge après 2 ans sans passage
 --   cc_players(pid, sec)                                  joueurs du classement ; sec = SHA-256 de leur clé secrète
+--   (day : « 2026-12-30 » pour le défi du jour, « S2026-12-28 » pour celui de la semaine du lundi 28)
 --   cc_daily(day, pid, score, pts, name, color, symbol, ip, at)  scores du défi, purge après 60 jours ; ip brouillée, effacée après 3 jours
 --
 -- Fonctions appelées par le jeu

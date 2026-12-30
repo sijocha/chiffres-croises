@@ -26,6 +26,9 @@
     m.puz = {}; for (const o of [obj(a.puz), obj(b.puz)]) for (const k in o) { const x = m.puz[k], y = obj(o[k]); m.puz[k] = !x ? y : Object.assign({}, x, y, (x.s || 0) >= (y.s || 0) ? x : y, x.see || y.see ? { see: 1 } : {}); }
     // défi du jour : s'il est fini sur un téléphone, on ne le rejoue pas sur l'autre
     m.daily = [a.daily, b.daily].find(d => d && d.done && d.key === day) || null;
+    // défi de la semaine : mêmes règles que celui du jour
+    const mon = new Date(T); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const wk = 'S' + mon.getFullYear() + '-' + String(mon.getMonth() + 1).padStart(2, '0') + '-' + String(mon.getDate()).padStart(2, '0');
+    m.week = [a.week, b.week].find(d => d && d.done && d.key === wk) || null; m.whist = {}; for (const o of [obj(a.whist), obj(b.whist)]) for (const k in o) m.whist[k] = Object.assign({}, o[k], m.whist[k]);
     // parties en ligne : chacune a été ajoutée ou retirée à une date, la plus récente fait foi
     m.games = {}; for (const o of [obj(a.games), obj(b.games)]) for (const k in o) if (arr(o[k]).length && (!m.games[k] || o[k][0] > m.games[k][0])) m.games[k] = o[k];
     for (const k in m.games) if (!m.games[k][1] && Date.now() - m.games[k][0] > 60 * DAY) delete m.games[k];
